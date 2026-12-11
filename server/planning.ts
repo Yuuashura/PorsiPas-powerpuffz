@@ -8,6 +8,7 @@ export function saveProductionDraft(
 ) {
   return withLockedDay(pool, bakeryId, date, async (client, closed) => {
     if (closed) return dayError(409, "Hari sudah ditutup.");
+    await client.query("SELECT code FROM materials WHERE bakery_id = $1 ORDER BY code FOR UPDATE", [bakeryId]);
     const day = await readProduction(client, bakeryId, date);
     if (!day) return dayError(404, "Produk hari ini belum tersedia.");
 

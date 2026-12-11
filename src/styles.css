@@ -463,6 +463,23 @@ button:not(:disabled) { cursor: pointer; }
 .plan-apply { margin-top: 12px; }
 .plan-acknowledge { display: flex; align-items: center; gap: 10px; }
 .plan-acknowledge input { width: 18px; height: 18px; flex: none; accent-color: var(--blue); }
+.inventory-table th:first-child { width: 46%; }
+.inventory-table td { white-space: nowrap; }
+.material-pick { min-height: 44px; padding-inline: 4px; }
+.stock-editor > .muted { margin: 6px 0 14px; }
+.stock-editor__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.stock-editor__actions label {
+  display: flex; align-items: center; gap: 7px; min-height: 44px; margin: 0;
+  padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft);
+}
+.stock-editor__actions label:has(input:checked) { border-color: #8eaff4; background: var(--tint); }
+.stock-editor__actions input { accent-color: var(--blue); }
+.stock-note-input { width: 100%; min-height: 44px; margin-top: -7px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); }
+.stock-history { margin-top: 10px; }
+.stock-history li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.stock-history li div { min-width: 0; overflow-wrap: anywhere; }
+.stock-history li p { color: var(--muted); font-size: 14px; }
+.stock-history li > span { color: var(--blue-dark); font-weight: 650; }
 
 @media (max-width: 1120px) {
   :root { --sidebar-width: 194px; }
@@ -565,6 +582,7 @@ button:not(:disabled) { cursor: pointer; }
   .plan-product-table .source-product { gap: 6px; }
   .plan-product-table .product-photo { width: 30px; }
   .plan-product-table .source-product small, .plan-material-table .stock-badge { font-size: 11px; }
+  .inventory-table :is(th, td) { padding-inline: 4px; font-size: 13px; }
 }
 
 @media (min-width: 501px) and (max-width: 650px) {

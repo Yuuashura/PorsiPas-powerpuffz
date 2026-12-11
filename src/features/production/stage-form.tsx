@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { isOperationCount, MAX_OPERATION_UNITS } from "../../../shared/operations";
 import { estimateStageCost, type ProductionProduct } from "../../../shared/production";
 import { formatMoney, formatNumber } from "../../lib/format";
+import { notifyMaterialStockChange } from "../../lib/material-stock-change";
 import { useOperationWrite } from "../operations/use-operation-day";
 
 export function StageForm({ product, date, remainingTrays, onSaved }: {
@@ -33,6 +34,7 @@ export function StageForm({ product, date, remainingTrays, onSaved }: {
     if (!eligible || sending) return;
     const recordedUnits = Number(units);
     if (await save("production-stage", { id, productCode: product.code, trays: trayCount, units: recordedUnits, usage })) {
+      notifyMaterialStockChange();
       setId(crypto.randomUUID());
       setTrays("1");
       setUnits("");

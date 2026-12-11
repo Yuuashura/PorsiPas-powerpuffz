@@ -9,12 +9,14 @@ import { Pool } from "pg";
 import type { ClosingData, ClosingSelection } from "../shared/closing";
 import type { DashboardData, DryingData } from "../shared/contracts";
 import type { ForecastDay } from "../shared/forecast";
+import type { InventoryData, StockAdjustment } from "../shared/inventory";
 import type { OperationDay } from "../shared/operations";
 import { recommendAlternative, summarizePlan, type DraftSelection } from "../shared/planning";
 import type { ProductionDay } from "../shared/production";
 import { createApi } from "../server/api";
 import { readClosing, saveClosing } from "../server/closing";
 import { connectDatabase } from "../server/database";
+import { adjustMaterialStock } from "../server/inventory";
 
 async function withDemoDay(run: (context: {
   base: string;
@@ -387,5 +389,60 @@ test(
     assert.equal(alternative.selection["UNY-KJU"], 1);
     assert.equal((await submit(choose(saved, alternative.selection))).status, 200);
     assert.equal((await read()).products[0].plan?.plannedTrays, 6);
+  }),
+);
+
+test(
+  "receipts and corrections update live recipe stock, reject stale edits and record each change once",
+  () => withDemoDay(async ({ base, pool, post }) => {
+    const inventory = async (): Promise<InventoryData> => (await fetch(`${base}/inventory`)).json();
+    const production = async (): Promise<ProductionDay> => (await fetch(`${base}/production`)).json();
+    const submit = (adjustment: StockAdjustment) => post("/inventory/adjustments", adjustment);
+    const materialCode = "ADONAN";
+    const correct = (expectedGrams: number, grams: number, note = "Hitung fisik"): StockAdjustment =>
+      ({ id: randomUUID(), kind: "correction", materialCode, expectedGrams, grams, note });
+    const stock = (data: InventoryData) => data.materials.find(({ code }) => code === materialCode)?.stockGrams;
+    await pool.query(`
+      INSERT INTO bakeries (id, name) VALUES ('lain', 'Bakery Lain');
+      INSERT INTO materials (bakery_id, code, name, stock_grams, cost_per_kg_idr)
+      VALUES ('lain', 'ADONAN', 'Adonan bakery lain', 990, 25000);
+    `);
+    const draft = { "UNY-CKT": 1, "UNY-KJU": 1 };
+    const ranges = await production();
+    const selections = ranges.products.filter(({ code }) => Object.hasOwn(draft, code)).map(({ code, plan }) => ({
+      productCode: code, trays: 1, previousTrays: plan?.plannedTrays, usedTrays: plan?.usedTrays,
+    }));
+    const savePlan = () => post(`/operation-days/${ranges.businessDate}/production-draft`, { selections, acknowledgeShortage: false });
+
+    assert.equal((await submit(correct(24_000, -1))).status, 400);
+    assert.equal((await submit(correct(24_000, 600, "   "))).status, 400);
+    assert.equal((await submit(correct(24_000, 600))).status, 200);
+    assert.equal((await savePlan()).status, 409);
+    assert.equal(summarizePlan(await production(), draft).materials.find(({ code }) => code === materialCode)?.shortageGrams, 600);
+
+    const receipt: StockAdjustment = { id: randomUUID(), materialCode, kind: "receipt", grams: 600, note: "Kiriman pagi" };
+    for (const response of await Promise.all([submit(receipt), submit(receipt)])) assert.equal(response.status, 200);
+    assert.equal((await submit({ ...receipt, grams: 100 })).status, 409);
+    const afterReceipt = await inventory();
+    assert.equal(stock(afterReceipt), 1200);
+    assert.deepEqual(afterReceipt.movements.map(({ kind, beforeGrams, afterGrams }) => [kind, beforeGrams, afterGrams]),
+      [["receipt", 600, 1200], ["correction", 24_000, 600]]);
+    assert.equal(afterReceipt.materials.some(({ name }) => name === "Adonan bakery lain"), false);
+    assert.equal((await submit(correct(600, 0))).status, 409);
+    assert.equal((await savePlan()).status, 200);
+
+    assert.equal((await post(`/operation-days/${ranges.businessDate}/production-stage`, {
+      id: randomUUID(), productCode: "UNY-CKT", trays: 1, units: 12, usage: { ADONAN: 600, COKELAT: 120 },
+    })).status, 200);
+    assert.equal((await submit(correct(1200, 0))).status, 409);
+    assert.equal((await submit(correct(600, 0))).status, 200);
+    assert.equal(stock(await inventory()), 0);
+    assert.equal((await pool.query("SELECT stock_grams FROM materials WHERE bakery_id = 'lain'")).rows[0].stock_grams, 990);
+
+    await pool.query("ALTER TABLE materials ADD CHECK (stock_grams <> 123)");
+    await assert.rejects(adjustMaterialStock(pool, "dapur-unyil", { ...receipt, id: randomUUID(), grams: 123 }), { code: "23514" });
+    const afterRollback = await inventory();
+    assert.equal(stock(afterRollback), 0);
+    assert.equal(afterRollback.movements.length, 3);
   }),
 );

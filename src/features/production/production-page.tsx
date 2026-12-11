@@ -7,6 +7,7 @@ import { PageState } from "../../components/page-state";
 import { ProductIdentity } from "../../components/product-identity";
 import { useApiData } from "../../lib/api";
 import { formatNumber } from "../../lib/format";
+import { useMaterialStockRefresh } from "../../lib/material-stock-change";
 import { useOperationWrite } from "../operations/use-operation-day";
 import { StageForm } from "./stage-form";
 
@@ -162,6 +163,7 @@ function ProductionWorkspace({ day, refresh, productCode }: { day: ProductionDay
 
 export function ProductionPage({ onSaved }: { onSaved: () => void }) {
   const { data, error, reload } = useApiData<ProductionDay | null>("/api/production");
+  useMaterialStockRefresh(reload);
   const [search] = useSearchParams();
   const code = search.get("produk");
   return (

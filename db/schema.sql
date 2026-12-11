@@ -97,6 +97,24 @@ CREATE TABLE IF NOT EXISTS materials (
   PRIMARY KEY (bakery_id, code)
 );
 
+CREATE TABLE IF NOT EXISTS material_stock_adjustments (
+  bakery_id text,
+  id uuid,
+  material_code text NOT NULL,
+  kind text NOT NULL CHECK (kind IN ('receipt', 'correction')),
+  before_grams integer NOT NULL CHECK (before_grams >= 0),
+  after_grams integer NOT NULL CHECK (after_grams >= 0),
+  note text NOT NULL CHECK (char_length(note) <= 240),
+  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (bakery_id, id),
+  FOREIGN KEY (bakery_id, material_code) REFERENCES materials,
+  CHECK ((kind = 'receipt' AND after_grams > before_grams)
+    OR (kind = 'correction' AND before_grams <> after_grams AND length(trim(note)) > 0))
+);
+
+CREATE INDEX IF NOT EXISTS material_stock_adjustments_recent
+  ON material_stock_adjustments (bakery_id, recorded_at DESC, id DESC);
+
 CREATE TABLE IF NOT EXISTS recipe_materials (
   bakery_id text,
   product_code text,

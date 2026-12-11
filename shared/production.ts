@@ -1,13 +1,10 @@
 import type { DayProduct } from "./operations";
+import type { MaterialStock } from "./inventory";
 
 export const MAX_PLANNED_TRAYS = 1_000;
 
-export type RecipeMaterial = {
-  code: string;
-  name: string;
+export type RecipeMaterial = MaterialStock & {
   gramsPerTray: number;
-  stockGrams: number;
-  costPerKgIdr: number;
 };
 
 export type ProductionPlan = {

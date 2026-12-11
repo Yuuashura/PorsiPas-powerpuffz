@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 export async function apiRequest<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { cache: "no-store", ...init });
@@ -24,10 +24,10 @@ export function useApiData<T>(url: string) {
     return () => controller.abort();
   }, [url, version]);
 
-  function reload() {
+  const reload = useCallback(() => {
     setError("");
     setVersion((previous) => previous + 1);
-  }
+  }, []);
 
   return { data, error, reload };
 }

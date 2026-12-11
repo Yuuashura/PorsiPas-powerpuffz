@@ -9,6 +9,7 @@ import { PageState } from "../../components/page-state";
 import { ProductIdentity } from "../../components/product-identity";
 import { useApiData } from "../../lib/api";
 import { formatNumber } from "../../lib/format";
+import { useMaterialStockRefresh } from "../../lib/material-stock-change";
 import { useOperationWrite } from "../operations/use-operation-day";
 import { PlanAlternative, PlanMaterials } from "./plan-materials";
 
@@ -97,12 +98,15 @@ function PlanningWorkspace({ day, productCode, refresh }: {
   const [activeCode, setActiveCode] = useState(productCode ?? day.products[0].code);
   const [selection, setSelection] = useState<TraySelection>(() => startSelection(day));
   const [message, setMessage] = useState("");
-  const [acknowledge, setAcknowledge] = useState(false);
+  const [acknowledgedWarning, setAcknowledgedWarning] = useState<string | null>(null);
   const { save, sending, error } = useOperationWrite(day.businessDate);
   const product = day.products.find(({ code }) => code === activeCode) ?? day.products[0];
   const editable = day.products.filter(canEditPlan);
   const summary = summarizePlan(day, selection);
-  const shortage = summary.missingRecipe.length > 0 || summary.materials.some(({ shortageGrams }) => shortageGrams > 0);
+  const shortages = summary.materials.filter(({ shortageGrams }) => shortageGrams > 0);
+  const shortage = summary.missingRecipe.length > 0 || shortages.length > 0;
+  const warning = shortage ? JSON.stringify([summary.missingRecipe, shortages]) : null;
+  const acknowledge = warning !== null && warning === acknowledgedWarning;
   const requiresAlternative = shortage || summary.capacityExceeded;
   const alternative = useMemo(() => requiresAlternative ? recommendAlternative(day) : null, [day, requiresAlternative]);
   const ready = !sending && !day.closed && editable.length > 0 && !summary.capacityExceeded
@@ -111,7 +115,7 @@ function PlanningWorkspace({ day, productCode, refresh }: {
   function update(trays: TraySelection) {
     setSelection(trays);
     setMessage("");
-    setAcknowledge(false);
+    setAcknowledgedWarning(null);
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -152,13 +156,17 @@ function PlanningWorkspace({ day, productCode, refresh }: {
       </div>
       {shortage && (
         <label className="notice forecast-notice plan-acknowledge">
-          <input type="checkbox" checked={acknowledge} disabled={sending} onChange={(event) => setAcknowledge(event.target.checked)} />
+          <input type="checkbox" checked={acknowledge} disabled={sending}
+            onChange={(event) => setAcknowledgedWarning(event.target.checked ? warning : null)} />
           <span>Simpan sebagai draf meski bahan belum cukup atau resep belum lengkap.</span>
         </label>
       )}
       {message && <p className="notice notice--success" role="status">{message}</p>}
       {error && <p className="notice notice--error" role="alert">{error}</p>}
       <div className="closing-footer operation-footer">
+        <Link className="button button--outline" to="/persediaan" target="_blank" rel="noopener">
+          Perbarui stok bahan <span className="sr-only">(tab baru)</span>
+        </Link>
         <Link className="button button--outline" to="/produksi">Buka konfirmasi produksi</Link>
         <button type="submit" className="button button--primary" disabled={!ready}>{sending ? "Menyimpan…" : "Simpan draf"}</button>
       </div>
@@ -168,6 +176,7 @@ function PlanningWorkspace({ day, productCode, refresh }: {
 
 export function PlanningPage({ onSaved }: { onSaved: () => void }) {
   const { data, error, reload } = useApiData<ProductionDay | null>("/api/production");
+  useMaterialStockRefresh(reload);
   const [search] = useSearchParams();
   const productCode = search.get("produk");
   return (

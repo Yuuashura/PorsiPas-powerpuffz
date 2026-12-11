@@ -1,12 +1,14 @@
 import express, { type ErrorRequestHandler } from "express";
 import type { Pool } from "pg";
 import { MAX_DRY_PIECES } from "../shared/contracts";
+import { isStockGrams, MAX_STOCK_NOTE_LENGTH, type StockAdjustment } from "../shared/inventory";
 import { isOperationCount, isOperationId, type MorningCount } from "../shared/operations";
 import type { DraftSelection } from "../shared/planning";
 import { MAX_PLANNED_TRAYS } from "../shared/production";
 import { parseClosingSelections, readClosing, saveClosing } from "./closing";
 import { confirmDrying, readDrying, readDryStock } from "./drying";
 import { readForecasts, saveManualForecast } from "./forecast";
+import { adjustMaterialStock, readInventory } from "./inventory";
 import { confirmMorning, readOperationDay, recordSale, recordStockout, startNextDay } from "./operations";
 import { saveProductionDraft } from "./planning";
 import { readDashboard } from "./production";
@@ -62,6 +64,31 @@ export function createApi(pool: Pool) {
 
   api.get("/production", async (_request, response) => {
     response.json(await readProduction(pool, LOCAL_BAKERY));
+  });
+
+  api.get("/inventory", async (_request, response) => {
+    response.json(await readInventory(pool, LOCAL_BAKERY));
+  });
+
+  api.post("/inventory/adjustments", async (request, response) => {
+    const { id, materialCode, kind, grams, expectedGrams } = request.body ?? {};
+    const note: unknown = typeof request.body?.note === "string" ? request.body.note.trim() : null;
+    if (!isOperationId(id) || typeof materialCode !== "string" || !materialCode || !isStockGrams(grams)
+      || typeof note !== "string" || note.length > MAX_STOCK_NOTE_LENGTH) {
+      return response.status(400).json({ message: "Pilih bahan dan isi jumlah stok dalam gram utuh." });
+    }
+
+    const fields = { id, materialCode, grams, note };
+    let adjustment: StockAdjustment;
+    if (kind === "receipt" && grams > 0) {
+      adjustment = { ...fields, kind };
+    } else if (kind === "correction" && isStockGrams(expectedGrams) && note) {
+      adjustment = { ...fields, kind, expectedGrams };
+    } else {
+      return response.status(400).json({ message: "Isi jumlah masuk lebih dari 0 atau sertakan alasan untuk koreksi stok." });
+    }
+    const { status, ...result } = await adjustMaterialStock(pool, LOCAL_BAKERY, adjustment);
+    return response.status(status).json(result);
   });
 
   api.post("/operation-days/:date/production-draft", async (request, response) => {

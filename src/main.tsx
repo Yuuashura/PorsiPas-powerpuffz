@@ -7,6 +7,7 @@ import { ClosingPage } from "./features/closing/closing-page";
 import { Dashboard } from "./features/dashboard/dashboard";
 import { DryingPage } from "./features/drying/drying-page";
 import { ForecastPage } from "./features/forecast/forecast-page";
+import { InventoryPage } from "./features/inventory/inventory-page";
 import { MorningPage } from "./features/operations/morning-page";
 import { SalesPage } from "./features/operations/sales-page";
 import { PlanningPage } from "./features/planning/planning-page";
@@ -20,6 +21,7 @@ const pageTitles: Record<string, string> = {
   "/stok-pagi": "Periksa stok pagi",
   "/perkiraan": "Perkiraan permintaan",
   "/rencana-produksi": "Rencana produksi",
+  "/persediaan": "Persediaan bahan baku",
   "/produksi": "Konfirmasi produksi",
   "/penjualan": "Penjualan hari ini",
   "/tutup-hari": "Tutup hari",
@@ -56,6 +58,7 @@ function App() {
           <NavLink to="/penjualan"><span className="nav-icon nav-icon--sales" aria-hidden="true" />Penjualan</NavLink>
           <NavLink to="/tutup-hari"><span className="nav-icon nav-icon--closing" aria-hidden="true" />Tutup hari</NavLink>
           <NavLink to="/roti-kering"><span className="nav-icon nav-icon--drying" aria-hidden="true" />Roti kering</NavLink>
+          <NavLink to="/persediaan"><span className="nav-icon nav-icon--dashboard" aria-hidden="true" />Persediaan</NavLink>
         </nav>
         <p className="demo-mark">Data simulasi</p>
       </aside>
@@ -77,6 +80,7 @@ function App() {
             <Route path="/stok-pagi" element={<MorningPage onSaved={reload} />} />
             <Route path="/perkiraan" element={<ForecastPage onSaved={reload} />} />
             <Route path="/rencana-produksi" element={<PlanningPage onSaved={reload} />} />
+            <Route path="/persediaan" element={<InventoryPage />} />
             <Route path="/produksi" element={<ProductionPage onSaved={reload} />} />
             <Route path="/penjualan" element={<SalesPage onSaved={reload} />} />
             <Route path="/tutup-hari" element={<ClosingPage onNextDay={reload} />} />
