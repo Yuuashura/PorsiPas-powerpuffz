@@ -5,6 +5,7 @@ import { isOperationCount, isOperationId, type MorningCount } from "../shared/op
 import { MAX_PLANNED_TRAYS } from "../shared/production";
 import { parseClosingSelections, readClosing, saveClosing } from "./closing";
 import { confirmDrying, readDrying, readDryStock } from "./drying";
+import { readForecasts, saveManualForecast } from "./forecast";
 import { confirmMorning, readOperationDay, recordSale, recordStockout, startNextDay } from "./operations";
 import { readDashboard } from "./production";
 import { closeProductionPlan, confirmProductionStage, createProductionPlan, readProduction } from "./production-stages";
@@ -41,6 +42,20 @@ export function createApi(pool: Pool) {
 
   api.get("/operation-days/current", async (_request, response) => {
     response.json(await readOperationDay(pool, LOCAL_BAKERY));
+  });
+
+  api.get("/forecast", async (_request, response) => {
+    response.json(await readForecasts(pool, LOCAL_BAKERY));
+  });
+
+  api.post("/operation-days/:date/forecast", async (request, response) => {
+    const code: unknown = request.body?.productCode;
+    const units: unknown = request.body?.units;
+    if (typeof code !== "string" || !isOperationCount(units)) {
+      return response.status(400).json({ message: "Pilih produk dan masukkan perkiraan dalam bilangan bulat mulai dari 0." });
+    }
+    const { status, ...result } = await saveManualForecast(pool, LOCAL_BAKERY, request.params.date, code, units);
+    return response.status(status).json(result);
   });
 
   api.get("/production", async (_request, response) => {

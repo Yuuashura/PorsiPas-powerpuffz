@@ -1,6 +1,7 @@
 import type { Pool } from "pg";
 import type { DashboardData, PlannedProduct } from "../shared/contracts";
 import { readDryStock } from "./drying";
+import { readForecasts } from "./forecast";
 import { readOperationDay } from "./operations";
 
 export async function readDashboard(pool: Pool, bakeryId: string): Promise<DashboardData> {
@@ -11,10 +12,10 @@ export async function readDashboard(pool: Pool, bakeryId: string): Promise<Dashb
     [bakeryId],
   );
   const workspace = bakery.rows[0] ?? { bakeryName: "PorsiPas", businessDate: null };
-  const [plan, dryStockPieces, day] = await Promise.all([
-    pool.query<PlannedProduct>(
+  const [plan, dryStockPieces, day, forecast] = await Promise.all([
+    pool.query<Omit<PlannedProduct, "forecastUnits">>(
       `SELECT p.code, p.name, p.kind, p.variety, p.photo_index AS "photoIndex",
-              r.forecast_units AS "forecastUnits", COALESCE(a.morning_units, 0) AS "morningUnits",
+              COALESCE(a.morning_units, 0) AS "morningUnits",
               r.planned_trays AS "plannedTrays",
               r.planned_trays * p.units_per_tray AS "plannedUnits"
        FROM production_plan r
@@ -27,11 +28,16 @@ export async function readDashboard(pool: Pool, bakeryId: string): Promise<Dashb
     ),
     readDryStock(pool, bakeryId),
     workspace.businessDate ? readOperationDay(pool, bakeryId, workspace.businessDate) : null,
+    workspace.businessDate ? readForecasts(pool, bakeryId, workspace.businessDate) : null,
   ]);
 
   const products = day?.products ?? [];
   return {
-    ...workspace, products: plan.rows, dryStockPieces, closed: day?.closed ?? false,
+    ...workspace, products: plan.rows.map((product) => ({
+      ...product,
+      forecastUnits: forecast?.products.find(({ code }) => code === product.code)?.estimateUnits ?? null,
+    })),
+    dryStockPieces, closed: day?.closed ?? false,
     morningUnits: products.reduce((total, product) => total + product.morningUnits, 0),
     soldUnits: products.reduce((total, product) => total + product.soldUnits, 0),
     availableUnits: products.reduce((total, product) => total + product.availableUnits, 0),

@@ -8,6 +8,7 @@ import express from "express";
 import { Pool } from "pg";
 import type { ClosingData, ClosingSelection } from "../shared/closing";
 import type { DashboardData, DryingData } from "../shared/contracts";
+import type { ForecastDay } from "../shared/forecast";
 import type { OperationDay } from "../shared/operations";
 import type { ProductionDay } from "../shared/production";
 import { createApi } from "../server/api";
@@ -297,5 +298,59 @@ test(
     const closingAfter: ClosingData = await (await fetch(`${base}/closing`)).json();
     assert.equal(closingAfter.items[0].remainingUnits, 18);
     assert.equal(closingAfter.items[0].unitCostIdr, null);
+  }),
+);
+
+test(
+  "forecast uses seven closed product records and preserves unknown, zero and manual demand",
+  () => withDemoDay(async ({ base, pool, post }) => {
+    const readForecast = async (): Promise<ForecastDay> => {
+      const response = await fetch(`${base}/forecast`);
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    const { products, businessDate } = await readForecast();
+    const [chocolate, cheese, sausage] = products;
+    assert.deepEqual([chocolate.wma, chocolate.sma, chocolate.estimateUnits], [83, 80, 83]);
+    assert.deepEqual(chocolate.history.map(({ weight }) => weight), [1, 2, 3, 4, 5, 6, 7]);
+    assert.equal(cheese.history.length, 4);
+    assert.equal(cheese.wma, null);
+    assert.equal(cheese.estimateUnits, 62);
+    assert.equal(sausage.history.length, 0);
+
+    const save = (productCode: string, units: number) => post(`/operation-days/${businessDate}/forecast`, { productCode, units });
+    assert.equal((await save(chocolate.code, 99)).status, 409);
+    assert.equal((await save(cheese.code, 1.5)).status, 400);
+    assert.equal((await save(cheese.code, 0)).status, 200);
+    assert.equal((await readForecast()).products[1].estimateUnits, 0);
+    const dashboard: DashboardData = await (await fetch(`${base}/dashboard`)).json();
+    assert.equal(dashboard.products[1].forecastUnits, 0);
+    const plan: ProductionDay = await (await fetch(`${base}/production`)).json();
+    assert.equal(plan.products[1].forecastUnits, 0);
+
+    await pool.query(`
+      INSERT INTO production_days (bakery_id, business_date, closed_at)
+      VALUES ('dapur-unyil', '2026-12-03', now());
+      INSERT INTO daily_product_results (
+        bakery_id, business_date, product_code, morning_units, produced_units, sold_units, morning_confirmed_at
+      ) VALUES
+        ('dapur-unyil', '2026-12-03', 'UNY-CKT', 0, 999, 999, now()),
+        ('dapur-unyil', '2026-12-05', 'UNY-KJU', 2, 0, 0, now()),
+        ('dapur-unyil', '2026-12-07', 'UNY-KJU', 0, 0, 0, now()),
+        ('dapur-unyil', '2026-12-10', 'UNY-KJU', 0, 4, 0, NULL);
+      UPDATE daily_product_results SET stockout_at = now(),
+        unmet_units = CASE business_date WHEN '2026-12-07' THEN 3 WHEN '2026-12-08' THEN 0 END
+      WHERE bakery_id = 'dapur-unyil' AND product_code = 'UNY-CKT'
+        AND business_date BETWEEN '2026-12-06' AND '2026-12-08';
+    `);
+    const updated = await readForecast();
+    assert.equal(updated.products[0].history[0].businessDate, "2026-12-05");
+    assert.deepEqual(updated.products[0].history.slice(1, 4).map(({ demandUnits, unmetUnits, incomplete }) =>
+      [demandUnits, unmetUnits, incomplete]), [[74, null, true], [80, 3, false], [80, 0, false]]);
+    assert.equal(updated.products[0].wma, (83 * 28 + 3 * 3) / 28);
+    assert.deepEqual(updated.products[1].history.map(({ businessDate }) => businessDate), [
+      "2026-12-05", "2026-12-06", "2026-12-08", "2026-12-09", "2026-12-11",
+    ]);
+    assert.equal(updated.products[1].history[0].demandUnits, 0);
   }),
 );

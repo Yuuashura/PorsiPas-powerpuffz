@@ -53,3 +53,24 @@ FROM (VALUES
   ('UNY-ABN', 'ADONAN', 600), ('UNY-ABN', 'ABON', 100)
 ) AS recipe(product_code, material_code, grams_per_tray)
 ON CONFLICT DO NOTHING;
+
+-- Import the simulated FigCraft history only for dates this seed creates.
+WITH sample AS (
+  SELECT DATE '2026-12-05' + day_offset AS business_date, chocolate, cheese
+  FROM (VALUES (0, 71, NULL), (1, 74, 54), (2, 77, NULL), (3, 80, 56),
+               (4, 83, 57), (5, 86, NULL), (6, 89, 59)) AS input(day_offset, chocolate, cheese)
+), added AS (
+  INSERT INTO production_days (bakery_id, business_date, closed_at, waste_cost_idr)
+  SELECT 'dapur-unyil', business_date, business_date::timestamp, 0 FROM sample
+  ON CONFLICT DO NOTHING
+  RETURNING business_date, closed_at
+)
+INSERT INTO daily_product_results (
+  bakery_id, business_date, product_code, morning_units, produced_units, sold_units,
+  morning_confirmed_at, stored_units, processed_units, redirected_units, discarded_units
+)
+SELECT 'dapur-unyil', sample.business_date, entry.product_code, 0, entry.units, entry.units,
+       added.closed_at, 0, 0, 0, 0
+FROM sample JOIN added USING (business_date)
+CROSS JOIN LATERAL (VALUES ('UNY-CKT', chocolate), ('UNY-KJU', cheese)) AS entry(product_code, units)
+WHERE entry.units IS NOT NULL;

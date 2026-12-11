@@ -4,6 +4,7 @@ import {
   type MaterialAmounts, type ProductionDay, type ProductionPlan, type RecipeMaterial,
 } from "../shared/production";
 import { dayError, withLockedDay } from "./day-transaction";
+import { readForecasts } from "./forecast";
 import { readOperationDay } from "./operations";
 
 async function readPlans(database: Pool | PoolClient, bakeryId: string, date: string) {
@@ -35,7 +36,7 @@ const recipeSelection = `SELECT m.code, m.name, m.stock_grams AS "stockGrams",
 export async function readProduction(database: Pool, bakeryId: string): Promise<ProductionDay | null> {
   const day = await readOperationDay(database, bakeryId);
   if (!day) return null;
-  const [plans, recipes, history] = await Promise.all([
+  const [plans, recipes, history, forecasts] = await Promise.all([
     readPlans(database, bakeryId, day.businessDate),
     database.query<RecipeMaterial & { productCode: string }>(`${recipeSelection} ORDER BY m.code`, [bakeryId]),
     database.query<ProductionDay["stages"][number]>(
@@ -44,11 +45,13 @@ export async function readProduction(database: Pool, bakeryId: string): Promise<
        ORDER BY confirmed_at DESC, id`,
       [bakeryId, day.businessDate],
     ),
+    readForecasts(database, bakeryId, day.businessDate),
   ]);
   return {
     ...day,
     products: day.products.map((product) => ({
       ...product,
+      forecastUnits: forecasts?.products.find(({ code }) => code === product.code)?.estimateUnits ?? null,
       plan: plans.find((plan) => plan.productCode === product.code) ?? null,
       materials: recipes.rows.filter((recipe) => recipe.productCode === product.code),
     })),

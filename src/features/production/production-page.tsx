@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { isOperationCount } from "../../../shared/operations";
 import { MAX_PLANNED_TRAYS, productionBalance, type ProductionDay, type ProductionProduct } from "../../../shared/production";
 import { PageState } from "../../components/page-state";
@@ -25,6 +25,13 @@ function PlanForm({ product, date, onSaved }: { product: ProductionProduct; date
 
   return (
     <form className="operation-editor" onSubmit={submit} aria-busy={sending}>
+      <div className="notice">
+        <h3>{product.forecastUnits === null ? "Perkiraan belum tersedia" : `Perkiraan permintaan ${formatNumber(product.forecastUnits)} roti`}</h3>
+        {product.forecastUnits !== null && (
+          <p>Kebutuhan produksi saat ini {formatNumber(Math.max(0, product.forecastUnits - product.soldUnits - product.availableUnits))} roti.</p>
+        )}
+        <Link to={`/perkiraan?produk=${encodeURIComponent(product.code)}`}>Lihat perkiraan</Link>
+      </div>
       <label htmlFor="plan-trays">Jumlah loyang rencana</label>
       <div className="quantity-input">
         <input id="plan-trays" type="number" inputMode="numeric" min={1} max={MAX_PLANNED_TRAYS} step={1}
@@ -88,8 +95,8 @@ function ProductionEditor({ day, product, onSaved }: {
   return <section className="panel production-editor"><h2>{title}</h2><ProductIdentity product={product} />{editor}</section>;
 }
 
-function ProductionWorkspace({ day, refresh }: { day: ProductionDay; refresh: () => void }) {
-  const [selectedCode, setSelectedCode] = useState(day.products.find(({ plan }) =>
+function ProductionWorkspace({ day, refresh, productCode }: { day: ProductionDay; refresh: () => void; productCode: string | null }) {
+  const [selectedCode, setSelectedCode] = useState(productCode ?? day.products.find(({ plan }) =>
     plan && !plan.closed && plan.usedTrays < plan.plannedTrays)?.code ?? day.products[0].code);
   const [message, setMessage] = useState("");
   const product = day.products.find(({ code }) => code === selectedCode) ?? day.products[0];
@@ -154,13 +161,15 @@ function ProductionWorkspace({ day, refresh }: { day: ProductionDay; refresh: ()
 
 export function ProductionPage({ onSaved }: { onSaved: () => void }) {
   const { data, error, reload } = useApiData<ProductionDay | null>("/api/production");
+  const [search] = useSearchParams();
+  const code = search.get("produk");
   return (
     <>
       <header className="page-heading"><div><h1>Konfirmasi produksi</h1>
         <p>Catat tambahan hasil per tahap. Roti yang dikonfirmasi langsung siap dijual.</p>
       </div></header>
       {error || data === undefined ? <PageState error={error} retry={reload} /> : data ? (
-        <ProductionWorkspace key={data.businessDate} day={data} refresh={() => { reload(); onSaved(); }} />
+        <ProductionWorkspace key={`${data.businessDate}-${code}`} productCode={code} day={data} refresh={() => { reload(); onSaved(); }} />
       ) : <p className="state-panel">Belum ada hari operasional untuk produksi.</p>}
     </>
   );

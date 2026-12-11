@@ -60,6 +60,7 @@ ALTER TABLE daily_product_results
   ADD COLUMN IF NOT EXISTS remaining_units integer GENERATED ALWAYS AS (morning_units + produced_units - sold_units) STORED,
   ADD COLUMN IF NOT EXISTS opening_units integer NOT NULL DEFAULT 0 CHECK (opening_units >= 0),
   ADD COLUMN IF NOT EXISTS morning_confirmed_at timestamptz,
+  ADD COLUMN IF NOT EXISTS manual_forecast_units integer CHECK (manual_forecast_units >= 0),
   ADD COLUMN IF NOT EXISTS stockout_at timestamptz,
   ADD COLUMN IF NOT EXISTS unmet_units integer CHECK (unmet_units >= 0);
 

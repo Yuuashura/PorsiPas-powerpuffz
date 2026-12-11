@@ -422,6 +422,25 @@ button:not(:disabled) { cursor: pointer; }
 .plan-close > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .stage-history { margin-top: 8px; }
 .stage-history li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 14px; padding: 9px 0; border-top: 1px solid var(--line); }
+.forecast-selector { display: grid; width: fit-content; gap: 4px; color: var(--muted); font-size: 14px; font-weight: 650; }
+.forecast-selector select { min-height: 44px; min-width: 200px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--surface); }
+.forecast-history > .source-product { margin-bottom: 12px; }
+.forecast-history h2 { padding-top: 13px; border-top: 1px solid var(--line); }
+.forecast-chart { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 5px; margin: 12px 0 16px; }
+.forecast-chart li { display: grid; grid-template-rows: auto clamp(85px, 14vw, 160px) auto; gap: 4px; text-align: center; }
+.forecast-chart__track { display: flex; align-items: end; justify-content: center; border-bottom: 1px solid var(--line); background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px), var(--line) calc(25% - 1px) 25%); }
+.forecast-chart__fill { display: block; width: min(70%, 46px); border-radius: 5px 5px 0 0; background: #96b5fa; }
+.forecast-chart li:last-child .forecast-chart__fill { background: var(--blue); }
+.forecast-chart time, .forecast-chart small { color: var(--muted); font-size: 12px; }
+.forecast-breakdown { padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; }
+.forecast-breakdown summary { cursor: pointer; color: var(--blue-dark); }
+.forecast-breakdown li { display: grid; padding: 5px 0; color: var(--muted); }
+.forecast-result { display: grid; gap: 13px; }
+.forecast-result > p { margin: 0; }
+.forecast-estimate strong { display: block; font-size: 29px; }
+.forecast-result dl > div { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.forecast-result dd { margin: 0; font-weight: 650; }
+.forecast-notice { color: #754318; background: #fff0da; }
 
 @media (max-width: 1120px) {
   :root { --sidebar-width: 194px; }
@@ -518,6 +537,8 @@ button:not(:disabled) { cursor: pointer; }
   :is(.sales-table, .production-table) .source-product { gap: 6px; }
   :is(.sales-table, .production-table) .product-photo { width: 36px; }
   :is(.sales-table, .production-table) td { font-size: 13px; }
+  .forecast-chart strong { font-size: 13px; }
+  .forecast-chart time, .forecast-chart small { font-size: 10px; }
 }
 
 @media (min-width: 501px) and (max-width: 650px) {

@@ -18,6 +18,7 @@ export type ProductionPlan = {
 };
 
 export type ProductionProduct = DayProduct & {
+  forecastUnits: number | null;
   plan: ProductionPlan | null;
   materials: RecipeMaterial[];
 };
