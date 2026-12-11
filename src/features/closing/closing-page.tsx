@@ -5,9 +5,10 @@ import {
   type Allocation, type ClosingAction, type ClosingData, type ClosingItem,
 } from "../../../shared/closing";
 import { PageState } from "../../components/page-state";
-import { ProductPhoto } from "../../components/product-photo";
+import { ProductIdentity } from "../../components/product-identity";
 import { apiRequest, useApiData } from "../../lib/api";
 import { formatMoney, formatNumber } from "../../lib/format";
+import { useOperationWrite } from "../operations/use-operation-day";
 
 const dailyCounts = [
   { key: "morningUnits", label: "Stok pagi", detail: "layak jual" },
@@ -60,10 +61,7 @@ function AllocationRow({ item, allocation, closed, onChange }: {
   return (
     <tr role="row">
       <th scope="row" role="rowheader">
-        <span className="source-product">
-          <ProductPhoto product={product} />
-          <span><strong>{product.name}</strong><small>{product.kind} · {product.variety}</small></span>
-        </span>
+        <ProductIdentity product={product} />
       </th>
       <td className="closing-remaining" id={helpId} role="cell">
         <span>{formatNumber(remainingUnits)}</span><span className="closing-mobile-label"> roti sisa</span>
@@ -90,7 +88,7 @@ function AllocationRow({ item, allocation, closed, onChange }: {
   );
 }
 
-function ClosingForm({ day, reload }: { day: ClosingData; reload: () => void }) {
+function ClosingForm({ day, reload, onNextDay }: { day: ClosingData; reload: () => void; onNextDay: () => void }) {
   const navigate = useNavigate();
   const [allocations, setAllocations] = useState<Record<string, Allocation>>(() =>
     Object.fromEntries(day.items.map((item) => [item.product.code, item.allocation ?? {
@@ -107,6 +105,7 @@ function ClosingForm({ day, reload }: { day: ClosingData; reload: () => void }) 
       && closingActions.every(({ key }) => Number.isInteger(allocation[key]) && allocation[key] >= 0);
   });
   const needsProcessing = units.processed > 0;
+  const dryingPath = `/roti-kering?batch=olah-${day.businessDate}`;
 
   function update(productCode: string, action: ClosingAction, count: number) {
     setAllocations((current) => ({
@@ -128,7 +127,7 @@ function ClosingForm({ day, reload }: { day: ClosingData; reload: () => void }) 
           selections: day.items.map(({ product }) => ({ productCode: product.code, allocation: allocations[product.code] })),
         }),
       });
-      if (result.processedUnits > 0) navigate("/roti-kering");
+      if (result.processedUnits > 0) navigate(dryingPath);
       else reload();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Pemilahan belum dapat disimpan.");
@@ -180,19 +179,41 @@ function ClosingForm({ day, reload }: { day: ClosingData; reload: () => void }) 
           <button className="text-action" type="button" onClick={() => { setError(""); reload(); }}>Muat ulang data</button>
         </div>}
         <div className="closing-footer">
-          <Link className="button button--outline" to="/">Kembali ke dasbor</Link>
-          {day.closed ? needsProcessing && <Link className="button button--primary" to="/roti-kering">Buka pengolahan</Link> : (
+          <Link className="button button--outline" to="/penjualan">Kembali ke penjualan</Link>
+          {day.closed ? needsProcessing && <Link className="button button--primary" to={dryingPath}>Buka pengolahan</Link> : (
             <button className="button button--primary" type="submit" disabled={!ready || sending}>
               {sending ? "Menyimpan…" : needsProcessing ? "Simpan dan buka pengolahan" : "Simpan dan tutup hari"}
             </button>
           )}
+          {day.closed && <NextDayButton date={day.businessDate} onNextDay={onNextDay} />}
         </div>
       </form>
     </>
   );
 }
 
-export function ClosingPage() {
+function NextDayButton({ date, onNextDay }: { date: string; onNextDay: () => void }) {
+  const navigate = useNavigate();
+  const { save, sending, error } = useOperationWrite(date);
+
+  async function open() {
+    if (await save("next")) {
+      onNextDay();
+      navigate("/stok-pagi");
+    }
+  }
+
+  return (
+    <>
+      <button className="button button--outline" type="button" disabled={sending} onClick={open}>
+        {sending ? "Membuka hari…" : "Mulai hari berikutnya"}
+      </button>
+      {error && <p className="notice notice--error" role="alert">{error}</p>}
+    </>
+  );
+}
+
+export function ClosingPage({ onNextDay }: { onNextDay: () => void }) {
   const { data, error, reload } = useApiData<ClosingData | null>("/api/closing");
   return (
     <>
@@ -202,9 +223,16 @@ export function ClosingPage() {
           <p>Cocokkan sisa fisik dan tentukan perlakuan untuk masing-masing produk.</p>
         </div>
       </header>
-      {error || data === undefined ? <PageState error={error} retry={reload} /> : data ? (
-        <ClosingForm key={`${data.businessDate}-${data.closed}`} day={data} reload={reload} />
-      ) : <p className="state-panel">Belum ada data operasional untuk ditutup.</p>}
+      {error || data === undefined ? <PageState error={error} retry={reload} /> : !data ? (
+        <p className="state-panel">Belum ada data operasional untuk ditutup.</p>
+      ) : !data.closed && data.items.some((item) => !item.morningConfirmed) ? (
+        <div className="state-panel">
+          <h2>Konfirmasi stok pagi sebelum menutup hari</h2>
+          <Link className="button button--primary" to="/stok-pagi">Periksa stok pagi</Link>
+        </div>
+      ) : (
+        <ClosingForm key={`${data.businessDate}-${data.closed}`} day={data} reload={reload} onNextDay={onNextDay} />
+      )}
     </>
   );
 }

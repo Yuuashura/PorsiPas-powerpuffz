@@ -56,6 +56,69 @@ CREATE TABLE IF NOT EXISTS daily_product_results (
          morning_units + produced_units - sold_units)
 );
 
+ALTER TABLE daily_product_results
+  ADD COLUMN IF NOT EXISTS remaining_units integer GENERATED ALWAYS AS (morning_units + produced_units - sold_units) STORED,
+  ADD COLUMN IF NOT EXISTS opening_units integer NOT NULL DEFAULT 0 CHECK (opening_units >= 0),
+  ADD COLUMN IF NOT EXISTS morning_confirmed_at timestamptz,
+  ADD COLUMN IF NOT EXISTS stockout_at timestamptz,
+  ADD COLUMN IF NOT EXISTS unmet_units integer CHECK (unmet_units >= 0);
+
+-- Existing sales and closed days were imported as already confirmed.
+UPDATE daily_product_results r
+SET opening_units = r.morning_units, morning_confirmed_at = COALESCE(d.closed_at, now())
+FROM production_days d
+WHERE (d.bakery_id, d.business_date) = (r.bakery_id, r.business_date)
+  AND r.morning_confirmed_at IS NULL AND (r.morning_units > 0 OR r.sold_units > 0 OR d.closed_at IS NOT NULL);
+
+CREATE TABLE IF NOT EXISTS sale_entries (
+  bakery_id text,
+  business_date date,
+  id uuid,
+  product_code text NOT NULL,
+  units integer NOT NULL CHECK (units > 0),
+  recorded_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (bakery_id, business_date, id),
+  FOREIGN KEY (bakery_id, business_date, product_code) REFERENCES daily_product_results
+);
+
+ALTER TABLE production_plan
+  ADD COLUMN IF NOT EXISTS closed_at timestamptz,
+  ALTER COLUMN forecast_units DROP NOT NULL;
+
+CREATE TABLE IF NOT EXISTS materials (
+  bakery_id text REFERENCES bakeries(id),
+  code text,
+  name text NOT NULL,
+  stock_grams integer NOT NULL CHECK (stock_grams >= 0),
+  cost_per_kg_idr integer NOT NULL CHECK (cost_per_kg_idr >= 0),
+  PRIMARY KEY (bakery_id, code)
+);
+
+CREATE TABLE IF NOT EXISTS recipe_materials (
+  bakery_id text,
+  product_code text,
+  material_code text,
+  grams_per_tray integer NOT NULL CHECK (grams_per_tray > 0),
+  PRIMARY KEY (bakery_id, product_code, material_code),
+  FOREIGN KEY (bakery_id, product_code) REFERENCES products,
+  FOREIGN KEY (bakery_id, material_code) REFERENCES materials
+);
+
+CREATE TABLE IF NOT EXISTS production_stages (
+  bakery_id text,
+  business_date date,
+  id uuid,
+  product_code text NOT NULL,
+  trays integer NOT NULL CHECK (trays > 0),
+  units integer NOT NULL CHECK (units >= 0),
+  material_cost_idr bigint NOT NULL CHECK (material_cost_idr >= 0),
+  material_usage jsonb NOT NULL,
+  confirmed_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (bakery_id, business_date, id),
+  FOREIGN KEY (bakery_id, business_date, product_code) REFERENCES production_plan,
+  FOREIGN KEY (bakery_id, business_date, product_code) REFERENCES daily_product_results
+);
+
 CREATE TABLE IF NOT EXISTS drying_batches (
   bakery_id text,
   id text NOT NULL,

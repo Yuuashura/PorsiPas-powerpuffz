@@ -3,6 +3,7 @@ import {
   allocatedUnits, closingActions, summarizeClosing,
   type Allocation, type ClosingData, type ClosingItem, type ClosingSelection,
 } from "../shared/closing";
+import { dayError, withLockedDay } from "./day-transaction";
 
 export function parseClosingSelections(value: unknown): ClosingSelection[] | null {
   if (!Array.isArray(value) || value.length === 0) return null;
@@ -35,7 +36,8 @@ export async function readClosing(
               'product', jsonb_build_object('code', p.code, 'name', p.name, 'kind', p.kind,
                 'variety', p.variety, 'photoIndex', p.photo_index),
               'morningUnits', r.morning_units, 'producedUnits', r.produced_units, 'soldUnits', r.sold_units,
-              'remainingUnits', r.morning_units + r.produced_units - r.sold_units,
+              'morningConfirmed', r.morning_confirmed_at IS NOT NULL,
+              'remainingUnits', r.remaining_units,
               'unitCostIdr', r.unit_cost_idr,
               'allocation', CASE WHEN r.stored_units IS NOT NULL THEN jsonb_build_object(
                 'stored', r.stored_units, 'processed', r.processed_units,
@@ -89,10 +91,6 @@ async function prepareDrying(
 async function recordClosing(
   client: PoolClient, bakeryId: string, businessDate: string, selections: ClosingSelection[],
 ) {
-  await client.query(
-    "SELECT 1 FROM production_days WHERE bakery_id = $1 AND business_date = $2 FOR UPDATE",
-    [bakeryId, businessDate],
-  );
   const day = await readClosing(client, bakeryId, businessDate);
   if (!day) return { status: 404, message: "Belum ada data operasional untuk tanggal ini." };
 
@@ -106,6 +104,9 @@ async function recordClosing(
     const unchanged = day.items.every(({ product, allocation }) =>
       closingActions.every(({ key }) => allocation?.[key] === allocations[product.code][key]));
     return unchanged ? result : { status: 409, message: "Hari sudah ditutup. Muat ulang untuk melihat pemilahan tersimpan." };
+  }
+  if (day.items.some((item) => !item.morningConfirmed)) {
+    return dayError(409, "Konfirmasi stok pagi sebelum menutup hari.");
   }
 
   const invalid = day.items.find(({ product, remainingUnits }) => allocatedUnits(allocations[product.code]) !== remainingUnits);
@@ -136,16 +137,6 @@ async function recordClosing(
 export async function saveClosing(
   pool: Pool, bakeryId: string, businessDate: string, selections: ClosingSelection[],
 ) {
-  const client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    const result = await recordClosing(client, bakeryId, businessDate, selections);
-    await client.query("COMMIT");
-    return result;
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
+  return withLockedDay(pool, bakeryId, businessDate, (client) =>
+    recordClosing(client, bakeryId, businessDate, selections));
 }

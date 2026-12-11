@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
@@ -7,12 +7,18 @@ import { test } from "node:test";
 import express from "express";
 import { Pool } from "pg";
 import type { ClosingData, ClosingSelection } from "../shared/closing";
-import type { DryingData } from "../shared/contracts";
+import type { DashboardData, DryingData } from "../shared/contracts";
+import type { OperationDay } from "../shared/operations";
+import type { ProductionDay } from "../shared/production";
 import { createApi } from "../server/api";
 import { readClosing, saveClosing } from "../server/closing";
 import { connectDatabase } from "../server/database";
 
-test("closing a day prepares only the chosen bread and confirming twice keeps one stock entry", async () => {
+async function withDemoDay(run: (context: {
+  base: string;
+  pool: Pool;
+  post: (path: string, body: object) => Promise<Response>;
+}) => Promise<void>) {
   const admin = connectDatabase();
   const schemaName = `test_porsipas_${randomBytes(6).toString("hex")}`;
   await admin.query(`CREATE SCHEMA ${schemaName}`);
@@ -31,6 +37,21 @@ test("closing a day prepares only the chosen bread and confirming twice keeps on
     ]);
     await pool.query(`${schema} ${demo}`);
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
+    const post = (path: string, body: object) => fetch(`${base}${path}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    });
+    await run({ base, pool, post });
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await pool.end();
+    await admin.query(`DROP SCHEMA ${schemaName} CASCADE`);
+    await admin.end();
+  }
+}
+
+test(
+  "closing a day prepares only the chosen bread and confirming twice keeps one stock entry",
+  () => withDemoDay(async ({ base, pool, post }) => {
     const planResponse = await fetch(`${base}/dashboard`);
     assert.equal(planResponse.status, 200);
     const plan = await planResponse.json();
@@ -38,12 +59,6 @@ test("closing a day prepares only the chosen bread and confirming twice keeps on
       ["Unyil Cokelat", 72], ["Unyil Keju", 60], ["Unyil Sosis", 48], ["Unyil Abon", 24],
     ]);
 
-    const post = (path: string, body: object) =>
-      fetch(`${base}${path}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
     const day: ClosingData = await (await fetch(`${base}/closing`)).json();
     const close = (selections: ClosingSelection[], date = day.businessDate) => post(`/closing/${date}`, { selections });
     const batchId = `olah-${day.businessDate}`;
@@ -60,7 +75,7 @@ test("closing a day prepares only the chosen bread and confirming twice keeps on
       INSERT INTO drying_inputs (bakery_id, batch_id, product_code, input_units)
       VALUES ('dapur-unyil', $1, 'UNY-CKT', 2), ('dapur-unyil', $1, 'UNY-KJU', 8)
     `, [batchId]);
-    assert.deepEqual(await (await fetch(`${base}/drying`)).json(), { batch: null, dryStockPieces: 0 });
+    assert.deepEqual(await (await fetch(`${base}/drying`)).json(), { batch: null, dryStockPieces: 0, pendingBatches: [] });
     assert.equal((await confirm(16)).status, 409);
 
     const selections = day.items.map(({ product }) => ({
@@ -82,8 +97,10 @@ test("closing a day prepares only the chosen bread and confirming twice keeps on
       FROM products WHERE bakery_id = 'dapur-unyil' AND code <> 'OLH-KRG';
       INSERT INTO production_days (bakery_id, business_date)
       SELECT 'bakery-lain', business_date FROM production_days WHERE bakery_id = 'dapur-unyil';
-      INSERT INTO daily_product_results (bakery_id, business_date, product_code, morning_units, produced_units, sold_units)
-      SELECT 'bakery-lain', business_date, product_code, morning_units, produced_units, sold_units
+      INSERT INTO daily_product_results (
+        bakery_id, business_date, product_code, morning_units, produced_units, sold_units, morning_confirmed_at
+      )
+      SELECT 'bakery-lain', business_date, product_code, morning_units, produced_units, sold_units, morning_confirmed_at
       FROM daily_product_results WHERE bakery_id = 'dapur-unyil';
     `);
     // A missing output product fails batch creation after the closing quantities are written.
@@ -128,9 +145,11 @@ test("closing a day prepares only the chosen bread and confirming twice keeps on
     await pool.query(`
       INSERT INTO production_days (bakery_id, business_date)
       VALUES ('dapur-unyil', '2026-12-13'), ('dapur-unyil', '2026-12-14');
-      INSERT INTO daily_product_results (bakery_id, business_date, product_code, morning_units, produced_units, sold_units)
-      VALUES ('dapur-unyil', '2026-12-13', 'UNY-CKT', 0, 2, 0),
-             ('dapur-unyil', '2026-12-14', 'UNY-CKT', 0, 2, 0);
+      INSERT INTO daily_product_results (
+        bakery_id, business_date, product_code, morning_units, produced_units, sold_units, morning_confirmed_at
+      )
+      VALUES ('dapur-unyil', '2026-12-13', 'UNY-CKT', 0, 2, 0, now()),
+             ('dapur-unyil', '2026-12-14', 'UNY-CKT', 0, 2, 0, now());
       INSERT INTO drying_batches (bakery_id, id, business_date, product_code)
       VALUES ('dapur-unyil', 'olah-2026-12-13', '2026-12-13', 'OLH-KRG');
       INSERT INTO drying_inputs (bakery_id, batch_id, product_code, input_units)
@@ -149,10 +168,134 @@ test("closing a day prepares only the chosen bread and confirming twice keeps on
     assert.equal(failedYield.status, 200);
     assert.deepEqual(await failedYield.json(), { outputPieces: 0, dryStockPieces: 16 });
     assert.equal((await (await fetch(`${base}/drying`)).json()).batch.wasteCostIdr, null);
-  } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-    await pool.end();
-    await admin.query(`DROP SCHEMA ${schemaName} CASCADE`);
-    await admin.end();
-  }
-});
+  }),
+);
+
+test(
+  "saved bread must pass a new morning check and sales update closing without overselling",
+  () => withDemoDay(async ({ base, pool, post }) => {
+    const current = async (): Promise<OperationDay> => (await fetch(`${base}/operation-days/current`)).json();
+    const closing = async (): Promise<ClosingData> => (await fetch(`${base}/closing`)).json();
+    const first = await current();
+    const next = () => post(`/operation-days/${first.businessDate}/next`, {});
+    assert.equal((await next()).status, 409);
+    const closingSelections = (day: ClosingData, stored: number[], processed: number[]) =>
+      day.items.map(({ product, remainingUnits }, index) => ({
+        productCode: product.code,
+        allocation: {
+          stored: stored[index], processed: processed[index], redirected: 0,
+          discarded: remainingUnits - stored[index] - processed[index],
+        },
+      }));
+    const settle = (day: ClosingData, stored: number[], processed: number[]) =>
+      post(`/closing/${day.businessDate}`, { selections: closingSelections(day, stored, processed) });
+    assert.equal((await settle(await closing(), [2, 2, 0, 0], [2, 8, 0, 0])).status, 200);
+    for (const response of await Promise.all([next(), next()])) assert.equal(response.status, 200);
+
+    const second = await current();
+    assert.equal(second.businessDate, "2026-12-13");
+    assert.deepEqual(second.products.map(({ openingUnits, availableUnits }) => [openingUnits, availableUnits]), [[2, 0], [2, 0], [0, 0], [0, 0]]);
+    const baseDay = `/operation-days/${second.businessDate}`;
+    const sale = { productCode: "UNY-CKT", id: randomUUID(), units: 1 };
+    const stockout = (unmetUnits: number | null) => post(`${baseDay}/stockout`, { productCode: sale.productCode, unmetUnits });
+    assert.equal((await post(`${baseDay}/sales`, sale)).status, 409);
+    assert.equal((await settle(await closing(), [0, 0, 0, 0], [0, 0, 0, 0])).status, 409);
+
+    const counts = second.products.map(({ code, openingUnits }) => ({ productCode: code, units: openingUnits }));
+    counts[0].units = 3;
+    assert.equal((await post(`${baseDay}/morning`, { counts })).status, 400);
+    assert.ok((await current()).products.every((product) => !product.morningConfirmed));
+    counts[0].units = 1;
+    assert.equal((await post(`${baseDay}/morning`, { counts })).status, 200);
+    assert.equal((await stockout(0)).status, 409);
+    assert.equal((await post(`${baseDay}/sales`, { ...sale, units: 2 })).status, 409);
+
+    const competitor = { ...sale, id: randomUUID() };
+    const responses = await Promise.all([sale, competitor].map((entry) => post(`${baseDay}/sales`, entry)));
+    assert.deepEqual(responses.map(({ status }) => status).sort(), [200, 409]);
+    const recorded = responses[0].ok ? sale : competitor;
+    assert.equal((await post(`${baseDay}/sales`, recorded)).status, 200);
+    assert.equal((await post(`${baseDay}/sales`, { ...recorded, units: 2 })).status, 409);
+    assert.equal((await pool.query("SELECT 1 FROM sale_entries")).rowCount, 1);
+    const sold = (await current()).products[0];
+    assert.deepEqual([sold.soldUnits, sold.availableUnits, sold.stockout, sold.unmetUnits], [1, 0, true, null]);
+    assert.equal((await stockout(0)).status, 200);
+    assert.equal((await current()).products[0].unmetUnits, 0);
+    assert.equal((await stockout(null)).status, 200);
+    assert.equal((await current()).products[0].unmetUnits, null);
+    assert.equal((await stockout(3)).status, 200);
+
+    const summary: DashboardData = await (await fetch(`${base}/dashboard`)).json();
+    assert.deepEqual([summary.morningUnits, summary.soldUnits, summary.availableUnits], [3, 1, 2]);
+    const endOfDay = await closing();
+    assert.deepEqual(endOfDay.items.map(({ remainingUnits }) => remainingUnits), [0, 2, 0, 0]);
+    assert.equal((await settle(endOfDay, [0, 0, 0, 0], [0, 2, 0, 0])).status, 200);
+    assert.equal((await post(`${baseDay}/sales`, { ...sale, id: randomUUID(), productCode: "UNY-KJU" })).status, 409);
+    assert.equal((await stockout(0)).status, 409);
+    assert.equal((await current()).products[0].unmetUnits, 3);
+
+    const olderBatch: DryingData = await (await fetch(`${base}/drying?batch=olah-${first.businessDate}`)).json();
+    assert.equal(olderBatch.batch?.businessDate, first.businessDate);
+    assert.deepEqual(olderBatch.pendingBatches.map(({ businessDate }) => businessDate), [first.businessDate, second.businessDate]);
+  }),
+);
+
+test(
+  "production stages atomically consume materials and add sellable bread until the plan is closed",
+  () => withDemoDay(async ({ base, pool, post }) => {
+    const production = async (): Promise<ProductionDay> => (await fetch(`${base}/production`)).json();
+    const demo = await production();
+    assert.equal(demo.products[0].plan?.usedTrays, 6);
+    const closing: ClosingData = await (await fetch(`${base}/closing`)).json();
+    const selections = closing.items.map(({ product, remainingUnits }) => ({
+      productCode: product.code,
+      allocation: { stored: 0, processed: 0, redirected: remainingUnits, discarded: 0 },
+    }));
+    assert.equal((await post(`/closing/${demo.businessDate}`, { selections })).status, 200);
+    assert.equal((await post(`/operation-days/${demo.businessDate}/next`, {})).status, 200);
+    const fresh = await production();
+    const day = `/operation-days/${fresh.businessDate}`;
+    const productCode = "UNY-CKT";
+    const draft = { productCode, trays: 3 };
+    assert.equal((await post(`${day}/production-plan`, draft)).status, 409);
+    assert.equal((await post(`${day}/morning`, {
+      counts: fresh.products.map(({ code }) => ({ productCode: code, units: 0 })),
+    })).status, 200);
+    assert.equal((await post(`${day}/production-plan`, draft)).status, 200);
+    assert.equal((await production()).products[0].availableUnits, 0);
+
+    const first = { id: randomUUID(), productCode, trays: 1, units: 12, usage: { ADONAN: 600, COKELAT: 120 } };
+    const stage = (payload: typeof first) => post(`${day}/production-stage`, payload);
+    assert.equal((await stage({ ...first, units: 13 })).status, 400);
+    assert.equal((await stage({ ...first, usage: { ADONAN: 24_001, COKELAT: 120 } })).status, 409);
+    const untouched = await production();
+    assert.equal(untouched.stages.length, 0);
+    assert.equal(untouched.products[0].materials.find(({ code }) => code === "ADONAN")?.stockGrams, 24_000);
+
+    for (const response of await Promise.all([stage(first), stage(first)])) assert.equal(response.status, 200);
+    assert.equal((await stage({ ...first, units: 11 })).status, 409);
+    assert.equal((await post(`${day}/sales`, { id: randomUUID(), productCode, units: 2 })).status, 200);
+
+    const next = { ...first, id: randomUUID(), units: 8 };
+    assert.equal((await stage(next)).status, 200);
+    const current = await production();
+    assert.equal(current.stages.length, 2);
+    assert.deepEqual([
+      current.products[0].producedUnits, current.products[0].availableUnits, current.products[0].plan?.usedTrays,
+    ], [20, 18, 2]);
+    assert.equal(current.products[0].materials.find(({ code }) => code === "ADONAN")?.stockGrams, 22_800);
+    const cost = await pool.query("SELECT material_cost_idr::int AS cost, material_usage FROM production_stages WHERE id = $1", [first.id]);
+    assert.equal(cost.rows[0].cost, 24_000);
+    assert.equal(cost.rows[0].material_usage.find(({ code }: { code: string }) => code === "COKELAT").costPerKgIdr, 75_000);
+
+    assert.equal((await post(`${day}/production-close`, { productCode })).status, 200);
+    assert.equal((await stage({ ...first, id: randomUUID() })).status, 409);
+    assert.equal((await stage(first)).status, 200);
+    const end = await production();
+    assert.equal(end.products[0].plan?.closed, true);
+    assert.equal(end.products[0].availableUnits, 18);
+    const closingAfter: ClosingData = await (await fetch(`${base}/closing`)).json();
+    assert.equal(closingAfter.items[0].remainingUnits, 18);
+    assert.equal(closingAfter.items[0].unitCostIdr, null);
+  }),
+);

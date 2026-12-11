@@ -1,30 +1,40 @@
 import type { Pool } from "pg";
 import type { DashboardData, PlannedProduct } from "../shared/contracts";
 import { readDryStock } from "./drying";
+import { readOperationDay } from "./operations";
 
 export async function readDashboard(pool: Pool, bakeryId: string): Promise<DashboardData> {
-  const [bakery, plan, dryStockPieces] = await Promise.all([
-    pool.query<{ bakeryName: string; businessDate: string | null }>(
-      `SELECT b.name AS "bakeryName", max(d.business_date)::text AS "businessDate"
-       FROM bakeries b LEFT JOIN production_days d ON d.bakery_id = b.id
-       WHERE b.id = $1 GROUP BY b.id`,
-      [bakeryId],
-    ),
+  const bakery = await pool.query<{ bakeryName: string; businessDate: string | null }>(
+    `SELECT b.name AS "bakeryName", max(d.business_date)::text AS "businessDate"
+     FROM bakeries b LEFT JOIN production_days d ON d.bakery_id = b.id
+     WHERE b.id = $1 GROUP BY b.id`,
+    [bakeryId],
+  );
+  const workspace = bakery.rows[0] ?? { bakeryName: "PorsiPas", businessDate: null };
+  const [plan, dryStockPieces, day] = await Promise.all([
     pool.query<PlannedProduct>(
       `SELECT p.code, p.name, p.kind, p.variety, p.photo_index AS "photoIndex",
-              r.forecast_units AS "forecastUnits", r.morning_units AS "morningUnits",
+              r.forecast_units AS "forecastUnits", COALESCE(a.morning_units, 0) AS "morningUnits",
               r.planned_trays AS "plannedTrays",
               r.planned_trays * p.units_per_tray AS "plannedUnits"
        FROM production_plan r
        JOIN products p ON (p.bakery_id, p.code) = (r.bakery_id, r.product_code)
-       WHERE r.bakery_id = $1
-         AND r.business_date = (SELECT max(business_date) FROM production_days WHERE bakery_id = $1)
+       LEFT JOIN daily_product_results a
+         ON (a.bakery_id, a.business_date, a.product_code) = (r.bakery_id, r.business_date, r.product_code)
+       WHERE r.bakery_id = $1 AND r.business_date = $2
        ORDER BY p.photo_index, p.name`,
-      [bakeryId],
+      [bakeryId, workspace.businessDate],
     ),
     readDryStock(pool, bakeryId),
+    workspace.businessDate ? readOperationDay(pool, bakeryId, workspace.businessDate) : null,
   ]);
 
-  const workspace = bakery.rows[0] ?? { bakeryName: "PorsiPas", businessDate: null };
-  return { ...workspace, products: plan.rows, dryStockPieces };
+  const products = day?.products ?? [];
+  return {
+    ...workspace, products: plan.rows, dryStockPieces, closed: day?.closed ?? false,
+    morningUnits: products.reduce((total, product) => total + product.morningUnits, 0),
+    soldUnits: products.reduce((total, product) => total + product.soldUnits, 0),
+    availableUnits: products.reduce((total, product) => total + product.availableUnits, 0),
+    morningConfirmed: products.length > 0 && products.every((product) => product.morningConfirmed),
+  };
 }

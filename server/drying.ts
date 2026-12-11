@@ -10,9 +10,16 @@ export async function readDryStock(pool: Pool, bakeryId: string) {
   return rows[0].pieces;
 }
 
-export async function readDrying(pool: Pool, bakeryId: string): Promise<DryingData> {
+export async function readDrying(pool: Pool, bakeryId: string, batchId?: string): Promise<DryingData> {
   const { rows } = await pool.query<DryingData>(
-    `WITH current_batch AS (
+    `WITH prepared_batches AS (
+       SELECT b.* FROM drying_batches b
+       JOIN production_days d USING (bakery_id, business_date)
+       WHERE b.bakery_id = $1
+         AND (b.confirmed_at IS NOT NULL OR d.closed_at IS NOT NULL)
+         AND EXISTS (SELECT 1 FROM drying_inputs i
+                     WHERE (i.bakery_id, i.batch_id) = (b.bakery_id, b.id))
+     ), current_batch AS (
        SELECT b.id, b.business_date::text AS "businessDate", b.output_pieces AS "outputPieces",
               b.confirmed_at AS "confirmedAt", d.discarded_units AS "discardedUnits",
               d.waste_cost_idr AS "wasteCostIdr",
@@ -26,20 +33,20 @@ export async function readDrying(pool: Pool, bakeryId: string): Promise<DryingDa
                 JOIN products s ON (s.bakery_id, s.code) = (i.bakery_id, i.product_code)
                 WHERE (i.bakery_id, i.batch_id) = (b.bakery_id, b.id)
               ), '[]'::jsonb) AS sources
-       FROM drying_batches b
+       FROM prepared_batches b
        JOIN production_days d USING (bakery_id, business_date)
        JOIN products p ON (p.bakery_id, p.code) = (b.bakery_id, b.product_code)
-       WHERE b.bakery_id = $1
-         AND (b.confirmed_at IS NOT NULL OR d.closed_at IS NOT NULL)
-         AND EXISTS (SELECT 1 FROM drying_inputs i
-                     WHERE (i.bakery_id, i.batch_id) = (b.bakery_id, b.id))
+       WHERE ($2::text IS NULL OR b.id = $2)
        ORDER BY b.business_date DESC, b.id DESC
        LIMIT 1
      )
      SELECT (SELECT to_jsonb(current_batch) FROM current_batch) AS batch,
+            COALESCE((SELECT jsonb_agg(jsonb_build_object('id', id, 'businessDate', business_date::text)
+                         ORDER BY business_date) FROM prepared_batches WHERE confirmed_at IS NULL), '[]'::jsonb)
+              AS "pendingBatches",
             COALESCE(sum(output_pieces), 0)::int AS "dryStockPieces"
      FROM drying_batches WHERE bakery_id = $1`,
-    [bakeryId],
+    [bakeryId, batchId ?? null],
   );
   return rows[0];
 }

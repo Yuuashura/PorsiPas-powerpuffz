@@ -1,15 +1,27 @@
 import express, { type ErrorRequestHandler } from "express";
 import type { Pool } from "pg";
 import { MAX_DRY_PIECES } from "../shared/contracts";
+import { isOperationCount, isOperationId, type MorningCount } from "../shared/operations";
+import { MAX_PLANNED_TRAYS } from "../shared/production";
 import { parseClosingSelections, readClosing, saveClosing } from "./closing";
 import { confirmDrying, readDrying, readDryStock } from "./drying";
+import { confirmMorning, readOperationDay, recordSale, recordStockout, startNextDay } from "./operations";
 import { readDashboard } from "./production";
+import { closeProductionPlan, confirmProductionStage, createProductionPlan, readProduction } from "./production-stages";
 
 const LOCAL_BAKERY = "dapur-unyil";
 
 export function createApi(pool: Pool) {
   const api = express.Router();
   api.use(express.json({ limit: "8kb" }));
+  api.param("date", (_request, response, next, date: string) => {
+    const parsedDate = new Date(date);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(parsedDate.getTime())
+      || parsedDate.toISOString().slice(0, 10) !== date || date.startsWith("0000")) {
+      return response.status(400).json({ message: "Tanggal operasional tidak valid." });
+    }
+    next();
+  });
 
   api.get("/dashboard", async (_request, response) => {
     response.json(await readDashboard(pool, LOCAL_BAKERY));
@@ -20,21 +32,102 @@ export function createApi(pool: Pool) {
   });
 
   api.post("/closing/:date", async (request, response) => {
-    const date = request.params.date;
-    const parsedDate = new Date(date);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(parsedDate.getTime())
-      || parsedDate.toISOString().slice(0, 10) !== date || date.startsWith("0000")) {
-      return response.status(400).json({ message: "Tanggal operasional tidak valid." });
-    }
     const selections = parseClosingSelections(request.body?.selections);
     if (!selections) return response.status(400).json({ message: "Isi jumlah untuk tiap pilihan dengan bilangan bulat mulai dari 0." });
 
-    const { status, ...result } = await saveClosing(pool, LOCAL_BAKERY, date, selections);
+    const { status, ...result } = await saveClosing(pool, LOCAL_BAKERY, request.params.date, selections);
     return response.status(status).json(result);
   });
 
-  api.get("/drying", async (_request, response) => {
-    response.json(await readDrying(pool, LOCAL_BAKERY));
+  api.get("/operation-days/current", async (_request, response) => {
+    response.json(await readOperationDay(pool, LOCAL_BAKERY));
+  });
+
+  api.get("/production", async (_request, response) => {
+    response.json(await readProduction(pool, LOCAL_BAKERY));
+  });
+
+  api.post("/operation-days/:date/production-plan", async (request, response) => {
+    const code: unknown = request.body?.productCode;
+    const trays: unknown = request.body?.trays;
+    if (typeof code !== "string" || !isOperationCount(trays) || trays < 1 || trays > MAX_PLANNED_TRAYS) {
+      return response.status(400).json({ message: "Pilih produk dan masukkan jumlah loyang yang valid." });
+    }
+    const { status, ...result } = await createProductionPlan(pool, LOCAL_BAKERY, request.params.date, code, trays);
+    return response.status(status).json(result);
+  });
+
+  api.post("/operation-days/:date/production-close", async (request, response) => {
+    const code: unknown = request.body?.productCode;
+    if (typeof code !== "string") return response.status(400).json({ message: "Pilih produk yang ingin ditutup rencananya." });
+    const { status, ...result } = await closeProductionPlan(pool, LOCAL_BAKERY, request.params.date, code);
+    return response.status(status).json(result);
+  });
+
+  api.post("/operation-days/:date/production-stage", async (request, response) => {
+    const { id, productCode, trays, units, usage } = request.body ?? {};
+    if (!isOperationId(id) || typeof productCode !== "string" || !isOperationCount(trays)
+      || trays < 1 || trays > MAX_PLANNED_TRAYS || !isOperationCount(units)
+      || !usage || typeof usage !== "object" || Array.isArray(usage)) {
+      return response.status(400).json({ message: "Isi loyang, jumlah roti jadi, dan pemakaian bahan dalam bilangan bulat." });
+    }
+    const amounts: [string, number][] = [];
+    for (const [materialCode, grams] of Object.entries(usage)) {
+      if (!isOperationCount(grams)) return response.status(400).json({ message: "Pemakaian bahan harus dalam gram dan minimal 0." });
+      amounts.push([materialCode, grams]);
+    }
+    const { status, ...result } = await confirmProductionStage(pool, LOCAL_BAKERY, request.params.date, {
+      id, productCode, trays, units, usage: Object.fromEntries(amounts),
+    });
+    return response.status(status).json(result);
+  });
+
+  api.post("/operation-days/:date/morning", async (request, response) => {
+    const submitted: unknown = request.body?.counts;
+    if (!Array.isArray(submitted)) return response.status(400).json({ message: "Isi jumlah layak jual untuk setiap produk." });
+    const counts: MorningCount[] = [];
+    for (const item of submitted) {
+      const productCode: unknown = item?.productCode;
+      const units: unknown = item?.units;
+      if (typeof productCode !== "string" || !isOperationCount(units)) {
+        return response.status(400).json({ message: "Masukkan jumlah layak jual dalam bilangan bulat mulai dari 0." });
+      }
+      counts.push({ productCode, units });
+    }
+    const { status, ...result } = await confirmMorning(pool, LOCAL_BAKERY, request.params.date, counts);
+    return response.status(status).json(result);
+  });
+
+  api.post("/operation-days/:date/sales", async (request, response) => {
+    const id: unknown = request.body?.id;
+    const productCode: unknown = request.body?.productCode;
+    const units: unknown = request.body?.units;
+    if (!isOperationId(id)
+      || typeof productCode !== "string" || !isOperationCount(units) || units === 0) {
+      return response.status(400).json({ message: "Pilih produk dan masukkan jumlah penjualan dalam bilangan bulat lebih dari 0." });
+    }
+    const { status, ...result } = await recordSale(pool, LOCAL_BAKERY, request.params.date, { id, productCode, units });
+    return response.status(status).json(result);
+  });
+
+  api.post("/operation-days/:date/stockout", async (request, response) => {
+    const productCode: unknown = request.body?.productCode;
+    const unmetUnits: unknown = request.body?.unmetUnits;
+    if (typeof productCode !== "string" || (unmetUnits !== null && !isOperationCount(unmetUnits))) {
+      return response.status(400).json({ message: "Isi permintaan tambahan dalam bilangan bulat mulai dari 0 atau biarkan kosong." });
+    }
+    const { status, ...result } = await recordStockout(pool, LOCAL_BAKERY, request.params.date, productCode, unmetUnits);
+    return response.status(status).json(result);
+  });
+
+  api.post("/operation-days/:date/next", async (request, response) => {
+    const { status, ...result } = await startNextDay(pool, LOCAL_BAKERY, request.params.date);
+    return response.status(status).json(result);
+  });
+
+  api.get("/drying", async (request, response) => {
+    const batch = request.query.batch;
+    response.json(await readDrying(pool, LOCAL_BAKERY, typeof batch === "string" ? batch : undefined));
   });
 
   api.post("/drying/:id/confirm", async (request, response) => {

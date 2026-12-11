@@ -12,6 +12,7 @@ export type Allocation = Record<ClosingAction, number>;
 export type ClosingItem = {
   product: Product;
   morningUnits: number;
+  morningConfirmed: boolean;
   producedUnits: number;
   soldUnits: number;
   remainingUnits: number;

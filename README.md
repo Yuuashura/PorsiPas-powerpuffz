@@ -4,7 +4,7 @@ PorsiPas adalah rancangan aplikasi web tim POWERPUFFZ untuk membantu UMKM bakery
 
 ## Menjalankan PorsiPas
 
-Versi ini mencakup dasbor produksi, tutup hari, dan konfirmasi hasil roti kering. Antarmuka mengikuti desain biru FigCraft. Data dibaca dan disimpan di PostgreSQL melalui API Express.
+Versi ini mencakup dasbor, pemeriksaan stok pagi, konfirmasi produksi, penjualan, tutup hari, dan konfirmasi hasil roti kering. Antarmuka mengikuti desain biru FigCraft. Data dibaca dan disimpan di PostgreSQL melalui API Express.
 
 Siapkan Node.js 22.12 atau lebih baru serta satu database PostgreSQL yang dapat diakses dari mesin lokal. Isi `DATABASE_URL` pada `.env` dengan koneksi database proyek. Contohnya tersedia di `.env.example`.
 
@@ -20,6 +20,10 @@ Pada demo, dasbor menampilkan rencana 204 roti dari empat produk. Buka **Tutup h
 
 **Simpan dan buka pengolahan** membawa 10 roti dari kolom **Olah** ke **Roti kering**. Masukkan hasil aktual dalam keping, lalu konfirmasi. Hasil muncul di dasbor dan tersimpan saat halaman dimuat ulang. Data stok pagi, produksi aktual, penjualan, dan biaya bahan per roti berasal dari data simulasi di `db/demo.sql`. Jalankan kembali `npm run db:setup` untuk menambahkan struktur tutup hari pada database lokal yang sudah ada.
 
+Setelah penutupan, buka kembali **Tutup hari** dan pilih **Mulai hari berikutnya**. Sistem membawa roti yang dipilih **Simpan** ke **Periksa stok pagi**. Konfirmasi jumlah layak jual untuk membuka **Penjualan**. Penjualan mengurangi stok siap jual dan jumlah sisa pada Tutup Hari. Saat suatu produk habis, catat jumlah permintaan yang tersisa, isi 0 jika semuanya terpenuhi, atau kosongkan jika belum diketahui.
+
+Untuk mencoba tahap produksi baru, buka **Produksi** setelah mengonfirmasi stok pagi pada hari berikutnya. Pilih produk dan simpan rencana jumlah loyang. Isi loyang yang dikerjakan, roti yang benar-benar jadi, dan pemakaian bahan tiap tahap. Kebutuhan bahan dari resep menjadi isian awal yang bisa dikoreksi. Konfirmasi menyimpan biaya bahan saat itu, mengurangi stok bahan, dan menambah stok roti dalam satu transaksi. Jika sebagian rencana batal, gunakan **Tutup rencana**. Rencana hari demo pertama sudah terealisasi sehingga cocok untuk melihat ringkasan. Resep dan stok bahan awal memakai data simulasi. FIFO per lot masih dalam pengembangan.
+
 ## Pemeriksaan
 
 ```sh
@@ -29,7 +33,7 @@ npm run build
 npm start
 ```
 
-Uji integrasi memerlukan PostgreSQL serta izin membuat skema sementara pada database proyek. Uji memeriksa validasi pemilahan, pembatalan transaksi saat batch gagal dibuat, pemisahan data bakery, serta pengiriman ulang tutup hari dan konfirmasi hasil. Untuk memakai hasil build, hentikan server dev sebelum menjalankan `npm start` di port yang sama.
+Uji integrasi memerlukan PostgreSQL serta izin membuat skema sementara pada database proyek. Uji mencakup konsistensi pemilahan, pemisahan data bakery, penerusan stok simpan, konfirmasi pagi, dan penjualan serentak tanpa stok negatif. Untuk memakai hasil build, hentikan server dev sebelum menjalankan `npm start` di port yang sama.
 
 ## Dokumen proyek
 

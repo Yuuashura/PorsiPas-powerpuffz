@@ -7,7 +7,7 @@ export type Product = {
 };
 
 export type PlannedProduct = Product & {
-  forecastUnits: number;
+  forecastUnits: number | null;
   morningUnits: number;
   plannedUnits: number;
   plannedTrays: number;
@@ -18,6 +18,11 @@ export type DashboardData = {
   businessDate: string | null;
   products: PlannedProduct[];
   dryStockPieces: number;
+  morningUnits: number;
+  morningConfirmed: boolean;
+  soldUnits: number;
+  availableUnits: number;
+  closed: boolean;
 };
 
 export type DryingBatch = {
@@ -34,6 +39,7 @@ export type DryingBatch = {
 export type DryingData = {
   batch: DryingBatch | null;
   dryStockPieces: number;
+  pendingBatches: Pick<DryingBatch, "id" | "businessDate">[];
 };
 
 export const MAX_DRY_PIECES = 1_000_000;

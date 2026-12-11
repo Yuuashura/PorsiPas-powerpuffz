@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { MAX_DRY_PIECES, type DryingBatch, type DryingData } from "../../../shared/contracts";
 import { PageState } from "../../components/page-state";
+import { ProductIdentity } from "../../components/product-identity";
 import { ProductPhoto } from "../../components/product-photo";
 import { apiRequest, useApiData } from "../../lib/api";
 import { formatDate, formatMoney, formatNumber } from "../../lib/format";
@@ -21,10 +22,7 @@ function DryingSources({ batch }: { batch: DryingBatch }) {
           {batch.sources.map((product) => (
             <tr key={product.code}>
               <th scope="row">
-                <span className="source-product">
-                  <ProductPhoto product={product} />
-                  <span><strong>{product.name}</strong><small>{product.kind} · {product.variety}</small></span>
-                </span>
+                <ProductIdentity product={product} />
               </th>
               <td>{formatNumber(product.inputUnits)} roti</td>
             </tr>
@@ -141,7 +139,14 @@ function DryingResult({
 }
 
 export function DryingPage({ onSaved }: { onSaved: () => void }) {
-  const { data, error, reload } = useApiData<DryingData>("/api/drying");
+  const [search] = useSearchParams();
+  const batchId = search.get("batch");
+  return <DryingBatchPage key={batchId} batchId={batchId} onSaved={onSaved} />;
+}
+
+function DryingBatchPage({ batchId, onSaved }: { batchId: string | null; onSaved: () => void }) {
+  const { data, error, reload } = useApiData<DryingData>(batchId ? `/api/drying?batch=${encodeURIComponent(batchId)}` : "/api/drying");
+  const pending = data?.pendingBatches.filter((batch) => batch.id !== data.batch?.id) ?? [];
 
   return (
     <>
@@ -153,11 +158,22 @@ export function DryingPage({ onSaved }: { onSaved: () => void }) {
         <Link className="button button--outline" to="/tutup-hari">Buka tutup hari</Link>
       </header>
 
+      {!error && pending.length > 0 && (
+        <section className="notice pending-drying" aria-labelledby="pending-drying-title">
+          <h2 id="pending-drying-title">Batch lain menunggu hasil</h2>
+          <ul>
+            {pending.map((batch) => <li key={batch.id}>
+              <Link to={`/roti-kering?batch=${encodeURIComponent(batch.id)}`}>{formatDate(batch.businessDate)}</Link>
+            </li>)}
+          </ul>
+        </section>
+      )}
       {error || !data ? <PageState error={error} retry={reload} /> : data.batch ? (
         <>
           <div className="drying-layout">
             <DryingSources batch={data.batch} />
-            <DryingResult key={data.batch.id} batch={data.batch} dryStockPieces={data.dryStockPieces} onSaved={onSaved} reload={reload} />
+            <DryingResult key={data.batch.id} batch={data.batch} dryStockPieces={data.dryStockPieces}
+              onSaved={() => { reload(); onSaved(); }} reload={reload} />
           </div>
           <WasteSummary batch={data.batch} />
         </>

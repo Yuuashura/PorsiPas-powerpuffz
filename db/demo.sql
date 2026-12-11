@@ -26,11 +26,30 @@ VALUES
 ON CONFLICT DO NOTHING;
 
 INSERT INTO daily_product_results (
-  bakery_id, business_date, product_code, morning_units, produced_units, sold_units, unit_cost_idr
+  bakery_id, business_date, product_code, opening_units, morning_units, produced_units,
+  sold_units, unit_cost_idr, morning_confirmed_at
 )
+SELECT 'dapur-unyil', DATE '2026-12-12', code, morning, morning, produced, sold, cost, now()
+FROM (VALUES ('UNY-CKT', 8, 72, 76, 2000), ('UNY-KJU', 6, 60, 56, 2200),
+             ('UNY-SOS', 0, 48, 48, 2300), ('UNY-ABN', 6, 24, 30, 2400))
+  AS sample(code, morning, produced, sold, cost)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO materials (bakery_id, code, name, stock_grams, cost_per_kg_idr)
 VALUES
-  ('dapur-unyil', '2026-12-12', 'UNY-CKT', 8, 72, 76, 2000),
-  ('dapur-unyil', '2026-12-12', 'UNY-KJU', 6, 60, 56, 2200),
-  ('dapur-unyil', '2026-12-12', 'UNY-SOS', 0, 48, 48, 2300),
-  ('dapur-unyil', '2026-12-12', 'UNY-ABN', 6, 24, 30, 2400)
+  ('dapur-unyil', 'ADONAN', 'Adonan dasar', 24000, 25000),
+  ('dapur-unyil', 'COKELAT', 'Isian cokelat', 5000, 75000),
+  ('dapur-unyil', 'KEJU', 'Keju', 4000, 115000),
+  ('dapur-unyil', 'SOSIS', 'Sosis', 4000, 110000),
+  ('dapur-unyil', 'ABON', 'Abon', 3000, 130000)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO recipe_materials (bakery_id, product_code, material_code, grams_per_tray)
+SELECT 'dapur-unyil', product_code, material_code, grams_per_tray
+FROM (VALUES
+  ('UNY-CKT', 'ADONAN', 600), ('UNY-CKT', 'COKELAT', 120),
+  ('UNY-KJU', 'ADONAN', 600), ('UNY-KJU', 'KEJU', 100),
+  ('UNY-SOS', 'ADONAN', 600), ('UNY-SOS', 'SOSIS', 120),
+  ('UNY-ABN', 'ADONAN', 600), ('UNY-ABN', 'ABON', 100)
+) AS recipe(product_code, material_code, grams_per_tray)
 ON CONFLICT DO NOTHING;

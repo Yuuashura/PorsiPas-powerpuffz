@@ -6,12 +6,18 @@ import { PageState } from "./components/page-state";
 import { ClosingPage } from "./features/closing/closing-page";
 import { Dashboard } from "./features/dashboard/dashboard";
 import { DryingPage } from "./features/drying/drying-page";
+import { MorningPage } from "./features/operations/morning-page";
+import { SalesPage } from "./features/operations/sales-page";
+import { ProductionPage } from "./features/production/production-page";
 import { useApiData } from "./lib/api";
 import { formatDate } from "./lib/format";
 import "./styles.css";
 
 const pageTitles: Record<string, string> = {
   "/": "Produksi hari ini",
+  "/stok-pagi": "Periksa stok pagi",
+  "/produksi": "Konfirmasi produksi",
+  "/penjualan": "Penjualan hari ini",
   "/tutup-hari": "Tutup hari",
   "/roti-kering": "Roti kering",
 };
@@ -39,6 +45,9 @@ function App() {
         </div>
         <nav className="navigation" aria-label="Menu utama">
           <NavLink to="/" end><span className="nav-icon nav-icon--dashboard" aria-hidden="true" />Dasbor</NavLink>
+          <NavLink to="/stok-pagi"><span className="nav-icon nav-icon--closing" aria-hidden="true" />Periksa stok</NavLink>
+          <NavLink to="/produksi"><span className="nav-icon nav-icon--production" aria-hidden="true" />Produksi</NavLink>
+          <NavLink to="/penjualan"><span className="nav-icon nav-icon--sales" aria-hidden="true" />Penjualan</NavLink>
           <NavLink to="/tutup-hari"><span className="nav-icon nav-icon--closing" aria-hidden="true" />Tutup hari</NavLink>
           <NavLink to="/roti-kering"><span className="nav-icon nav-icon--drying" aria-hidden="true" />Roti kering</NavLink>
         </nav>
@@ -59,7 +68,10 @@ function App() {
             <Route path="/" element={data && !error
               ? <Dashboard data={data} /> : <PageState error={error} retry={reload} />} />
             <Route path="/roti-kering" element={<DryingPage onSaved={reload} />} />
-            <Route path="/tutup-hari" element={<ClosingPage />} />
+            <Route path="/stok-pagi" element={<MorningPage onSaved={reload} />} />
+            <Route path="/produksi" element={<ProductionPage onSaved={reload} />} />
+            <Route path="/penjualan" element={<SalesPage onSaved={reload} />} />
+            <Route path="/tutup-hari" element={<ClosingPage onNextDay={reload} />} />
             <Route path="*" element={<div className="state-panel"><h1>Halaman tidak ditemukan</h1><Link to="/">Kembali ke dasbor</Link></div>} />
           </Routes>
         </main>
