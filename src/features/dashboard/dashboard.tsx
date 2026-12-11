@@ -1,0 +1,70 @@
+import { Link } from "react-router-dom";
+import type { DashboardData, PlannedProduct } from "../../../shared/contracts";
+import { ProductPhoto } from "../../components/product-photo";
+import { formatDate, formatNumber } from "../../lib/format";
+
+function ProductCard({ product }: { product: PlannedProduct }) {
+  return (
+    <article className="product-card">
+      <ProductPhoto product={product} />
+      <div className="product-card__body">
+        <h3>{product.name}</h3>
+        <p className="muted product-kind">{product.kind} <span aria-hidden="true">·</span> {product.variety}</p>
+        <dl className="product-amount">
+          <div><dt className="sr-only">Jumlah produksi</dt><dd>{formatNumber(product.plannedUnits)} roti</dd></div>
+          <div><dt className="sr-only">Jumlah loyang</dt><dd>{formatNumber(product.plannedTrays)} loyang</dd></div>
+        </dl>
+        <p className="product-meta muted">
+          <span>Perkiraan {formatNumber(product.forecastUnits)}</span>
+          <span>Stok awal {formatNumber(product.morningUnits)}</span>
+        </p>
+      </div>
+    </article>
+  );
+}
+
+export function Dashboard({ data }: { data: DashboardData }) {
+  const scheduled = data.products.filter((product) => product.plannedTrays > 0);
+  const totalRoti = scheduled.reduce((sum, product) => sum + product.plannedUnits, 0);
+  const totalLoyang = scheduled.reduce((sum, product) => sum + product.plannedTrays, 0);
+  const morningStock = data.products.reduce((sum, product) => sum + product.morningUnits, 0);
+
+  return (
+    <>
+      <header className="page-heading">
+        <div>
+          <h1>Produksi hari ini</h1>
+          <p>{data.businessDate ? formatDate(data.businessDate) : "Belum ada hari operasional"} · {scheduled.length} produk masuk rencana</p>
+        </div>
+        <Link className="button button--primary" to="/tutup-hari">Tutup hari</Link>
+      </header>
+
+      <dl className="production-summary" aria-label="Ringkasan rencana produksi">
+        <div><dt>Rencana produksi</dt><dd>{formatNumber(totalRoti)} roti</dd></div>
+        <div><dt>Kebutuhan oven</dt><dd>{formatNumber(totalLoyang)} loyang</dd></div>
+        <div><dt>Stok pagi terkonfirmasi</dt><dd>{formatNumber(morningStock)} roti</dd></div>
+      </dl>
+
+      <section className="bread-plan" aria-labelledby="bread-plan-title">
+        <h2 id="bread-plan-title">Roti yang akan dibuat</h2>
+        {scheduled.length ? (
+          <div className="product-grid">
+            {scheduled.map((product) => <ProductCard key={product.code} product={product} />)}
+          </div>
+        ) : <p className="state-panel">Belum ada produk dalam rencana produksi hari ini.</p>}
+      </section>
+
+      <section className="dashboard-notes" aria-label="Status stok">
+        <div className="notice notice--success">
+          <h2>Stok pagi terkonfirmasi</h2>
+          <p>{formatNumber(morningStock)} roti siap dijual.</p>
+        </div>
+        <div className="notice">
+          <h2>Stok roti kering</h2>
+          <p>{formatNumber(data.dryStockPieces)} keping dari hasil olahan yang sudah dikonfirmasi.</p>
+          <Link to="/roti-kering">Buka pengolahan <span aria-hidden="true">→</span></Link>
+        </div>
+      </section>
+    </>
+  );
+}

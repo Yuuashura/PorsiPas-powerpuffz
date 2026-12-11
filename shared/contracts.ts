@@ -1,0 +1,39 @@
+export type Product = {
+  code: string;
+  name: string;
+  kind: "Manis" | "Gurih" | "Olahan";
+  variety: string;
+  photoIndex: number;
+};
+
+export type PlannedProduct = Product & {
+  forecastUnits: number;
+  morningUnits: number;
+  plannedUnits: number;
+  plannedTrays: number;
+};
+
+export type DashboardData = {
+  bakeryName: string;
+  businessDate: string | null;
+  products: PlannedProduct[];
+  dryStockPieces: number;
+};
+
+export type DryingBatch = {
+  id: string;
+  businessDate: string;
+  outputProduct: Product;
+  sources: (Product & { inputUnits: number })[];
+  outputPieces: number | null;
+  confirmedAt: string | null;
+  discardedUnits: number;
+  wasteCostIdr: number | null;
+};
+
+export type DryingData = {
+  batch: DryingBatch | null;
+  dryStockPieces: number;
+};
+
+export const MAX_DRY_PIECES = 1_000_000;

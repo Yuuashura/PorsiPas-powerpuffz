@@ -1,6 +1,6 @@
 # Memori proyek PorsiPas
 
-**Terakhir diperbarui 11 Desember 2026** · Tim POWERPUFFZ · Clean Code INFORMIND FEST Vol. II · Subtema EKRAF
+**Terakhir diperbarui 12 Desember 2026** · Tim POWERPUFFZ · Clean Code INFORMIND FEST Vol. II · Subtema EKRAF
 
 **Tujuan utama** — Membantu pemilik dan pengelola UMKM bakery menentukan jumlah produksi harian agar surplus berkurang tanpa menurunkan tingkat pemenuhan permintaan. Pemilik melihat alasan dan konsekuensi setiap rekomendasi serta tetap memegang keputusan akhir.
 
@@ -10,9 +10,11 @@
 - **Keputusan terbuka** — Bagaimana mencatat biaya limbah stok awal yang sudah ada sebelum PorsiPas dipakai jika biaya bahannya tidak diketahui? Usulan sementara adalah mencatat jumlah yang dibuang dan menandai biaya belum lengkap.
 - **Usulan jadwal** — Rencana tujuh hari memakai 12–18 Desember 2026, awal masa pengerjaan kode lomba yang berakhir 4 Januari 2027. H1–2 siapkan proyek, akses dan data, H3 selesaikan rekomendasi, H4–5 integrasikan produksi hingga penutupan, H6 uji dan perbaiki, H7 verifikasi instalasi serta latihan demo. Target 18 Desember adalah demo internal.
 - **Prioritas pengembangan** — Pengguna menetapkan Clean Code sebagai prioritas utama. Baca [AGENTS.md](./AGENTS.md) untuk rubrik audit, panduan React, contoh bedah kode, dan daftar pemeriksaan sebelum pengumpulan.
-- **Yang tersedia** — [Repositori Git](https://github.com/Yuuashura/PorsiPas-powerpuffz) berisi alur bisnis, panduan Clean Code, dan memori proyek. Empat dokumen sumber serta tautan Pages internal tetap lokal. Belum ada kode aplikasi, basis data, atau hasil pengujian aplikasi.
-- **Keputusan terbaru** — Pemilik dapat mencatat penjualan segera setelah stok produk dikonfirmasi layak jual, termasuk sebelum membuat rencana atau mengonfirmasi produksi pertama. Saat menyusun rencana, gunakan penjualan hari ini dan stok terkini.
-- **Pemeriksaan terakhir** — Empat diagram alur sudah diperiksa. Contoh hari operasional memakai 8 roti awal, produksi 48 lalu 24, serta penjualan 20 lalu 56 di sela dan setelah produksi. Sisa 4 terdiri dari 2 untuk diperiksa besok, 1 dialihkan, dan 1 dibuang. Ini contoh perencanaan, belum hasil pengujian aplikasi.
+- **Desain terkini** — [PorsiPas Biru di FigCraft](<./design/PorsiPas Biru.figcraft>) memuat 20 layar desktop dan 3 layar ponsel. Dasbor memprioritaskan foto produk, nama, jenis, jumlah roti, dan jumlah loyang. Desain mencakup katalog, resep, stok, perencanaan, produksi, penjualan, penutupan, pengolahan, dan laporan. Foto dibuat sebagai contoh dengan ImageGen. [Pratinjau](./design/PorsiPas-Biru-preview.png) · [Aset foto katalog](./design/assets/roti-unyil-atlas.png).
+- **Implementasi saat ini** — Dasbor produksi, Tutup Hari, dan pencatatan hasil Roti Kering tersedia di aplikasi React, TypeScript, Vite, dan Tailwind. Tutup Hari menampilkan foto produk dan membagi sisa ke pilihan Simpan, Olah, Alihkan, dan Dibuang. Saat disimpan, API Express mencatat pembagian dan menyiapkan batch hanya dari jumlah Olah dalam satu transaksi PostgreSQL. Jumlah keping hasil olahan menambah stok setelah dikonfirmasi. Panduan menjalankan proyek terdapat di [README](./README.md).
+- **Database lokal** — Checkout ini memakai PostgreSQL 18 di `127.0.0.1:55432`. Isi `DATABASE_URL` melalui `.env`. Tabel `daily_product_results` menyimpan data aktual dan pemilahan. Data simulasi memuat 20 stok pagi, 204 diproduksi, 210 terjual, dan 14 sisa. Harga bahan simulasi per roti menjadi dasar biaya limbah. Integrasi pencatatan produksi, penjualan aktual, dan pengecekan ulang stok simpan masih menjadi pekerjaan berikutnya.
+- **Keputusan terbaru** — Dasbor menampilkan foto, nama, jenis roti, dan jumlah produksi tiap produk. Roti sisa yang masih layak diolah dapat dijadikan Roti Kering. Pengguna memasukkan hasil aktualnya dalam keping. Penjualan tetap dapat dicatat setelah stok dikonfirmasi layak jual.
+- **Pemeriksaan terakhir** — Build, lint, uji integrasi PostgreSQL, serta pemeriksaan browser desktop dan ponsel telah dijalankan untuk alur Tutup Hari hingga Roti Kering. Di skema uji terpisah, pilihan 2 Unyil Cokelat dan 8 Unyil Keju berpindah ke pengolahan, dan hasil 16 keping tersimpan setelah halaman dimuat ulang. Pengiriman berulang tidak menggandakan batch atau stok.
 - **Kelanjutan** — Waktu kerja ketiga anggota berbeda. Ketersediaan Yudistira, Dea, dan Raysha pada 12–18 Desember belum dirinci. Sesuaikan penanggung jawab dan beban kerja setelah mengetahui jam mereka. Usulkan serah terima tertulis agar pekerjaan bisa dilanjutkan tanpa harus hadir bersamaan.
 
 ## Acuan yang perlu diketahui
@@ -32,13 +34,13 @@ Alur bisnis versi repositori tersedia di [User Flow dan Alur Bisnis PorsiPas](./
 
 | Tujuh kelompok fitur utama | Kegunaan bagi pemilik |
 |---|---|
-| 1. Dasbor harian | Membandingkan perkiraan, rencana, produksi aktual, penjualan, stok, surplus, dan limbah. |
+| 1. Dasbor harian | Menampilkan foto, nama, jenis, jumlah roti dan loyang yang direncanakan per produk. Ringkasan memperlihatkan stok pagi serta tindakan berikutnya. |
 | 2. Perkiraan permintaan | Memperkirakan permintaan setiap produk dari riwayat atau masukan manual. |
 | 3. Rencana dan realisasi produksi | Membandingkan jumlah loyang, merevisi rencana, mengonfirmasi hasil bertahap, dan menutup rencana. |
 | 4. Perencanaan bahan baku | Menggabungkan kebutuhan resep semua produk, menunjukkan kekurangan, dan menawarkan alternatif. |
 | 5. Produk, resep, dan persediaan | Mengelola takaran, satuan, harga bahan, hasil per batch, stok, dan mutasi persediaan. |
 | 6. Penjualan dan riwayat permintaan | Mencatat penjualan aktual, stok habis, dan permintaan yang belum terpenuhi. |
-| 7. Analisis surplus dan biaya limbah | Memilah sisa dan menghitung estimasi biaya bahan pada roti yang dibuang. |
+| 7. Pemilahan sisa, pengolahan, dan limbah | Memilah sisa, mencatat input roti sisa dan hasil aktual Roti Kering, serta menghitung biaya bahan pada roti yang dibuang. |
 
 Kelompok fitur ini belum menentukan jumlah layar atau menu. Fokus PorsiPas adalah pendukung keputusan produksi. Kasir lengkap dan menu simulasi terpisah belum menjadi komitmen fitur.
 
@@ -69,7 +71,8 @@ Kelompok fitur ini belum menentukan jumlah layar atau menu. Fokus PorsiPas adala
 
 - Untuk penjualan, pengalihan, dan pembuangan, dahulukan stok produk yang sama dari produksi terlama yang masih tersedia (FIFO). Jika kurang, lanjutkan ke tahap berikutnya. Pemilik dapat mengoreksi asal roti secara manual.
 - Koreksi mengganti pembagian antarproduksi pada transaksi yang sama. Periksa stok tiap tahap dan perhitungkan transaksi lain. Hindari pengurangan stok ganda. Hitung ulang biaya limbah bila asal roti yang dibuang berubah.
-- Pisahkan sisa layak jual, dialihkan, dan dibuang. Hanya jumlah yang benar-benar dibuang menjadi limbah. Stok yang diperiksa ulang pada pagi hari tetap memiliki asal produksi dan biaya semula.
+- Pilah sisa per produk menjadi simpan, olah menjadi roti kering, alihkan, atau buang. Hanya jumlah yang benar-benar dibuang menjadi limbah. Stok yang disimpan tetap memiliki asal produksi dan biaya semula ketika diperiksa esok pagi.
+- Roti sisa yang dipilih untuk diolah keluar dari stok siap jual produk asal satu kali. Catat sumber dan jumlah yang digunakan. Saat pengolahan selesai, pemilik memasukkan hasil aktual dalam keping dan mengonfirmasinya untuk menambah stok produk Roti Kering. Catat hasil olahan dan limbah aktual secara terpisah.
 - Saat setiap tahap produksi dikonfirmasi, simpan biaya bahan per roti berdasarkan harga saat itu. Samakan satuan, jumlahkan takaran resep × harga per satuan, lalu bagi dengan hasil resep. Perubahan harga setelah konfirmasi tidak mengubah biaya produksi lama.
 - Untuk setiap tahap, kalikan jumlah roti yang dibuang dengan biaya bahan per roti dari tahap itu. Jumlahkan hasil semua tahap untuk memperoleh estimasi biaya limbah. Jangan kurangi bahan lagi. Perhitungan ini hanya mencakup bahan resep, tanpa harga jual, upah, energi, atau laba.
 
