@@ -49,7 +49,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
       <section className="bread-plan" aria-labelledby="bread-plan-title">
         <div className="bread-plan-heading">
           <h2 id="bread-plan-title">Roti yang akan dibuat</h2>
-          <Link className="button button--outline" to="/produksi">Buka produksi</Link>
+          <Link className="button button--outline" to="/rencana-produksi">Buka rencana produksi</Link>
         </div>
         {scheduled.length ? (
           <div className="product-grid">

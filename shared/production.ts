@@ -26,6 +26,7 @@ export type ProductionProduct = DayProduct & {
 export type ProductionDay = {
   businessDate: string;
   closed: boolean;
+  trayCapacity: number | null;
   products: ProductionProduct[];
   stages: { id: string; productCode: string; trays: number; units: number; confirmedAt: string }[];
 };

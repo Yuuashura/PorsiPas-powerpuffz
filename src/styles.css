@@ -441,6 +441,28 @@ button:not(:disabled) { cursor: pointer; }
 .forecast-result dl > div { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .forecast-result dd { margin: 0; font-weight: 650; }
 .forecast-notice { color: #754318; background: #fff0da; }
+.batch-choices { display: grid; gap: 10px; }
+.batch-choices fieldset { display: grid; min-width: 0; gap: 10px; }
+.batch-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+}
+.batch-option:has(input:checked) { border-color: #8eaff4; background: var(--tint); }
+.batch-option:has(input:not(:disabled)) { cursor: pointer; }
+.batch-option input { margin-top: 7px; accent-color: var(--blue); }
+.batch-option strong { display: block; font-size: 23px; color: var(--blue-dark); }
+.batch-option small { display: block; margin-bottom: 8px; color: var(--muted); font-size: 14px; }
+.plan-copy { margin-top: 10px; font-size: 14px; }
+.plan-alternative-list { display: grid; margin: 10px 0; }
+.plan-alternative-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.plan-apply { margin-top: 12px; }
+.plan-acknowledge { display: flex; align-items: center; gap: 10px; }
+.plan-acknowledge input { width: 18px; height: 18px; flex: none; accent-color: var(--blue); }
 
 @media (max-width: 1120px) {
   :root { --sidebar-width: 194px; }
@@ -539,6 +561,10 @@ button:not(:disabled) { cursor: pointer; }
   :is(.sales-table, .production-table) td { font-size: 13px; }
   .forecast-chart strong { font-size: 13px; }
   .forecast-chart time, .forecast-chart small { font-size: 10px; }
+  :is(.plan-product-table, .plan-material-table) :is(th, td) { padding-inline: 4px; font-size: 12px; }
+  .plan-product-table .source-product { gap: 6px; }
+  .plan-product-table .product-photo { width: 30px; }
+  .plan-product-table .source-product small, .plan-material-table .stock-badge { font-size: 11px; }
 }
 
 @media (min-width: 501px) and (max-width: 650px) {

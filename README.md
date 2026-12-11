@@ -4,7 +4,7 @@ PorsiPas adalah rancangan aplikasi web tim POWERPUFFZ untuk membantu UMKM bakery
 
 ## Menjalankan PorsiPas
 
-Versi ini mencakup dasbor, pemeriksaan stok pagi, perkiraan permintaan, konfirmasi produksi, penjualan, tutup hari, dan konfirmasi hasil roti kering. Antarmuka mengikuti desain biru FigCraft. Data dibaca dan disimpan di PostgreSQL melalui API Express.
+Versi ini mencakup dasbor, pemeriksaan stok pagi, perkiraan permintaan, rencana dan konfirmasi produksi, penjualan, tutup hari, dan konfirmasi hasil roti kering. Antarmuka mengikuti desain biru FigCraft. Data dibaca dan disimpan di PostgreSQL melalui API Express.
 
 Siapkan Node.js 22.12 atau lebih baru serta satu database PostgreSQL yang dapat diakses dari mesin lokal. Isi `DATABASE_URL` pada `.env` dengan koneksi database proyek. Contohnya tersedia di `.env.example`.
 
@@ -26,6 +26,8 @@ Untuk mencoba tahap produksi baru, buka **Produksi** setelah mengonfirmasi stok 
 
 Buka **Perkiraan** untuk melihat tujuh catatan operasional terbaru tiap produk, dengan bobot WMA 1–7 dan SMA sebagai pembanding. Riwayat simulasi Unyil Cokelat menghasilkan WMA 83 dan SMA 80 roti. Unyil Keju memakai perkiraan manual karena baru memiliki empat catatan. Pilih **Buka rencana produksi** untuk meneruskan produk yang dipilih. Formulir rencana memperhitungkan perkiraan, jumlah terjual, serta stok siap jual saat ini.
 
+Di **Rencana produksi**, pilih produk untuk membandingkan batch di bawah dan di atas kebutuhan. Tiap pilihan menampilkan tambahan roti, total siap dijual, dan perkiraan kekurangan atau surplus. Bahan dihitung bersama lintas produk. Jika kurang, pilih **Pakai alternatif** untuk mencoba kombinasi yang layak, atau setujui peringatan untuk menyimpan draf. Draf tidak memakai bahan. Kapasitas harian demo adalah 20 loyang, termasuk loyang yang sudah dikonfirmasi. Pencarian alternatif sementara memiliki batas jumlah kombinasi untuk menjaga respons antarmuka.
+
 ## Pemeriksaan
 
 ```sh
@@ -35,7 +37,7 @@ npm run build
 npm start
 ```
 
-Uji integrasi memerlukan PostgreSQL serta izin membuat skema sementara pada database proyek. Uji mencakup pemilahan sisa, stok pagi, penjualan serentak, produksi bertahap, dan perhitungan perkiraan dari riwayat. Untuk memakai hasil build, hentikan server dev sebelum menjalankan `npm start` di port yang sama.
+Uji integrasi memerlukan PostgreSQL serta izin membuat skema sementara pada database proyek. Uji mencakup pemilahan sisa, stok pagi, penjualan serentak, produksi bertahap, perkiraan dari riwayat, dan konsekuensi pilihan batch terhadap bahan bersama. Untuk memakai hasil build, hentikan server dev sebelum menjalankan `npm start` di port yang sama.
 
 ## Dokumen proyek
 

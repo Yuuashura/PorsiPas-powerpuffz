@@ -12,7 +12,7 @@ export function useOperationWrite(businessDate: string) {
   const [error, setError] = useState("");
 
   async function save(
-    action: "morning" | "sales" | "stockout" | "next" | "forecast" | "production-plan" | "production-stage" | "production-close",
+    action: "morning" | "sales" | "stockout" | "next" | "forecast" | "production-plan" | "production-stage" | "production-close" | "production-draft",
     body: object = {},
   ) {
     if (pending.current) return false;

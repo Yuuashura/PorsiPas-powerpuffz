@@ -2,11 +2,13 @@ import express, { type ErrorRequestHandler } from "express";
 import type { Pool } from "pg";
 import { MAX_DRY_PIECES } from "../shared/contracts";
 import { isOperationCount, isOperationId, type MorningCount } from "../shared/operations";
+import type { DraftSelection } from "../shared/planning";
 import { MAX_PLANNED_TRAYS } from "../shared/production";
 import { parseClosingSelections, readClosing, saveClosing } from "./closing";
 import { confirmDrying, readDrying, readDryStock } from "./drying";
 import { readForecasts, saveManualForecast } from "./forecast";
 import { confirmMorning, readOperationDay, recordSale, recordStockout, startNextDay } from "./operations";
+import { saveProductionDraft } from "./planning";
 import { readDashboard } from "./production";
 import { closeProductionPlan, confirmProductionStage, createProductionPlan, readProduction } from "./production-stages";
 
@@ -60,6 +62,28 @@ export function createApi(pool: Pool) {
 
   api.get("/production", async (_request, response) => {
     response.json(await readProduction(pool, LOCAL_BAKERY));
+  });
+
+  api.post("/operation-days/:date/production-draft", async (request, response) => {
+    const submitted: unknown = request.body?.selections;
+    const acknowledge: unknown = request.body?.acknowledgeShortage;
+    if (!Array.isArray(submitted) || !submitted.length || typeof acknowledge !== "boolean") {
+      return response.status(400).json({ message: "Pilih jumlah loyang untuk produk yang direncanakan." });
+    }
+    const selections: DraftSelection[] = [];
+    for (const item of submitted) {
+      const productCode: unknown = item?.productCode;
+      const trays: unknown = item?.trays;
+      const previousTrays: unknown = item?.previousTrays;
+      const usedTrays: unknown = item?.usedTrays;
+      if (typeof productCode !== "string" || !productCode || !isOperationCount(trays) || trays > MAX_PLANNED_TRAYS
+        || (previousTrays !== null && !isOperationCount(previousTrays)) || !isOperationCount(usedTrays)) {
+        return response.status(400).json({ message: "Jumlah loyang harus berupa bilangan bulat dalam rentang rencana." });
+      }
+      selections.push({ productCode, trays, previousTrays, usedTrays });
+    }
+    const { status, ...result } = await saveProductionDraft(pool, LOCAL_BAKERY, request.params.date, selections, acknowledge);
+    return response.status(status).json(result);
   });
 
   api.post("/operation-days/:date/production-plan", async (request, response) => {

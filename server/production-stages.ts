@@ -33,22 +33,26 @@ const recipeSelection = `SELECT m.code, m.name, m.stock_grams AS "stockGrams",
    FROM recipe_materials r JOIN materials m ON (r.bakery_id, r.material_code) = (m.bakery_id, m.code)
    WHERE r.bakery_id = $1`;
 
-export async function readProduction(database: Pool, bakeryId: string): Promise<ProductionDay | null> {
-  const day = await readOperationDay(database, bakeryId);
+export async function readProduction(database: Pool | PoolClient, bakeryId: string, date?: string): Promise<ProductionDay | null> {
+  const day = await readOperationDay(database, bakeryId, date);
   if (!day) return null;
-  const [plans, recipes, history, forecasts] = await Promise.all([
-    readPlans(database, bakeryId, day.businessDate),
-    database.query<RecipeMaterial & { productCode: string }>(`${recipeSelection} ORDER BY m.code`, [bakeryId]),
-    database.query<ProductionDay["stages"][number]>(
-      `SELECT id, product_code AS "productCode", trays, units, confirmed_at AS "confirmedAt"
-       FROM production_stages WHERE bakery_id = $1 AND business_date = $2
-       ORDER BY confirmed_at DESC, id`,
-      [bakeryId, day.businessDate],
-    ),
-    readForecasts(database, bakeryId, day.businessDate),
-  ]);
+  const plans = await readPlans(database, bakeryId, day.businessDate);
+  const recipes = await database.query<RecipeMaterial & { productCode: string }>(
+    `${recipeSelection} ORDER BY m.code`, [bakeryId],
+  );
+  const history = await database.query<ProductionDay["stages"][number]>(
+    `SELECT id, product_code AS "productCode", trays, units, confirmed_at AS "confirmedAt"
+     FROM production_stages WHERE bakery_id = $1 AND business_date = $2
+     ORDER BY confirmed_at DESC, id`,
+    [bakeryId, day.businessDate],
+  );
+  const forecasts = await readForecasts(database, bakeryId, day.businessDate);
+  const capacity = await database.query<{ daily_tray_capacity: number | null }>(
+    "SELECT daily_tray_capacity FROM bakeries WHERE id = $1", [bakeryId],
+  );
   return {
     ...day,
+    trayCapacity: capacity.rows[0]?.daily_tray_capacity ?? null,
     products: day.products.map((product) => ({
       ...product,
       forecastUnits: forecasts?.products.find(({ code }) => code === product.code)?.estimateUnits ?? null,
@@ -147,12 +151,20 @@ export function confirmProductionStage(pool: Pool, bakeryId: string, date: strin
 
     const day = await readOperationDay(client, bakeryId, date);
     const product = day?.products.find(({ code }) => code === stage.productCode);
-    const plan = (await readPlans(client, bakeryId, date)).find(({ productCode }) => productCode === stage.productCode);
+    const plans = await readPlans(client, bakeryId, date);
+    const plan = plans.find(({ productCode }) => productCode === stage.productCode);
     if (!product || !plan) return dayError(404, "Rencana produksi tidak ditemukan.");
     if (!product.morningConfirmed) return dayError(409, "Konfirmasi stok pagi sebelum mencatat produksi.");
     const { remainingTrays } = productionBalance(plan, product.unitsPerTray, product.producedUnits);
     if (plan.closed || stage.trays > remainingTrays) {
       return dayError(409, "Loyang tahap ini melebihi sisa rencana atau rencana sudah ditutup.");
+    }
+    const { rows: capacity } = await client.query<{ daily_tray_capacity: number | null }>(
+      "SELECT daily_tray_capacity FROM bakeries WHERE id = $1", [bakeryId],
+    );
+    const usedTrays = plans.reduce((total, item) => total + item.usedTrays, 0);
+    if (capacity[0].daily_tray_capacity !== null && usedTrays + stage.trays > capacity[0].daily_tray_capacity) {
+      return dayError(409, "Jumlah loyang melebihi kapasitas oven harian.");
     }
     if (stage.units > stage.trays * product.unitsPerTray) {
       return dayError(400, "Jumlah roti jadi melebihi kapasitas loyang tahap ini.");

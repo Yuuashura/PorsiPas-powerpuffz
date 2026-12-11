@@ -3,6 +3,8 @@ CREATE TABLE IF NOT EXISTS bakeries (
   name text NOT NULL
 );
 
+ALTER TABLE bakeries ADD COLUMN IF NOT EXISTS daily_tray_capacity integer CHECK (daily_tray_capacity > 0);
+
 CREATE TABLE IF NOT EXISTS products (
   bakery_id text REFERENCES bakeries(id),
   code text NOT NULL,

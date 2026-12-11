@@ -10,6 +10,7 @@ import type { ClosingData, ClosingSelection } from "../shared/closing";
 import type { DashboardData, DryingData } from "../shared/contracts";
 import type { ForecastDay } from "../shared/forecast";
 import type { OperationDay } from "../shared/operations";
+import { recommendAlternative, summarizePlan, type DraftSelection } from "../shared/planning";
 import type { ProductionDay } from "../shared/production";
 import { createApi } from "../server/api";
 import { readClosing, saveClosing } from "../server/closing";
@@ -352,5 +353,39 @@ test(
       "2026-12-05", "2026-12-06", "2026-12-08", "2026-12-09", "2026-12-11",
     ]);
     assert.equal(updated.products[1].history[0].demandUnits, 0);
+  }),
+);
+
+test(
+  "shared shortages need confirmation to save a draft and the alternative preserves completed trays",
+  () => withDemoDay(async ({ base, pool, post }) => {
+    const read = async (): Promise<ProductionDay> => (await fetch(`${base}/production`)).json();
+    await pool.query("UPDATE materials SET stock_grams = 600 WHERE bakery_id = 'dapur-unyil' AND code = 'ADONAN'");
+    await pool.query(`UPDATE daily_product_results SET manual_forecast_units = 72
+      WHERE bakery_id = 'dapur-unyil' AND business_date = '2026-12-12' AND product_code = 'UNY-KJU'`);
+    const day = await read();
+    const path = `/operation-days/${day.businessDate}/production-draft`;
+    const choose = (state: ProductionDay, selection: Record<string, number>): DraftSelection[] =>
+      state.products.filter(({ code }) => Object.hasOwn(selection, code)).map(({ code, plan }) =>
+        ({ productCode: code, trays: selection[code], previousTrays: plan?.plannedTrays ?? null, usedTrays: plan?.usedTrays ?? 0 }));
+    const draft = { "UNY-CKT": 1, "UNY-KJU": 1 };
+    const original = choose(day, draft);
+    const submit = (selections: DraftSelection[], acknowledgeShortage = false) => post(path, { selections, acknowledgeShortage });
+    assert.equal(summarizePlan(day, draft).materials.find(({ code }) => code === "ADONAN")?.shortageGrams, 600);
+    assert.equal((await submit(original)).status, 409);
+    assert.equal((await submit(choose(day, { "UNY-CKT": 4 }), true)).status, 409);
+    assert.equal((await submit(original, true)).status, 200);
+    const saved = await read();
+    const [chocolate, cheese] = saved.products;
+    assert.deepEqual([chocolate.plan?.plannedTrays, chocolate.plan?.usedTrays, chocolate.availableUnits], [7, 6, 4]);
+    assert.deepEqual([cheese.plan?.plannedTrays, cheese.plan?.usedTrays, cheese.availableUnits], [6, 5, 10]);
+    assert.equal(cheese.materials.find(({ code }) => code === "ADONAN")?.stockGrams, 600);
+    assert.equal(saved.stages.length, 0);
+    const alternative = recommendAlternative(saved);
+    assert.ok(alternative);
+    assert.equal(alternative.selection["UNY-CKT"], 0);
+    assert.equal(alternative.selection["UNY-KJU"], 1);
+    assert.equal((await submit(choose(saved, alternative.selection))).status, 200);
+    assert.equal((await read()).products[0].plan?.plannedTrays, 6);
   }),
 );

@@ -10,7 +10,7 @@ app.use("/api", createApi(connectDatabase()));
 if (process.argv.includes("--production")) {
   const dist = fileURLToPath(new URL("../dist", import.meta.url));
   app.use(express.static(dist));
-  app.get(["/", "/stok-pagi", "/perkiraan", "/produksi", "/penjualan", "/tutup-hari", "/roti-kering"], (_request, response) => {
+  app.get(["/", "/stok-pagi", "/perkiraan", "/rencana-produksi", "/produksi", "/penjualan", "/tutup-hari", "/roti-kering"], (_request, response) => {
     response.sendFile("index.html", { root: dist });
   });
 } else {

@@ -2,6 +2,8 @@ INSERT INTO bakeries (id, name)
 VALUES ('dapur-unyil', 'Dapur Unyil')
 ON CONFLICT DO NOTHING;
 
+UPDATE bakeries SET daily_tray_capacity = 20 WHERE id = 'dapur-unyil' AND daily_tray_capacity IS NULL;
+
 INSERT INTO products (bakery_id, code, name, kind, variety, photo_index, units_per_tray)
 VALUES
   ('dapur-unyil', 'UNY-CKT', 'Unyil Cokelat', 'Manis', 'Isi cokelat', 0, 12),

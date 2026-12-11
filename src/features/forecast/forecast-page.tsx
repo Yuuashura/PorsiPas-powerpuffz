@@ -146,7 +146,7 @@ export function ForecastPage({ onSaved }: { onSaved: () => void }) {
             <p>Permintaan harian menjumlahkan penjualan dan permintaan yang masih belum terpenuhi saat tutup.</p>
           </div>
           <div className="closing-footer operation-footer">
-            <Link className="button button--primary" to={`/produksi?produk=${encodeURIComponent(product.code)}`}>Buka rencana produksi</Link>
+            <Link className="button button--primary" to={`/rencana-produksi?produk=${encodeURIComponent(product.code)}`}>Buka rencana produksi</Link>
           </div>
         </div>
       ) : <p className="state-panel">Belum ada produk untuk diperkirakan.</p>}

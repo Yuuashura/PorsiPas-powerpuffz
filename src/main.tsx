@@ -9,6 +9,7 @@ import { DryingPage } from "./features/drying/drying-page";
 import { ForecastPage } from "./features/forecast/forecast-page";
 import { MorningPage } from "./features/operations/morning-page";
 import { SalesPage } from "./features/operations/sales-page";
+import { PlanningPage } from "./features/planning/planning-page";
 import { ProductionPage } from "./features/production/production-page";
 import { useApiData } from "./lib/api";
 import { formatDate } from "./lib/format";
@@ -18,6 +19,7 @@ const pageTitles: Record<string, string> = {
   "/": "Produksi hari ini",
   "/stok-pagi": "Periksa stok pagi",
   "/perkiraan": "Perkiraan permintaan",
+  "/rencana-produksi": "Rencana produksi",
   "/produksi": "Konfirmasi produksi",
   "/penjualan": "Penjualan hari ini",
   "/tutup-hari": "Tutup hari",
@@ -49,6 +51,7 @@ function App() {
           <NavLink to="/" end><span className="nav-icon nav-icon--dashboard" aria-hidden="true" />Dasbor</NavLink>
           <NavLink to="/stok-pagi"><span className="nav-icon nav-icon--closing" aria-hidden="true" />Periksa stok</NavLink>
           <NavLink to="/perkiraan"><span className="nav-icon nav-icon--production" aria-hidden="true" />Perkiraan</NavLink>
+          <NavLink to="/rencana-produksi"><span className="nav-icon nav-icon--sales" aria-hidden="true" />Rencana produksi</NavLink>
           <NavLink to="/produksi"><span className="nav-icon nav-icon--production" aria-hidden="true" />Produksi</NavLink>
           <NavLink to="/penjualan"><span className="nav-icon nav-icon--sales" aria-hidden="true" />Penjualan</NavLink>
           <NavLink to="/tutup-hari"><span className="nav-icon nav-icon--closing" aria-hidden="true" />Tutup hari</NavLink>
@@ -73,6 +76,7 @@ function App() {
             <Route path="/roti-kering" element={<DryingPage onSaved={reload} />} />
             <Route path="/stok-pagi" element={<MorningPage onSaved={reload} />} />
             <Route path="/perkiraan" element={<ForecastPage onSaved={reload} />} />
+            <Route path="/rencana-produksi" element={<PlanningPage onSaved={reload} />} />
             <Route path="/produksi" element={<ProductionPage onSaved={reload} />} />
             <Route path="/penjualan" element={<SalesPage onSaved={reload} />} />
             <Route path="/tutup-hari" element={<ClosingPage onNextDay={reload} />} />

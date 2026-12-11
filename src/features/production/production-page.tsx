@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { isOperationCount } from "../../../shared/operations";
+import { productionNeed } from "../../../shared/planning";
 import { MAX_PLANNED_TRAYS, productionBalance, type ProductionDay, type ProductionProduct } from "../../../shared/production";
 import { PageState } from "../../components/page-state";
 import { ProductIdentity } from "../../components/product-identity";
@@ -28,9 +29,9 @@ function PlanForm({ product, date, onSaved }: { product: ProductionProduct; date
       <div className="notice">
         <h3>{product.forecastUnits === null ? "Perkiraan belum tersedia" : `Perkiraan permintaan ${formatNumber(product.forecastUnits)} roti`}</h3>
         {product.forecastUnits !== null && (
-          <p>Kebutuhan produksi saat ini {formatNumber(Math.max(0, product.forecastUnits - product.soldUnits - product.availableUnits))} roti.</p>
+          <p>Kebutuhan produksi saat ini {formatNumber(productionNeed(product) ?? 0)} roti.</p>
         )}
-        <Link to={`/perkiraan?produk=${encodeURIComponent(product.code)}`}>Lihat perkiraan</Link>
+        <Link to={`/rencana-produksi?produk=${encodeURIComponent(product.code)}`}>Bandingkan pilihan batch</Link>
       </div>
       <label htmlFor="plan-trays">Jumlah loyang rencana</label>
       <div className="quantity-input">
