@@ -1,4 +1,5 @@
 import type { Product } from "./contracts";
+import { takeFifo, type BreadLot } from "./bread-stock";
 
 export const closingActions = [
   { key: "stored", label: "Simpan", summary: "Simpan untuk besok" },
@@ -10,6 +11,7 @@ export const closingActions = [
 export type ClosingAction = (typeof closingActions)[number]["key"];
 export type Allocation = Record<ClosingAction, number>;
 export type ClosingItem = {
+  lots?: BreadLot[];
   product: Product;
   morningUnits: number;
   morningConfirmed: boolean;
@@ -24,6 +26,7 @@ export type ClosingItem = {
 export type ClosingData = {
   businessDate: string;
   closed: boolean;
+  wasteCostIdr?: number | null;
   items: ClosingItem[];
 };
 
@@ -37,11 +40,27 @@ export function summarizeClosing(items: ClosingItem[], allocations: Record<strin
   const units: Allocation = { stored: 0, processed: 0, redirected: 0, discarded: 0 };
   let wasteCostIdr: number | null = 0;
 
-  for (const { product, unitCostIdr } of items) {
+  for (const { product, unitCostIdr, lots } of items) {
     const allocation = allocations[product.code];
     for (const { key } of closingActions) units[key] += allocation[key];
     if (allocation.discarded > 0 && wasteCostIdr !== null) {
-      wasteCostIdr = unitCostIdr === null ? null : wasteCostIdr + allocation.discarded * unitCostIdr;
+      if (!lots?.length) {
+        wasteCostIdr = unitCostIdr === null ? null : wasteCostIdr + allocation.discarded * unitCostIdr;
+        continue;
+      }
+      const portions = takeFifo(lots, allocation.discarded);
+      if (portions.reduce((sum, portion) => sum + portion.units, 0) !== allocation.discarded) {
+        wasteCostIdr = null;
+        continue;
+      }
+      for (const portion of portions) {
+        const cost = lots.find(({ id }) => id === portion.lotId)?.unitCostIdr;
+        if (cost === undefined || cost === null) {
+          wasteCostIdr = null;
+          break;
+        }
+        wasteCostIdr += cost * portion.units;
+      }
     }
   }
 

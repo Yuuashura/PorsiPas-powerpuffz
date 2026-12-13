@@ -145,6 +145,10 @@ button:not(:disabled) { cursor: pointer; }
   color: var(--nav-text);
   font-size: 14px;
 }
+.material-setup summary { cursor: pointer; color: var(--blue-dark); font-weight: 650; }
+.material-setup > form { margin-top: 9px; }
+.sale-corrections { display: grid; gap: 8px; margin-top: 20px; padding-top: 13px; border-top: 1px solid var(--line); }
+.dry-origin-list { color: var(--muted); font-size: 13px; font-weight: 400; margin-top: 5px; }
 
 .app-main { min-width: 0; }
 .topbar {
@@ -588,4 +592,51 @@ button:not(:disabled) { cursor: pointer; }
 @media (min-width: 501px) and (max-width: 650px) {
   .allocation-table .source-product { gap: 7px; }
   .allocation-table input { width: 42px; }
+}
+.access-layout { min-height: 100vh; display: grid; grid-template-columns: minmax(360px, 2fr) minmax(0, 3fr); background: white; }
+.access-main { padding: 32px clamp(24px, 4vw, 62px); }
+.access-main .brand { margin: 0; }
+.access-form { max-width: 430px; margin: clamp(48px, 10vh, 125px) auto 0; }
+.access-form h1 { font-size: clamp(29px, 3vw, 42px); line-height: 1.15; margin: 0 0 12px; font-weight: 750; }
+.access-form form { margin-top: 20px; }
+.access-links { display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--line); margin-top: 26px; padding-top: 18px; }
+.access-photo { padding: clamp(24px, 4vw, 58px); background: var(--blue-dark); color: white; }
+.access-photo > .product-photo { aspect-ratio: 1.52; }
+.access-photo h2 { font-size: clamp(25px, 3.4vw, 46px); line-height: 1.12; margin: 35px 0 12px; }
+.access-photo p { color: #e2ebff; }
+.stacked-field { display: grid; gap: 5px; min-width: 0; font-weight: 600; }
+.stacked-field :is(input, select) { width: 100%; min-width: 0; min-height: 44px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--soft); font-weight: 400; }
+.product-photo img.uploaded-photo { inset: 0; width: 100%; height: 100%; object-fit: cover; transform: none; }
+.photo-placeholder { display: grid; place-items: center; text-align: center; color: var(--muted); background: var(--soft); }
+.catalog-toolbar, .catalog-card__meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.catalog-toolbar .stacked-field { width: min(100%, 303px); }
+.access-photo h2 { font-weight: 750; }
+.catalog-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.catalog-filters [aria-pressed="true"] { background: var(--tint); }
+.catalog-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.catalog-card { text-decoration: none; }
+.catalog-card:hover { border-color: var(--blue); }
+.catalog-card h2 { font-size: 19px; font-weight: 700; margin: 0 0 4px; }
+.catalog-card p, .catalog-card__meta span { color: var(--muted); font-size: 14px; margin: 0; }
+.catalog-card__meta { border-top: 1px solid var(--line); margin: 12px 0 0; padding-top: 10px; font-size: 14px; }
+.recipe-line { display: grid; grid-template-columns: minmax(120px, 2fr) minmax(72px, 0.7fr) auto auto; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.report-outcomes { display: grid; gap: 14px; }
+.report-outcomes label { display: grid; grid-template-columns: 1fr auto; gap: 4px; }
+.report-outcomes meter { grid-column: 1 / -1; width: 100%; height: 10px; --outcome-color: var(--blue); }
+.report-outcomes [data-outcome="discarded"] meter { --outcome-color: var(--red); }
+.report-outcomes [data-outcome="stored"] meter { --outcome-color: #557bd6; }
+.report-outcomes meter::-webkit-meter-bar { background: var(--tint); border: 0; }
+.report-outcomes meter::-webkit-meter-optimum-value { background: var(--outcome-color); }
+.report-outcomes meter::-moz-meter-bar { background: var(--outcome-color); }
+@media (max-width: 780px) {
+  .access-layout { grid-template-columns: minmax(0, 1fr); }
+  .access-photo { display: none; }
+  .access-form { margin-top: 44px; }
+  .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 460px) {
+  .catalog-grid { grid-template-columns: minmax(0, 1fr); }
+  .recipe-line { grid-template-columns: minmax(0, 1fr) 83px; }
+  .report-table :is(th, td) { padding-inline: 3px; font-size: 12px; }
+  .report-table .source-product .product-photo { display: none; }
 }

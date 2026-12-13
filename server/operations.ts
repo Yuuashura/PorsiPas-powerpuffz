@@ -1,5 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import type { DayProduct, MorningCount, OperationDay } from "../shared/operations";
+import { takeFifo, validPortions, type LotPortion } from "../shared/bread-stock";
+import { carryMorningLots, ensureLegacyLot, readBreadLots, saveSalePortions } from "./bread-stock";
 import { dayError, withLockedDay } from "./day-transaction";
 
 export async function readOperationDay(
@@ -9,7 +11,7 @@ export async function readOperationDay(
     `SELECT r.business_date::text AS "businessDate", d.closed_at IS NOT NULL AS closed,
             jsonb_build_object(
               'code', p.code, 'name', p.name, 'kind', p.kind, 'variety', p.variety, 'photoIndex', p.photo_index,
-              'unitsPerTray', p.units_per_tray,
+              'unitsPerTray', COALESCE(plan.units_per_tray, p.units_per_tray), 'photoData', p.photo_data,
               'openingUnits', r.opening_units, 'morningUnits', r.morning_units,
               'morningConfirmed', r.morning_confirmed_at IS NOT NULL, 'producedUnits', r.produced_units,
               'soldUnits', r.sold_units, 'stockout', r.stockout_at IS NOT NULL, 'unmetUnits', r.unmet_units,
@@ -19,6 +21,8 @@ export async function readOperationDay(
      FROM daily_product_results r
      JOIN production_days d USING (bakery_id, business_date)
      JOIN products p ON (p.bakery_id, p.code) = (r.bakery_id, r.product_code)
+     LEFT JOIN production_plan plan ON (plan.bakery_id, plan.business_date, plan.product_code)
+       = (r.bakery_id, r.business_date, r.product_code)
      WHERE r.bakery_id = $1 AND r.business_date = COALESCE(
        $2::date, (SELECT max(business_date) FROM production_days WHERE bakery_id = $1)
      )
@@ -50,17 +54,18 @@ export function confirmMorning(pool: Pool, bakeryId: string, date: string, count
     if (tooMany) return dayError(400, `Jumlah layak jual ${tooMany.name} melebihi stok yang disimpan.`);
 
     for (const { productCode, units } of counts) {
-      await client.query(
+      const recorded = await client.query(
         `UPDATE daily_product_results SET morning_units = $4, morning_confirmed_at = now()
          WHERE bakery_id = $1 AND business_date = $2 AND product_code = $3 AND morning_confirmed_at IS NULL`,
         [bakeryId, date, productCode, units],
       );
+      if (recorded.rowCount) await carryMorningLots(client, bakeryId, date, productCode, units);
     }
     return saved;
   });
 }
 
-type Sale = { id: string; productCode: string; units: number };
+type Sale = { id: string; productCode: string; units: number; portions?: LotPortion[] };
 
 export function recordSale(pool: Pool, bakeryId: string, date: string, sale: Sale) {
   return withLockedDay(pool, bakeryId, date, async (client, closed) => {
@@ -81,12 +86,17 @@ export function recordSale(pool: Pool, bakeryId: string, date: string, sale: Sal
     if (!product) return dayError(404, "Produk tidak ditemukan pada hari ini.");
     if (!product.morningConfirmed) return dayError(409, "Konfirmasi stok pagi sebelum mencatat penjualan.");
     if (units > product.availableUnits) return dayError(409, `Stok siap jual tersisa ${product.availableUnits} roti.`);
+    const lots = await readBreadLots(client, bakeryId, date, productCode);
+    const portions = sale.portions ?? takeFifo(lots, units);
+    if (!validPortions(lots, portions, units)) return dayError(409, "Asal stok tidak cukup atau jumlahnya tidak sesuai penjualan.");
+    await ensureLegacyLot(client, bakeryId, date, productCode, lots);
 
     await client.query(
       `INSERT INTO sale_entries (bakery_id, business_date, id, product_code, units)
        VALUES ($1, $2, $3, $4, $5)`,
       [bakeryId, date, id, productCode, units],
     );
+    await saveSalePortions(client, bakeryId, date, id, productCode, portions);
     await client.query(
       `UPDATE daily_product_results
        SET sold_units = sold_units + $4,
@@ -131,8 +141,10 @@ export function startNextDay(pool: Pool, bakeryId: string, date: string) {
         `INSERT INTO daily_product_results (
            bakery_id, business_date, product_code, opening_units, morning_units, produced_units, sold_units, unit_cost_idr
          )
-         SELECT bakery_id, business_date + 1, product_code, stored_units, 0, 0, 0, unit_cost_idr
-         FROM daily_product_results WHERE bakery_id = $1 AND business_date = $2 AND stored_units IS NOT NULL`,
+         SELECT p.bakery_id, $2::date + 1, p.code, COALESCE(previous.stored_units, 0), 0, 0, 0, previous.unit_cost_idr
+         FROM products p LEFT JOIN daily_product_results previous
+           ON (previous.bakery_id, previous.product_code, previous.business_date) = (p.bakery_id, p.code, $2::date)
+         WHERE p.bakery_id = $1 AND p.kind <> 'Olahan'`,
         [bakeryId, date],
       );
     }

@@ -14,10 +14,10 @@ export async function readDashboard(pool: Pool, bakeryId: string): Promise<Dashb
   const workspace = bakery.rows[0] ?? { bakeryName: "PorsiPas", businessDate: null };
   const [plan, dryStockPieces, day, forecast] = await Promise.all([
     pool.query<Omit<PlannedProduct, "forecastUnits">>(
-      `SELECT p.code, p.name, p.kind, p.variety, p.photo_index AS "photoIndex",
+      `SELECT p.code, p.name, p.kind, p.variety, p.photo_index AS "photoIndex", p.photo_data AS "photoData",
               COALESCE(a.morning_units, 0) AS "morningUnits",
               r.planned_trays AS "plannedTrays",
-              r.planned_trays * p.units_per_tray AS "plannedUnits"
+              r.planned_trays * COALESCE(r.units_per_tray, p.units_per_tray) AS "plannedUnits"
        FROM production_plan r
        JOIN products p ON (p.bakery_id, p.code) = (r.bakery_id, r.product_code)
        LEFT JOIN daily_product_results a

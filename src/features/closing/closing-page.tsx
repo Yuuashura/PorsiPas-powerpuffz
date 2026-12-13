@@ -172,7 +172,7 @@ function ClosingForm({ day, reload, onNextDay }: { day: ClosingData; reload: () 
                 : ready ? "Pemilahan lengkap." : "Samakan jumlah pilihan dengan sisa tiap produk."}</p>
             </div>
           </section>
-          <ClosingSummary units={units} wasteCostIdr={wasteCostIdr} />
+          <ClosingSummary units={units} wasteCostIdr={day.closed ? day.wasteCostIdr ?? null : wasteCostIdr} />
         </div>
         {error && <div className="notice notice--error" role="alert">
           <p>{error}</p>

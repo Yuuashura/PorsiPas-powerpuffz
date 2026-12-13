@@ -1,14 +1,17 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import type { BreadLot, SaleSources } from "../../../shared/bread-stock";
 import { isOperationCount, MAX_OPERATION_UNITS, type DayProduct, type OperationDay } from "../../../shared/operations";
 import { PageState } from "../../components/page-state";
 import { ProductIdentity } from "../../components/product-identity";
+import { useApiData } from "../../lib/api";
 import { formatNumber } from "../../lib/format";
 import { useOperationDay, useOperationWrite } from "./use-operation-day";
+import { FifoPreview, SaleCorrections } from "./sale-sources";
 
 type SaleEditorProps = { date: string; product: DayProduct; onSaved: (message: string) => void };
 
-function SaleEditor({ date, product, onSaved }: SaleEditorProps) {
+function SaleEditor({ date, product, onSaved, lots, timezone }: SaleEditorProps & { lots: BreadLot[]; timezone: string }) {
   const [quantity, setQuantity] = useState("");
   const [id, setId] = useState(() => crypto.randomUUID());
   const { save, sending, error } = useOperationWrite(date);
@@ -40,6 +43,7 @@ function SaleEditor({ date, product, onSaved }: SaleEditorProps) {
         <h3>{valid ? `Sisa stok ${formatNumber(product.availableUnits - units)} roti` : `${formatNumber(product.availableUnits)} roti tersedia`}</h3>
         <p>Maksimal sejumlah stok siap jual produk ini.</p>
       </div>
+      <FifoPreview lots={lots} units={valid ? units : 0} timezone={timezone} />
       {error && <p className="notice notice--error" role="alert">{error}</p>}
       <button className="button button--primary" type="submit" disabled={!valid || sending}>
         {sending ? "Menyimpan…" : "Simpan penjualan"}
@@ -119,41 +123,50 @@ function StockTable({ day, selectedCode, select }: {
   );
 }
 
-function SalesDay({ day, refresh }: { day: OperationDay; refresh: () => void }) {
-  const [selectedCode, setSelectedCode] = useState(day.products.find((product) => product.availableUnits > 0)?.code ?? day.products[0].code);
+function SelectedSale({ day, product, refresh, timezone }: { day: OperationDay; product: DayProduct; refresh: () => void; timezone: string }) {
   const [message, setMessage] = useState("");
   const [editingStockout, setEditingStockout] = useState(false);
-  const product = day.products.find(({ code }) => code === selectedCode) ?? day.products[0];
+  const endpoint = `/api/operation-days/${day.businessDate}/sale-sources/${encodeURIComponent(product.code)}`;
+  const { data, error, reload } = useApiData<SaleSources>(endpoint);
 
   function saved(status: string) {
     setMessage(status);
+    reload();
     refresh();
   }
 
   return (
+    <section className="panel" aria-label="Pencatatan penjualan">
+      {message && <p className="notice notice--success sale-status" role="status">{message}</p>}
+      {day.closed ? <p className="notice">Hari sudah ditutup.</p> : !product.morningConfirmed ? (
+        <div className="notice">
+          <h2>Konfirmasi stok pagi dulu</h2>
+          <p>Penjualan dibuka setelah stok produk diperiksa.</p>
+          <Link to="/stok-pagi">Periksa stok pagi</Link>
+        </div>
+      ) : product.availableUnits === 0 || editingStockout ? (
+        <StockoutEditor date={day.businessDate} product={product} onSaved={saved} />
+      ) : <SaleEditor date={day.businessDate} product={product} onSaved={saved} lots={data?.lots ?? []} timezone={timezone} />}
+      {!day.closed && product.availableUnits > 0 && product.stockout && (
+        <button type="button" className="text-action" onClick={() => setEditingStockout(!editingStockout)}>
+          {editingStockout ? "Kembali ke pencatatan penjualan" : "Perbarui permintaan yang belum terpenuhi"}
+        </button>
+      )}
+      {!day.closed && data && <SaleCorrections data={data} endpoint={endpoint} reload={reload} timezone={timezone} />}
+      {error && <p className="notice notice--error" role="alert">{error}</p>}
+    </section>
+  );
+}
+
+function SalesDay({ day, refresh, timezone }: { day: OperationDay; refresh: () => void; timezone: string }) {
+  const [selectedCode, setSelectedCode] = useState(day.products.find((product) => product.availableUnits > 0)?.code ?? day.products[0].code);
+  const product = day.products.find(({ code }) => code === selectedCode) ?? day.products[0];
+
+  return (
     <>
       <div className="sales-layout">
-        <StockTable day={day} selectedCode={product.code} select={(code) => {
-          setSelectedCode(code);
-          setEditingStockout(false);
-        }} />
-        <section className="panel" aria-label="Pencatatan penjualan">
-          {message && <p className="notice notice--success sale-status" role="status">{message}</p>}
-          {day.closed ? <p className="notice">Hari sudah ditutup.</p> : !product.morningConfirmed ? (
-            <div className="notice">
-              <h2>Konfirmasi stok pagi dulu</h2>
-              <p>Penjualan dibuka setelah stok produk diperiksa.</p>
-              <Link to="/stok-pagi">Periksa stok pagi</Link>
-            </div>
-          ) : product.availableUnits === 0 || editingStockout ? (
-            <StockoutEditor key={product.code} date={day.businessDate} product={product} onSaved={saved} />
-          ) : <SaleEditor key={product.code} date={day.businessDate} product={product} onSaved={saved} />}
-          {!day.closed && product.availableUnits > 0 && product.stockout && (
-            <button type="button" className="text-action" onClick={() => setEditingStockout(!editingStockout)}>
-              {editingStockout ? "Kembali ke pencatatan penjualan" : "Perbarui permintaan yang belum terpenuhi"}
-            </button>
-          )}
-        </section>
+        <StockTable day={day} selectedCode={product.code} select={setSelectedCode} />
+        <SelectedSale key={product.code} day={day} product={product} refresh={refresh} timezone={timezone} />
       </div>
       <div className="closing-footer operation-footer">
         <Link className="button button--outline" to="/">Kembali ke dasbor</Link>
@@ -163,7 +176,7 @@ function SalesDay({ day, refresh }: { day: OperationDay; refresh: () => void }) 
   );
 }
 
-export function SalesPage({ onSaved }: { onSaved: () => void }) {
+export function SalesPage({ onSaved, timezone }: { onSaved: () => void; timezone: string }) {
   const { data, error, reload } = useOperationDay();
   return (
     <>
@@ -171,7 +184,7 @@ export function SalesPage({ onSaved }: { onSaved: () => void }) {
         <div><h1>Penjualan hari ini</h1><p>Catat penjualan hingga jumlah stok yang sudah dikonfirmasi layak jual.</p></div>
       </header>
       {error || data === undefined ? <PageState error={error} retry={reload} /> : data ? (
-        <SalesDay key={data.businessDate} day={data} refresh={() => { reload(); onSaved(); }} />
+        <SalesDay key={data.businessDate} day={data} refresh={() => { reload(); onSaved(); }} timezone={timezone} />
       ) : <p className="state-panel">Belum ada hari operasional untuk penjualan.</p>}
     </>
   );

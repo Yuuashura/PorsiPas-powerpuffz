@@ -3,7 +3,8 @@ export type Product = {
   name: string;
   kind: "Manis" | "Gurih" | "Olahan";
   variety: string;
-  photoIndex: number;
+  photoIndex: number | null;
+  photoData?: string | null;
 };
 
 export type PlannedProduct = Product & {
@@ -29,7 +30,7 @@ export type DryingBatch = {
   id: string;
   businessDate: string;
   outputProduct: Product;
-  sources: (Product & { inputUnits: number })[];
+  sources: (Product & { inputUnits: number; origins?: { originDate: string; units: number }[] })[];
   outputPieces: number | null;
   confirmedAt: string | null;
   discardedUnits: number;

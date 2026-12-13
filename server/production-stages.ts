@@ -4,6 +4,7 @@ import {
   type MaterialAmounts, type ProductionDay, type ProductionPlan, type RecipeMaterial,
 } from "../shared/production";
 import { dayError, withLockedDay } from "./day-transaction";
+import { ensureLegacyLot, readBreadLots } from "./bread-stock";
 import { readForecasts } from "./forecast";
 import { readOperationDay } from "./operations";
 
@@ -11,7 +12,7 @@ async function readPlans(database: Pool | PoolClient, bakeryId: string, date: st
   const { rows } = await database.query<ProductionPlan>(
     `SELECT plan.product_code AS "productCode", plan.planned_trays AS "plannedTrays",
             plan.closed_at IS NOT NULL AS closed,
-            CEIL(GREATEST(0, r.produced_units - COALESCE(stages.units, 0))::numeric / p.units_per_tray)::int
+            CEIL(GREATEST(0, r.produced_units - COALESCE(stages.units, 0))::numeric / COALESCE(plan.units_per_tray, p.units_per_tray))::int
               + COALESCE(stages.trays, 0)::int AS "usedTrays"
      FROM production_plan plan
      JOIN daily_product_results r USING (bakery_id, business_date, product_code)
@@ -77,9 +78,9 @@ export function createProductionPlan(pool: Pool, bakeryId: string, date: string,
     if (existing) return existing.plannedTrays === trays && !existing.closed
       ? saved : dayError(409, "Produk sudah memiliki rencana produksi.");
     await client.query(
-      `INSERT INTO production_plan (bakery_id, business_date, product_code, morning_units, planned_trays)
-       VALUES ($1, $2, $3, $4, $5)`,
-      [bakeryId, date, code, product.morningUnits, trays],
+      `INSERT INTO production_plan (bakery_id, business_date, product_code, morning_units, planned_trays, units_per_tray)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [bakeryId, date, code, product.morningUnits, trays, product.unitsPerTray],
     );
     return saved;
   });
@@ -115,6 +116,16 @@ async function storeStage(
   const snapshot = materials.map(({ code, name, costPerKgIdr }) =>
     ({ code, name, costPerKgIdr, grams: stage.usage[code] }));
   const materialCostIdr = estimateStageCost(materials, stage.usage);
+  const unitCostIdr = stage.units > 0 ? Math.round(materialCostIdr / stage.units) : null;
+  if (stage.units > 0) {
+    const lots = await readBreadLots(client, bakeryId, date, stage.productCode);
+    await ensureLegacyLot(client, bakeryId, date, stage.productCode, lots);
+    await client.query(
+      `INSERT INTO bread_lots (bakery_id, business_date, product_code, id, origin_date, origin_at, source, available_units, unit_cost_idr)
+       VALUES ($1, $2, $3, $4, $2, clock_timestamp(), 'production', $5, $6)`,
+      [bakeryId, date, stage.productCode, stage.id, stage.units, unitCostIdr],
+    );
+  }
   await client.query(
     `INSERT INTO production_stages (bakery_id, business_date, id, product_code, trays, units, material_cost_idr, material_usage)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
@@ -134,7 +145,7 @@ async function storeStage(
          ELSE NULL
        END
      WHERE bakery_id = $1 AND business_date = $2 AND product_code = $3`,
-    [bakeryId, date, stage.productCode, stage.units, stage.units > 0 ? Math.round(materialCostIdr / stage.units) : null],
+    [bakeryId, date, stage.productCode, stage.units, unitCostIdr],
   );
 }
 

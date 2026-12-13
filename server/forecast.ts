@@ -15,7 +15,7 @@ export async function readForecasts(
 ): Promise<ForecastDay | null> {
   const { rows } = await database.query<ForecastRow>(
     `SELECT d.business_date::text AS "businessDate", d.closed_at IS NOT NULL AS closed,
-            p.code, p.name, p.kind, p.variety, p.photo_index AS "photoIndex",
+            p.code, p.name, p.kind, p.variety, p.photo_index AS "photoIndex", p.photo_data AS "photoData",
             COALESCE(r.manual_forecast_units, plan.forecast_units) AS "manualUnits",
             COALESCE(history.records, '[]'::jsonb) AS history
      FROM daily_product_results r
@@ -45,8 +45,8 @@ export async function readForecasts(
   );
   if (!rows.length) return null;
   const { businessDate, closed } = rows[0];
-  const products = rows.map(({ code, name, kind, variety, photoIndex, manualUnits, history }) => ({
-    code, name, kind, variety, photoIndex, manualUnits, ...forecastDemand(history, manualUnits),
+  const products = rows.map(({ code, name, kind, variety, photoIndex, photoData, manualUnits, history }) => ({
+    code, name, kind, variety, photoIndex, photoData, manualUnits, ...forecastDemand(history, manualUnits),
   }));
   return { businessDate, closed, products };
 }

@@ -7,12 +7,15 @@ import { test } from "node:test";
 import express from "express";
 import { Pool } from "pg";
 import type { ClosingData, ClosingSelection } from "../shared/closing";
+import type { SaleSources } from "../shared/bread-stock";
+import type { CatalogData, ProductInput } from "../shared/catalog";
 import type { DashboardData, DryingData } from "../shared/contracts";
 import type { ForecastDay } from "../shared/forecast";
 import type { InventoryData, StockAdjustment } from "../shared/inventory";
 import type { OperationDay } from "../shared/operations";
 import { recommendAlternative, summarizePlan, type DraftSelection } from "../shared/planning";
 import type { ProductionDay } from "../shared/production";
+import type { ReportData } from "../shared/reports";
 import { createApi } from "../server/api";
 import { readClosing, saveClosing } from "../server/closing";
 import { connectDatabase } from "../server/database";
@@ -22,6 +25,7 @@ async function withDemoDay(run: (context: {
   base: string;
   pool: Pool;
   post: (path: string, body: object) => Promise<Response>;
+  fetch: typeof fetch;
 }) => Promise<void>) {
   const admin = connectDatabase();
   const schemaName = `test_porsipas_${randomBytes(6).toString("hex")}`;
@@ -41,10 +45,18 @@ async function withDemoDay(run: (context: {
     ]);
     await pool.query(`${schema} ${demo}`);
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
+    const demoSession = await globalThis.fetch(`${base}/session/demo`, { method: "POST" });
+    assert.equal(demoSession.status, 200);
+    const cookie = demoSession.headers.getSetCookie()[0].split(";")[0];
+    const fetch: typeof globalThis.fetch = (url, init) => {
+      const headers = new Headers(init?.headers);
+      headers.set("Cookie", cookie);
+      return globalThis.fetch(url, { ...init, headers });
+    };
     const post = (path: string, body: object) => fetch(`${base}${path}`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
-    await run({ base, pool, post });
+    await run({ base, pool, post, fetch });
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await pool.end();
@@ -55,7 +67,7 @@ async function withDemoDay(run: (context: {
 
 test(
   "closing a day prepares only the chosen bread and confirming twice keeps one stock entry",
-  () => withDemoDay(async ({ base, pool, post }) => {
+  () => withDemoDay(async ({ base, pool, post, fetch }) => {
     const planResponse = await fetch(`${base}/dashboard`);
     assert.equal(planResponse.status, 200);
     const plan = await planResponse.json();
@@ -177,7 +189,7 @@ test(
 
 test(
   "saved bread must pass a new morning check and sales update closing without overselling",
-  () => withDemoDay(async ({ base, pool, post }) => {
+  () => withDemoDay(async ({ base, pool, post, fetch }) => {
     const current = async (): Promise<OperationDay> => (await fetch(`${base}/operation-days/current`)).json();
     const closing = async (): Promise<ClosingData> => (await fetch(`${base}/closing`)).json();
     const first = await current();
@@ -198,12 +210,12 @@ test(
 
     const second = await current();
     assert.equal(second.businessDate, "2026-12-13");
-    assert.deepEqual(second.products.map(({ openingUnits, availableUnits }) => [openingUnits, availableUnits]), [[2, 0], [2, 0], [0, 0], [0, 0]]);
+    assert.deepEqual(second.products.map(({ openingUnits, availableUnits }) => [openingUnits, availableUnits]), [[2, 0], [2, 0], [0, 0], [0, 0], [0, 0]]);
     const baseDay = `/operation-days/${second.businessDate}`;
     const sale = { productCode: "UNY-CKT", id: randomUUID(), units: 1 };
     const stockout = (unmetUnits: number | null) => post(`${baseDay}/stockout`, { productCode: sale.productCode, unmetUnits });
     assert.equal((await post(`${baseDay}/sales`, sale)).status, 409);
-    assert.equal((await settle(await closing(), [0, 0, 0, 0], [0, 0, 0, 0])).status, 409);
+    assert.equal((await settle(await closing(), [0, 0, 0, 0, 0], [0, 0, 0, 0, 0])).status, 409);
 
     const counts = second.products.map(({ code, openingUnits }) => ({ productCode: code, units: openingUnits }));
     counts[0].units = 3;
@@ -232,8 +244,8 @@ test(
     const summary: DashboardData = await (await fetch(`${base}/dashboard`)).json();
     assert.deepEqual([summary.morningUnits, summary.soldUnits, summary.availableUnits], [3, 1, 2]);
     const endOfDay = await closing();
-    assert.deepEqual(endOfDay.items.map(({ remainingUnits }) => remainingUnits), [0, 2, 0, 0]);
-    assert.equal((await settle(endOfDay, [0, 0, 0, 0], [0, 2, 0, 0])).status, 200);
+    assert.deepEqual(endOfDay.items.map(({ remainingUnits }) => remainingUnits), [0, 2, 0, 0, 0]);
+    assert.equal((await settle(endOfDay, [0, 0, 0, 0, 0], [0, 2, 0, 0, 0])).status, 200);
     assert.equal((await post(`${baseDay}/sales`, { ...sale, id: randomUUID(), productCode: "UNY-KJU" })).status, 409);
     assert.equal((await stockout(0)).status, 409);
     assert.equal((await current()).products[0].unmetUnits, 3);
@@ -246,7 +258,7 @@ test(
 
 test(
   "production stages atomically consume materials and add sellable bread until the plan is closed",
-  () => withDemoDay(async ({ base, pool, post }) => {
+  () => withDemoDay(async ({ base, pool, post, fetch }) => {
     const production = async (): Promise<ProductionDay> => (await fetch(`${base}/production`)).json();
     const demo = await production();
     assert.equal(demo.products[0].plan?.usedTrays, 6);
@@ -306,7 +318,7 @@ test(
 
 test(
   "forecast uses seven closed product records and preserves unknown, zero and manual demand",
-  () => withDemoDay(async ({ base, pool, post }) => {
+  () => withDemoDay(async ({ base, pool, post, fetch }) => {
     const readForecast = async (): Promise<ForecastDay> => {
       const response = await fetch(`${base}/forecast`);
       assert.equal(response.status, 200);
@@ -360,7 +372,7 @@ test(
 
 test(
   "shared shortages need confirmation to save a draft and the alternative preserves completed trays",
-  () => withDemoDay(async ({ base, pool, post }) => {
+  () => withDemoDay(async ({ base, pool, post, fetch }) => {
     const read = async (): Promise<ProductionDay> => (await fetch(`${base}/production`)).json();
     await pool.query("UPDATE materials SET stock_grams = 600 WHERE bakery_id = 'dapur-unyil' AND code = 'ADONAN'");
     await pool.query(`UPDATE daily_product_results SET manual_forecast_units = 72
@@ -394,7 +406,7 @@ test(
 
 test(
   "receipts and corrections update live recipe stock, reject stale edits and record each change once",
-  () => withDemoDay(async ({ base, pool, post }) => {
+  () => withDemoDay(async ({ base, pool, post, fetch }) => {
     const inventory = async (): Promise<InventoryData> => (await fetch(`${base}/inventory`)).json();
     const production = async (): Promise<ProductionDay> => (await fetch(`${base}/production`)).json();
     const submit = (adjustment: StockAdjustment) => post("/inventory/adjustments", adjustment);
@@ -444,5 +456,77 @@ test(
     const afterRollback = await inventory();
     assert.equal(stock(afterRollback), 0);
     assert.equal(afterRollback.movements.length, 3);
+  }),
+);
+
+test("new bakery uses private catalog, recipe, FIFO corrections and historical reports", () =>
+  withDemoDay(async ({ base, fetch }) => {
+    assert.equal((await globalThis.fetch(`${base}/catalog`)).status, 401);
+    const credentials = { email: "melati@example.test", password: "melati-bakery-test" };
+    const sendAuth = (action: string, payload: object) =>
+      globalThis.fetch(`${base}/session/${action}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
+      });
+    const registration = await sendAuth("register", { ...credentials, name: "Toko Melati" });
+    assert.equal(registration.status, 200);
+    assert.equal((await sendAuth("login", { ...credentials, password: "salah" })).status, 401);
+    assert.equal((await sendAuth("login", credentials)).status, 200);
+    const cookie = registration.headers.getSetCookie()[0].split(";")[0];
+    const request = (path: string, body?: object, method = "POST") => globalThis.fetch(`${base}${path}`, {
+      method: body ? method : "GET",
+      headers: { Cookie: cookie, "Content-Type": "application/json" },
+      body: body && JSON.stringify(body),
+    });
+
+    const profile = { name: "Bakery Melati", trayCapacity: 12, timezone: "Asia/Makassar", openingTime: "07:00", closingTime: "17:30" };
+    assert.equal((await request("/profile", profile, "PUT")).status, 200);
+    assert.deepEqual(await (await request("/profile")).json(), profile);
+    assert.equal((await request("/inventory/materials", { code: "TEPUNG", name: "Tepung", stockGrams: 1000, costPerKgIdr: 10_000 })).status, 201);
+    const product: ProductInput = {
+      code: "PDN", name: "Roti Pandan", kind: "Manis", variety: "Pandan",
+      unitsPerTray: 3, openingUnits: 0, recipe: [{ materialCode: "TEPUNG", gramsPerTray: 100 }],
+    };
+    assert.equal((await request("/catalog", product)).status, 201);
+    const catalog: CatalogData = await (await request("/catalog")).json();
+    assert.deepEqual(catalog.products.map(({ code }) => code).sort(), ["OLH-KRG", "PDN"]);
+    const demoCatalog: CatalogData = await (await fetch(`${base}/catalog`)).json();
+    assert.ok(!demoCatalog.products.some(({ code }) => code === "PDN"));
+    assert.equal((await request("/catalog/PDN", { ...product, recipe: [{ materialCode: "ADONAN", gramsPerTray: 10 }] }, "PUT")).status, 400);
+
+    const current = async (): Promise<OperationDay> => (await request("/operation-days/current")).json();
+    const day = (await current()).businessDate;
+    const path = `/operation-days/${day}`;
+    assert.equal((await request(`${path}/morning`, { counts: [{ productCode: "PDN", units: 0 }] })).status, 200);
+    assert.equal((await request(`${path}/production-plan`, { productCode: "PDN", trays: 2 })).status, 200);
+    const older = randomUUID();
+    const newer = randomUUID();
+    assert.equal((await request(`${path}/production-stage`, { id: older, productCode: "PDN", trays: 1, units: 2, usage: { TEPUNG: 100 } })).status, 200);
+    assert.equal((await request("/catalog/PDN", { ...product, unitsPerTray: 5 }, "PUT")).status, 200);
+    assert.equal((await current()).products[0].unitsPerTray, 3);
+    assert.equal((await request(`${path}/production-stage`, { id: newer, productCode: "PDN", trays: 1, units: 2, usage: { TEPUNG: 200 } })).status, 200);
+
+    const saleId = randomUUID();
+    assert.equal((await request(`${path}/sales`, { id: saleId, productCode: "PDN", units: 2 })).status, 200);
+    const sourcesPath = `${path}/sale-sources/PDN`;
+    const sources: SaleSources = await (await request(sourcesPath)).json();
+    assert.deepEqual(sources.sales[0].portions, [{ lotId: older, units: 2 }]);
+    assert.equal((await request(`${sourcesPath}/${saleId}`, { portions: [{ lotId: newer, units: 3 }] }, "PUT")).status, 409);
+    assert.equal((await request(`${sourcesPath}/${saleId}`, { portions: [{ lotId: newer, units: 2 }] }, "PUT")).status, 200);
+    const result = (await current()).products[0];
+    assert.deepEqual([result.soldUnits, result.availableUnits], [2, 2]);
+    assert.equal((await request(`/closing/${day}`, {
+      selections: [{ productCode: "PDN", allocation: { stored: 1, processed: 0, redirected: 0, discarded: 1 } }],
+    })).status, 200);
+    const report: ReportData = await (await request(`/reports/${day}`)).json();
+    assert.equal(report.report?.wasteCostIdr, 500);
+    assert.equal(report.report?.outcomes.stored, 1);
+    assert.equal((await request(`${path}/next`, {})).status, 200);
+    const next = (await current()).businessDate;
+    assert.equal((await request(`/operation-days/${next}/morning`, { counts: [{ productCode: "PDN", units: 1 }] })).status, 200);
+    const carried: SaleSources = await (await request(`/operation-days/${next}/sale-sources/PDN`)).json();
+    assert.deepEqual(carried.lots.map(({ id, unitCostIdr, originDate }) => [id, unitCostIdr, originDate]), [[older, 500, day]]);
+
+    assert.equal((await request("/session/logout", {})).status, 200);
+    assert.equal((await request("/catalog")).status, 401);
   }),
 );

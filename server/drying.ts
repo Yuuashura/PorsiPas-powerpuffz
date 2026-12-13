@@ -24,11 +24,16 @@ export async function readDrying(pool: Pool, bakeryId: string, batchId?: string)
               b.confirmed_at AS "confirmedAt", d.discarded_units AS "discardedUnits",
               d.waste_cost_idr AS "wasteCostIdr",
               jsonb_build_object('code', p.code, 'name', p.name, 'kind', p.kind,
-                'variety', p.variety, 'photoIndex', p.photo_index) AS "outputProduct",
+                'variety', p.variety, 'photoIndex', p.photo_index, 'photoData', p.photo_data) AS "outputProduct",
               COALESCE((
                 SELECT jsonb_agg(jsonb_build_object('code', s.code, 'name', s.name,
-                  'kind', s.kind, 'variety', s.variety, 'photoIndex', s.photo_index,
-                  'inputUnits', i.input_units) ORDER BY s.photo_index)
+                  'kind', s.kind, 'variety', s.variety, 'photoIndex', s.photo_index, 'photoData', s.photo_data,
+                  'inputUnits', i.input_units, 'origins', COALESCE((
+                    SELECT jsonb_agg(jsonb_build_object('originDate', lot.origin_date::text, 'units', lot.processed_units)
+                                     ORDER BY lot.origin_date, lot.origin_at)
+                    FROM bread_lots lot WHERE (lot.bakery_id, lot.business_date, lot.product_code)
+                      = (b.bakery_id, b.business_date, i.product_code) AND lot.processed_units > 0
+                  ), '[]'::jsonb)) ORDER BY s.photo_index)
                 FROM drying_inputs i
                 JOIN products s ON (s.bakery_id, s.code) = (i.bakery_id, i.product_code)
                 WHERE (i.bakery_id, i.batch_id) = (b.bakery_id, b.id)

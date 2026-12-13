@@ -4,6 +4,7 @@ import {
   type Allocation, type ClosingData, type ClosingItem, type ClosingSelection,
 } from "../shared/closing";
 import { dayError, withLockedDay } from "./day-transaction";
+import { readBreadLots, settleBreadLots } from "./bread-stock";
 
 export function parseClosingSelections(value: unknown): ClosingSelection[] | null {
   if (!Array.isArray(value) || value.length === 0) return null;
@@ -30,11 +31,12 @@ export async function readClosing(
   bakeryId: string,
   businessDate?: string,
 ): Promise<ClosingData | null> {
-  const { rows } = await database.query<{ businessDate: string; closed: boolean; item: ClosingItem }>(
+  const { rows } = await database.query<{ businessDate: string; closed: boolean; wasteCostIdr: number | null; item: ClosingItem }>(
     `SELECT r.business_date::text AS "businessDate", d.closed_at IS NOT NULL AS closed,
+            d.waste_cost_idr AS "wasteCostIdr",
             jsonb_build_object(
               'product', jsonb_build_object('code', p.code, 'name', p.name, 'kind', p.kind,
-                'variety', p.variety, 'photoIndex', p.photo_index),
+                'variety', p.variety, 'photoIndex', p.photo_index, 'photoData', p.photo_data),
               'morningUnits', r.morning_units, 'producedUnits', r.produced_units, 'soldUnits', r.sold_units,
               'morningConfirmed', r.morning_confirmed_at IS NOT NULL,
               'remainingUnits', r.remaining_units,
@@ -57,8 +59,10 @@ export async function readClosing(
     [bakeryId, businessDate ?? null],
   );
   if (!rows.length) return null;
-  const { closed, businessDate: date } = rows[0];
-  return { businessDate: date, closed, items: rows.map(({ item }) => item) };
+  const { closed, businessDate: date, wasteCostIdr } = rows[0];
+  const lots = closed ? undefined : await readBreadLots(database, bakeryId, date);
+  const items = rows.map(({ item }) => ({ ...item, lots: lots?.filter(({ productCode }) => productCode === item.product.code) }));
+  return { businessDate: date, closed, wasteCostIdr, items };
 }
 
 async function prepareDrying(
@@ -116,8 +120,14 @@ async function recordClosing(
     return { status: 409, message: "Jumlah olah harus sesuai sumber batch yang sudah dikonfirmasi." };
   }
 
-  for (const { productCode, allocation } of selections) {
+  if (day.items.some(({ lots, remainingUnits }) => lots?.reduce((sum, lot) => sum + lot.availableUnits, 0) !== remainingUnits)) {
+    return dayError(409, "Jumlah asal stok tidak sesuai stok harian. Muat ulang sebelum tutup hari.");
+  }
+  for (const { product, lots } of day.items) {
+    const productCode = product.code;
+    const allocation = allocations[productCode];
     const { stored, processed, redirected, discarded } = allocation;
+    await settleBreadLots(client, bakeryId, businessDate, productCode, allocation, lots ?? []);
     await client.query(
       `UPDATE daily_product_results
        SET stored_units = $4, processed_units = $5, redirected_units = $6, discarded_units = $7

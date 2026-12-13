@@ -30,6 +30,10 @@ export function PlanMaterials({ summary }: { summary: PlanSummary }) {
       {summary.missingRecipe.length > 0 && <p className="notice notice--error plan-copy">
         Resep belum tersedia untuk {summary.missingRecipe.join(", ")}.
       </p>}
+      {summary.materials.length > 0 && !summary.capacityExceeded && !summary.missingRecipe.length
+        && summary.materials.every(({ shortageGrams }) => shortageGrams === 0) && (
+        <p className="notice notice--success plan-copy" role="status">Bahan cukup untuk rencana saat ini.</p>
+      )}
     </section>
   );
 }

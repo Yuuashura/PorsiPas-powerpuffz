@@ -37,11 +37,12 @@ export function saveProductionDraft(
       const product = products.get(productCode);
       if (!product || (!product.plan && trays === 0)) continue;
       await client.query(
-        `INSERT INTO production_plan (bakery_id, business_date, product_code, morning_units, planned_trays)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO production_plan (bakery_id, business_date, product_code, morning_units, planned_trays, units_per_tray)
+         VALUES ($1, $2, $3, $4, $5, $6)
          ON CONFLICT (bakery_id, business_date, product_code)
-         DO UPDATE SET morning_units = EXCLUDED.morning_units, planned_trays = EXCLUDED.planned_trays`,
-        [bakeryId, date, productCode, product.morningUnits, usedTrays + trays],
+         DO UPDATE SET morning_units = EXCLUDED.morning_units, planned_trays = EXCLUDED.planned_trays,
+           units_per_tray = COALESCE(production_plan.units_per_tray, EXCLUDED.units_per_tray)`,
+        [bakeryId, date, productCode, product.morningUnits, usedTrays + trays, product.unitsPerTray],
       );
     }
     return { status: 200 };

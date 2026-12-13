@@ -5,11 +5,11 @@ import { formatDate, formatNumber } from "../../lib/format";
 
 function ProductCard({ product }: { product: PlannedProduct }) {
   return (
-    <article className="product-card">
+    <Link className="product-card catalog-card" to={`/produk/${encodeURIComponent(product.code)}`}>
       <ProductPhoto product={product} />
       <div className="product-card__body">
         <h3>{product.name}</h3>
-        <p className="muted product-kind">{product.kind} <span aria-hidden="true">·</span> {product.variety}</p>
+        <p className="muted product-kind">{[product.kind, product.variety].filter(Boolean).join(" · ")}</p>
         <dl className="product-amount">
           <div><dt className="sr-only">Jumlah produksi</dt><dd>{formatNumber(product.plannedUnits)} roti</dd></div>
           <div><dt className="sr-only">Jumlah loyang</dt><dd>{formatNumber(product.plannedTrays)} loyang</dd></div>
@@ -19,7 +19,7 @@ function ProductCard({ product }: { product: PlannedProduct }) {
           <span>Stok awal {formatNumber(product.morningUnits)}</span>
         </p>
       </div>
-    </article>
+    </Link>
   );
 }
 

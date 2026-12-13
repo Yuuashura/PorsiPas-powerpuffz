@@ -6,6 +6,8 @@ import { isOperationCount, isOperationId, type MorningCount } from "../shared/op
 import type { DraftSelection } from "../shared/planning";
 import { MAX_PLANNED_TRAYS } from "../shared/production";
 import { parseClosingSelections, readClosing, saveClosing } from "./closing";
+import { mountCatalog } from "./catalog";
+import { changeSaleSources, parsePortions, readSaleSources } from "./bread-stock";
 import { confirmDrying, readDrying, readDryStock } from "./drying";
 import { readForecasts, saveManualForecast } from "./forecast";
 import { adjustMaterialStock, readInventory } from "./inventory";
@@ -13,12 +15,17 @@ import { confirmMorning, readOperationDay, recordSale, recordStockout, startNext
 import { saveProductionDraft } from "./planning";
 import { readDashboard } from "./production";
 import { closeProductionPlan, confirmProductionStage, createProductionPlan, readProduction } from "./production-stages";
+import { mountReports } from "./reports";
 
-const LOCAL_BAKERY = "dapur-unyil";
+import { mountBakeryProfile, mountWorkspaceAccess, workspaceId } from "./workspace";
 
 export function createApi(pool: Pool) {
   const api = express.Router();
+  api.use("/catalog", express.json({ limit: "800kb" }));
   api.use(express.json({ limit: "8kb" }));
+  mountWorkspaceAccess(api, pool);
+  mountBakeryProfile(api, pool);
+  mountCatalog(api, pool);
   api.param("date", (_request, response, next, date: string) => {
     const parsedDate = new Date(date);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(parsedDate.getTime())
@@ -27,29 +34,30 @@ export function createApi(pool: Pool) {
     }
     next();
   });
+  mountReports(api, pool);
 
   api.get("/dashboard", async (_request, response) => {
-    response.json(await readDashboard(pool, LOCAL_BAKERY));
+    response.json(await readDashboard(pool, workspaceId(response)));
   });
 
   api.get("/closing", async (_request, response) => {
-    response.json(await readClosing(pool, LOCAL_BAKERY));
+    response.json(await readClosing(pool, workspaceId(response)));
   });
 
   api.post("/closing/:date", async (request, response) => {
     const selections = parseClosingSelections(request.body?.selections);
     if (!selections) return response.status(400).json({ message: "Isi jumlah untuk tiap pilihan dengan bilangan bulat mulai dari 0." });
 
-    const { status, ...result } = await saveClosing(pool, LOCAL_BAKERY, request.params.date, selections);
+    const { status, ...result } = await saveClosing(pool, workspaceId(response), request.params.date, selections);
     return response.status(status).json(result);
   });
 
   api.get("/operation-days/current", async (_request, response) => {
-    response.json(await readOperationDay(pool, LOCAL_BAKERY));
+    response.json(await readOperationDay(pool, workspaceId(response)));
   });
 
   api.get("/forecast", async (_request, response) => {
-    response.json(await readForecasts(pool, LOCAL_BAKERY));
+    response.json(await readForecasts(pool, workspaceId(response)));
   });
 
   api.post("/operation-days/:date/forecast", async (request, response) => {
@@ -58,16 +66,16 @@ export function createApi(pool: Pool) {
     if (typeof code !== "string" || !isOperationCount(units)) {
       return response.status(400).json({ message: "Pilih produk dan masukkan perkiraan dalam bilangan bulat mulai dari 0." });
     }
-    const { status, ...result } = await saveManualForecast(pool, LOCAL_BAKERY, request.params.date, code, units);
+    const { status, ...result } = await saveManualForecast(pool, workspaceId(response), request.params.date, code, units);
     return response.status(status).json(result);
   });
 
   api.get("/production", async (_request, response) => {
-    response.json(await readProduction(pool, LOCAL_BAKERY));
+    response.json(await readProduction(pool, workspaceId(response)));
   });
 
   api.get("/inventory", async (_request, response) => {
-    response.json(await readInventory(pool, LOCAL_BAKERY));
+    response.json(await readInventory(pool, workspaceId(response)));
   });
 
   api.post("/inventory/adjustments", async (request, response) => {
@@ -87,7 +95,7 @@ export function createApi(pool: Pool) {
     } else {
       return response.status(400).json({ message: "Isi jumlah masuk lebih dari 0 atau sertakan alasan untuk koreksi stok." });
     }
-    const { status, ...result } = await adjustMaterialStock(pool, LOCAL_BAKERY, adjustment);
+    const { status, ...result } = await adjustMaterialStock(pool, workspaceId(response), adjustment);
     return response.status(status).json(result);
   });
 
@@ -109,7 +117,7 @@ export function createApi(pool: Pool) {
       }
       selections.push({ productCode, trays, previousTrays, usedTrays });
     }
-    const { status, ...result } = await saveProductionDraft(pool, LOCAL_BAKERY, request.params.date, selections, acknowledge);
+    const { status, ...result } = await saveProductionDraft(pool, workspaceId(response), request.params.date, selections, acknowledge);
     return response.status(status).json(result);
   });
 
@@ -119,14 +127,14 @@ export function createApi(pool: Pool) {
     if (typeof code !== "string" || !isOperationCount(trays) || trays < 1 || trays > MAX_PLANNED_TRAYS) {
       return response.status(400).json({ message: "Pilih produk dan masukkan jumlah loyang yang valid." });
     }
-    const { status, ...result } = await createProductionPlan(pool, LOCAL_BAKERY, request.params.date, code, trays);
+    const { status, ...result } = await createProductionPlan(pool, workspaceId(response), request.params.date, code, trays);
     return response.status(status).json(result);
   });
 
   api.post("/operation-days/:date/production-close", async (request, response) => {
     const code: unknown = request.body?.productCode;
     if (typeof code !== "string") return response.status(400).json({ message: "Pilih produk yang ingin ditutup rencananya." });
-    const { status, ...result } = await closeProductionPlan(pool, LOCAL_BAKERY, request.params.date, code);
+    const { status, ...result } = await closeProductionPlan(pool, workspaceId(response), request.params.date, code);
     return response.status(status).json(result);
   });
 
@@ -142,7 +150,7 @@ export function createApi(pool: Pool) {
       if (!isOperationCount(grams)) return response.status(400).json({ message: "Pemakaian bahan harus dalam gram dan minimal 0." });
       amounts.push([materialCode, grams]);
     }
-    const { status, ...result } = await confirmProductionStage(pool, LOCAL_BAKERY, request.params.date, {
+    const { status, ...result } = await confirmProductionStage(pool, workspaceId(response), request.params.date, {
       id, productCode, trays, units, usage: Object.fromEntries(amounts),
     });
     return response.status(status).json(result);
@@ -160,7 +168,7 @@ export function createApi(pool: Pool) {
       }
       counts.push({ productCode, units });
     }
-    const { status, ...result } = await confirmMorning(pool, LOCAL_BAKERY, request.params.date, counts);
+    const { status, ...result } = await confirmMorning(pool, workspaceId(response), request.params.date, counts);
     return response.status(status).json(result);
   });
 
@@ -172,7 +180,19 @@ export function createApi(pool: Pool) {
       || typeof productCode !== "string" || !isOperationCount(units) || units === 0) {
       return response.status(400).json({ message: "Pilih produk dan masukkan jumlah penjualan dalam bilangan bulat lebih dari 0." });
     }
-    const { status, ...result } = await recordSale(pool, LOCAL_BAKERY, request.params.date, { id, productCode, units });
+    const portions = request.body?.portions === undefined ? undefined : parsePortions(request.body.portions);
+    if (portions === null) return response.status(400).json({ message: "Isi jumlah roti dari setiap asal stok." });
+    const { status, ...result } = await recordSale(pool, workspaceId(response), request.params.date, { id, productCode, units, portions });
+    return response.status(status).json(result);
+  });
+
+  api.get("/operation-days/:date/sale-sources/:code", async (request, response) => {
+    response.json(await readSaleSources(pool, workspaceId(response), request.params.date, request.params.code));
+  });
+  api.put("/operation-days/:date/sale-sources/:code/:id", async (request, response) => {
+    const portions = parsePortions(request.body?.portions);
+    if (!isOperationId(request.params.id) || !portions) return response.status(400).json({ message: "Isi sumber roti yang benar." });
+    const { status, ...result } = await changeSaleSources(pool, workspaceId(response), request.params.date, request.params.code, request.params.id, portions);
     return response.status(status).json(result);
   });
 
@@ -182,18 +202,18 @@ export function createApi(pool: Pool) {
     if (typeof productCode !== "string" || (unmetUnits !== null && !isOperationCount(unmetUnits))) {
       return response.status(400).json({ message: "Isi permintaan tambahan dalam bilangan bulat mulai dari 0 atau biarkan kosong." });
     }
-    const { status, ...result } = await recordStockout(pool, LOCAL_BAKERY, request.params.date, productCode, unmetUnits);
+    const { status, ...result } = await recordStockout(pool, workspaceId(response), request.params.date, productCode, unmetUnits);
     return response.status(status).json(result);
   });
 
   api.post("/operation-days/:date/next", async (request, response) => {
-    const { status, ...result } = await startNextDay(pool, LOCAL_BAKERY, request.params.date);
+    const { status, ...result } = await startNextDay(pool, workspaceId(response), request.params.date);
     return response.status(status).json(result);
   });
 
   api.get("/drying", async (request, response) => {
     const batch = request.query.batch;
-    response.json(await readDrying(pool, LOCAL_BAKERY, typeof batch === "string" ? batch : undefined));
+    response.json(await readDrying(pool, workspaceId(response), typeof batch === "string" ? batch : undefined));
   });
 
   api.post("/drying/:id/confirm", async (request, response) => {
@@ -203,7 +223,7 @@ export function createApi(pool: Pool) {
       return response.status(400).json({ message: "Masukkan jumlah keping dalam bilangan bulat dari 0 sampai 1.000.000." });
     }
 
-    const outcome = await confirmDrying(pool, LOCAL_BAKERY, request.params.id, pieces);
+    const outcome = await confirmDrying(pool, workspaceId(response), request.params.id, pieces);
     if (outcome === "missing") {
       return response.status(404).json({ message: "Catatan pengolahan tidak ditemukan." });
     }
@@ -214,7 +234,7 @@ export function createApi(pool: Pool) {
       return response.status(409).json({ message });
     }
 
-    return response.json({ outputPieces: pieces, dryStockPieces: await readDryStock(pool, LOCAL_BAKERY) });
+    return response.json({ outputPieces: pieces, dryStockPieces: await readDryStock(pool, workspaceId(response)) });
   });
 
   api.use((_request, response) => {

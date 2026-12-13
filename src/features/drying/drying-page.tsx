@@ -23,6 +23,11 @@ function DryingSources({ batch }: { batch: DryingBatch }) {
             <tr key={product.code}>
               <th scope="row">
                 <ProductIdentity product={product} />
+                {Boolean(product.origins?.length) && <ul className="dry-origin-list">
+                  {product.origins?.map((origin, index) => <li key={`${origin.originDate}-${index}`}>
+                    {formatNumber(origin.units)} roti asal {formatDate(origin.originDate)}
+                  </li>)}
+                </ul>}
               </th>
               <td>{formatNumber(product.inputUnits)} roti</td>
             </tr>

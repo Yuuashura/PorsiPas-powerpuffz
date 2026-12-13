@@ -1,14 +1,35 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { InventoryData, MaterialStock, StockMovement } from "../../../shared/inventory";
+import type { DashboardData } from "../../../shared/contracts";
+import type { ReportData } from "../../../shared/reports";
 import { PageState } from "../../components/page-state";
+import { ProductIdentity } from "../../components/product-identity";
 import { useApiData } from "../../lib/api";
-import { formatMoney, formatNumber } from "../../lib/format";
+import { formatLocalTime, formatMoney, formatNumber } from "../../lib/format";
 import { StockAdjustmentForm } from "./stock-adjustment-form";
+import { MaterialPriceForm, NewMaterialForm } from "./material-setup";
 
-const movementDate = new Intl.DateTimeFormat("id-ID", {
-  dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jakarta",
-});
+function BreadStock() {
+  const { data, error, reload } = useApiData<ReportData>("/api/reports");
+  const dashboard = useApiData<DashboardData>("/api/dashboard");
+  return (
+    <section className="panel" aria-labelledby="bread-stock-title">
+      <h2 id="bread-stock-title">Roti dan hasil olahan</h2>
+      {error || !data ? <PageState error={error} retry={reload} /> : <ul className="stock-history">
+        {data.report?.day.items.map(({ product, allocation, morningConfirmed, remainingUnits }) => (
+          <li key={product.code}><ProductIdentity product={product} />
+            <span>{formatNumber(data.report?.day.closed ? allocation?.stored ?? 0 : morningConfirmed ? remainingUnits : 0)} roti
+              {data.report?.day.closed ? " · Periksa besok" : ""}
+            </span>
+          </li>
+        ))}
+        <li><div><strong>Roti Kering</strong></div><span>{dashboard.data ? `${formatNumber(dashboard.data.dryStockPieces)} keping` : "—"}</span></li>
+      </ul>}
+      <Link className="button button--outline" to="/roti-kering">Buka pengolahan</Link>
+    </section>
+  );
+}
 
 function MaterialList({ materials, selected, choose }: {
   materials: MaterialStock[]; selected: string; choose: (code: string) => void;
@@ -34,7 +55,7 @@ function MaterialList({ materials, selected, choose }: {
   );
 }
 
-function AdjustmentHistory({ movements }: { movements: StockMovement[] }) {
+function AdjustmentHistory({ movements, timezone }: { movements: StockMovement[]; timezone: string }) {
   return (
     <section className="panel" aria-labelledby="stock-history-title">
       <h2 id="stock-history-title">Riwayat penerimaan dan koreksi</h2>
@@ -45,7 +66,7 @@ function AdjustmentHistory({ movements }: { movements: StockMovement[] }) {
               <div>
                 <strong>{movement.materialName}</strong>
                 <p>{movement.kind === "receipt" ? "Bahan masuk" : "Koreksi stok"} · <time dateTime={movement.recordedAt}>
-                  {movementDate.format(new Date(movement.recordedAt))}
+                  {formatLocalTime(movement.recordedAt, timezone, true)}
                 </time></p>
                 {movement.note && <p>{movement.note}</p>}
               </div>
@@ -58,24 +79,37 @@ function AdjustmentHistory({ movements }: { movements: StockMovement[] }) {
   );
 }
 
-function InventoryWorkspace({ data, reload }: { data: InventoryData; reload: () => void }) {
-  const [selected, setSelected] = useState(data.materials[0].code);
+function InventoryWorkspace({ data, reload, timezone }: { data: InventoryData; reload: () => void; timezone: string }) {
+  const [selected, setSelected] = useState(data.materials[0]?.code ?? "");
   const [message, setMessage] = useState("");
   const material = data.materials.find(({ code }) => code === selected) ?? data.materials[0];
+  function saved(status: string) {
+    setMessage(status);
+    reload();
+  }
   return (
     <div className="operation-flow">
       {message && <p className="notice notice--success" role="status">{message}</p>}
       <div className="sales-layout">
-        <MaterialList materials={data.materials} selected={material.code} choose={setSelected} />
-        <StockAdjustmentForm key={material.code} material={material} reload={reload}
-          onSaved={(saved) => { setMessage(saved); reload(); }} />
+        {material ? <MaterialList materials={data.materials} selected={material.code} choose={setSelected} />
+          : <p className="state-panel">Belum ada bahan baku di persediaan.</p>}
+        {material && <StockAdjustmentForm key={material.code} material={material} reload={reload} onSaved={saved} />}
       </div>
-      <AdjustmentHistory movements={data.movements} />
+      <div className="sales-layout">
+        <NewMaterialForm onSaved={saved} />
+        {material && <MaterialPriceForm key={material.code} material={material} onSaved={saved} />}
+      </div>
+      <AdjustmentHistory movements={data.movements} timezone={timezone} />
+      <BreadStock />
+      <div className="closing-footer operation-footer">
+        <Link className="button button--outline" to="/produk">Lihat katalog</Link>
+        <Link className="button button--primary" to="/laporan">Buka laporan</Link>
+      </div>
     </div>
   );
 }
 
-export function InventoryPage() {
+export function InventoryPage({ timezone }: { timezone: string }) {
   const { data, error, reload } = useApiData<InventoryData>("/api/inventory");
   return (
     <>
@@ -83,9 +117,9 @@ export function InventoryPage() {
         <div><h1>Persediaan bahan baku</h1><p>Catat bahan yang masuk dan sesuaikan stok dengan hasil pemeriksaan fisik.</p></div>
         <Link className="button button--outline" to="/rencana-produksi">Buka rencana produksi</Link>
       </header>
-      {error || !data ? <PageState error={error} retry={reload} /> : data.materials.length ? (
-        <InventoryWorkspace data={data} reload={reload} />
-      ) : <p className="state-panel">Belum ada bahan baku di persediaan.</p>}
+      {error || !data ? <PageState error={error} retry={reload} /> : (
+        <InventoryWorkspace data={data} reload={reload} timezone={timezone} />
+      )}
     </>
   );
 }

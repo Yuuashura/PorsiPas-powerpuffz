@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 export async function apiRequest<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { cache: "no-store", ...init });
   if (!response.ok) {
+    if (response.status === 401 && !url.startsWith("/api/session")) window.dispatchEvent(new Event("porsipas-session-expired"));
     const error = await response.json().catch(() => null);
     throw new Error(error?.message ?? "PorsiPas belum dapat memuat data.");
   }

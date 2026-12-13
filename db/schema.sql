@@ -4,6 +4,22 @@ CREATE TABLE IF NOT EXISTS bakeries (
 );
 
 ALTER TABLE bakeries ADD COLUMN IF NOT EXISTS daily_tray_capacity integer CHECK (daily_tray_capacity > 0);
+ALTER TABLE bakeries
+  ADD COLUMN IF NOT EXISTS timezone text NOT NULL DEFAULT 'Asia/Jakarta',
+  ADD COLUMN IF NOT EXISTS opens_at time NOT NULL DEFAULT '08:00',
+  ADD COLUMN IF NOT EXISTS closes_at time NOT NULL DEFAULT '18:00';
+
+CREATE TABLE IF NOT EXISTS workspace_accounts (
+  email text PRIMARY KEY,
+  bakery_id text NOT NULL UNIQUE REFERENCES bakeries(id),
+  password_hash text NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS workspace_sessions (
+  token_hash text PRIMARY KEY,
+  bakery_id text NOT NULL REFERENCES bakeries(id),
+  expires_at timestamptz NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS products (
   bakery_id text REFERENCES bakeries(id),
@@ -15,6 +31,9 @@ CREATE TABLE IF NOT EXISTS products (
   units_per_tray integer NOT NULL CHECK (units_per_tray > 0),
   PRIMARY KEY (bakery_id, code)
 );
+
+ALTER TABLE products ADD COLUMN IF NOT EXISTS photo_data text CHECK (length(photo_data) <= 705000);
+ALTER TABLE products ALTER COLUMN photo_index DROP NOT NULL;
 
 CREATE TABLE IF NOT EXISTS production_days (
   bakery_id text REFERENCES bakeries(id),
@@ -86,7 +105,13 @@ CREATE TABLE IF NOT EXISTS sale_entries (
 
 ALTER TABLE production_plan
   ADD COLUMN IF NOT EXISTS closed_at timestamptz,
+  ADD COLUMN IF NOT EXISTS units_per_tray integer CHECK (units_per_tray > 0),
   ALTER COLUMN forecast_units DROP NOT NULL;
+
+-- Preserve batch size before catalog edits can change the product's current yield.
+UPDATE production_plan r SET units_per_tray = p.units_per_tray
+FROM products p
+WHERE (p.bakery_id, p.code) = (r.bakery_id, r.product_code) AND r.units_per_tray IS NULL;
 
 CREATE TABLE IF NOT EXISTS materials (
   bakery_id text REFERENCES bakeries(id),
@@ -161,4 +186,34 @@ CREATE TABLE IF NOT EXISTS drying_inputs (
   PRIMARY KEY (bakery_id, batch_id, product_code),
   FOREIGN KEY (bakery_id, batch_id) REFERENCES drying_batches,
   FOREIGN KEY (bakery_id, product_code) REFERENCES products
+);
+
+CREATE TABLE IF NOT EXISTS bread_lots (
+  bakery_id text,
+  business_date date,
+  product_code text,
+  id text,
+  origin_date date NOT NULL,
+  origin_at timestamptz NOT NULL,
+  source text NOT NULL CHECK (source IN ('opening', 'production', 'legacy')),
+  available_units integer NOT NULL CHECK (available_units >= 0),
+  unit_cost_idr integer CHECK (unit_cost_idr >= 0),
+  stored_units integer NOT NULL DEFAULT 0 CHECK (stored_units >= 0),
+  processed_units integer NOT NULL DEFAULT 0 CHECK (processed_units >= 0),
+  redirected_units integer NOT NULL DEFAULT 0 CHECK (redirected_units >= 0),
+  discarded_units integer NOT NULL DEFAULT 0 CHECK (discarded_units >= 0),
+  PRIMARY KEY (bakery_id, business_date, product_code, id),
+  FOREIGN KEY (bakery_id, business_date, product_code) REFERENCES daily_product_results
+);
+
+CREATE TABLE IF NOT EXISTS sale_lot_sources (
+  bakery_id text,
+  business_date date,
+  sale_id uuid,
+  product_code text NOT NULL,
+  lot_id text,
+  units integer NOT NULL CHECK (units > 0),
+  PRIMARY KEY (bakery_id, business_date, sale_id, lot_id),
+  FOREIGN KEY (bakery_id, business_date, sale_id) REFERENCES sale_entries,
+  FOREIGN KEY (bakery_id, business_date, product_code, lot_id) REFERENCES bread_lots
 );
