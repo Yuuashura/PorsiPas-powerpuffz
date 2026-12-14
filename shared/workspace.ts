@@ -8,7 +8,6 @@ export const bakeryTimezones = [
 
 export type BakeryProfile = {
   name: string;
-  trayCapacity: number | null;
   timezone: string;
   openingTime: string;
   closingTime: string;

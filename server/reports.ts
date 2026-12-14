@@ -1,58 +1,98 @@
-import type { Router } from "express";
 import type { Pool } from "pg";
-import { type Allocation } from "../shared/closing";
-import type { ReportData } from "../shared/reports";
-import { readClosing } from "./closing";
-import { workspaceId } from "./workspace";
+import type { ProductionReport, ReportProduct, ReportShift } from "../shared/shifts";
+import { readDrying } from "./drying";
 
-async function readReport(pool: Pool, bakeryId: string, date?: string): Promise<ReportData> {
-  const { rows } = await pool.query<{ date: string }>(
-    `SELECT business_date::text AS date FROM production_days d
-     WHERE bakery_id = $1 AND EXISTS (
-       SELECT 1 FROM daily_product_results r WHERE (r.bakery_id, r.business_date) = (d.bakery_id, d.business_date)
-     ) ORDER BY business_date DESC LIMIT 120`, [bakeryId],
+const stockReceipts = `SELECT a.material_code, a.after_grams - a.before_grams AS grams,
+  COALESCE(a.business_date, (a.recorded_at AT TIME ZONE b.timezone)::date) AS business_date
+  FROM material_stock_adjustments a JOIN bakeries b ON b.id = a.bakery_id
+  WHERE a.bakery_id = $1 AND a.kind = 'receipt'`;
+
+async function readShifts(pool: Pool, key: [string, string]) {
+  const { rows } = await pool.query<ReportShift>(
+    `WITH produced AS (
+       SELECT shift_number, product_code, sum(produced_units)::float8 AS units
+       FROM production_entries WHERE bakery_id = $1 AND business_date = $2
+       GROUP BY shift_number, product_code
+     ), figures AS (
+       SELECT COALESCE(a.shift_number, c.shift_number) AS shift_number, p.name,
+              p.code AS "productCode", COALESCE(a.units, 0) AS "producedUnits",
+              COALESCE(c.drying_units, 0) AS "dryingUnits",
+              CASE WHEN c.physical_units IS NOT NULL THEN jsonb_build_object(
+                 'physicalUnits', c.physical_units, 'carriedUnits', c.physical_units - c.drying_units
+              ) END AS "latestStock"
+       FROM produced a FULL JOIN (
+         SELECT * FROM shift_stock_counts WHERE bakery_id = $1 AND business_date = $2
+       ) c USING (shift_number, product_code)
+       JOIN products p ON p.bakery_id = $1 AND p.code = COALESCE(a.product_code, c.product_code)
+     )
+     SELECT s.shift_number AS "shiftNumber", s.ended_at AS "endedAt", s.ending,
+            COALESCE(jsonb_agg(to_jsonb(f) - 'shift_number' ORDER BY f.name, f."productCode")
+                     FILTER (WHERE f."productCode" IS NOT NULL), '[]'::jsonb) AS products
+     FROM production_shifts s LEFT JOIN figures f USING (shift_number)
+     WHERE s.bakery_id = $1 AND s.business_date = $2
+     GROUP BY s.bakery_id, s.business_date, s.shift_number ORDER BY s.shift_number`, key,
   );
-  const dates = rows.map((item) => item.date);
-  const selected = date ?? dates[0];
-  if (!selected) return { dates, report: null };
-  const day = await readClosing(pool, bakeryId, selected);
-  if (!day) return { dates, report: null };
-
-  const [plans, results] = await Promise.all([
-    pool.query<{ code: string; units: number }>(
-      `SELECT r.product_code AS code, r.planned_trays * COALESCE(r.units_per_tray, p.units_per_tray) AS units
-       FROM production_plan r JOIN products p ON (p.bakery_id, p.code) = (r.bakery_id, r.product_code)
-       WHERE r.bakery_id = $1 AND r.business_date = $2`, [bakeryId, selected],
-    ),
-    pool.query<{ wasteCostIdr: number | null; outputPieces: number | null; batchId: string | null }>(
-      `SELECT CASE WHEN d.closed_at IS NOT NULL THEN d.waste_cost_idr END AS "wasteCostIdr",
-              b.output_pieces AS "outputPieces",
-              CASE WHEN EXISTS (SELECT 1 FROM drying_inputs i WHERE (i.bakery_id, i.batch_id) = (b.bakery_id, b.id))
-                AND (d.closed_at IS NOT NULL OR b.confirmed_at IS NOT NULL) THEN b.id END AS "batchId"
-       FROM production_days d LEFT JOIN drying_batches b
-         ON (b.bakery_id, b.business_date, b.id) = (d.bakery_id, d.business_date, 'olah-' || d.business_date)
-       WHERE d.bakery_id = $1 AND d.business_date = $2`, [bakeryId, selected],
-    ),
-  ]);
-  const outcomes: Allocation = { stored: 0, processed: 0, redirected: 0, discarded: 0 };
-  for (const { allocation } of day.items) {
-    if (!allocation) continue;
-    outcomes.stored += allocation.stored;
-    outcomes.processed += allocation.processed;
-    outcomes.redirected += allocation.redirected;
-    outcomes.discarded += allocation.discarded;
-  }
-  return {
-    dates, report: { day, planned: Object.fromEntries(plans.rows.map(({ code, units }) => [code, units])),
-      outcomes, ...results.rows[0] },
-  };
+  return rows;
 }
 
-export function mountReports(api: Router, pool: Pool) {
-  api.get("/reports", async (_request, response) => {
-    response.json(await readReport(pool, workspaceId(response)));
-  });
-  api.get("/reports/:date", async (request, response) => {
-    response.json(await readReport(pool, workspaceId(response), request.params.date));
-  });
+function dailyTotals(shifts: ReportShift[]) {
+  const totals = new Map<string, ReportProduct>();
+  for (const { products } of shifts) {
+    for (const product of products) {
+      const prior = totals.get(product.productCode);
+      totals.set(product.productCode, {
+        ...product,
+        producedUnits: (prior?.producedUnits ?? 0) + product.producedUnits,
+        dryingUnits: (prior?.dryingUnits ?? 0) + product.dryingUnits,
+        latestStock: product.latestStock ?? prior?.latestStock ?? null,
+      });
+    }
+  }
+  return [...totals.values()];
+}
+
+async function readLegacyProducts(pool: Pool, key: [string, string]) {
+  const { rows } = await pool.query<ReportProduct>(
+    `SELECT p.code AS "productCode", p.name, r.produced_units AS "producedUnits",
+            COALESCE(r.processed_units, 0) AS "dryingUnits",
+            CASE WHEN r.stored_units IS NOT NULL THEN jsonb_build_object(
+              'physicalUnits', r.remaining_units, 'carriedUnits', r.stored_units
+            ) END AS "latestStock"
+     FROM daily_product_results r JOIN products p ON (p.bakery_id, p.code) = (r.bakery_id, r.product_code)
+     WHERE r.bakery_id = $1 AND r.business_date = $2 AND p.kind <> 'Olahan' ORDER BY p.name, p.code`, key,
+  );
+  return rows;
+}
+
+export async function readProductionReport(pool: Pool, bakeryId: string, requestedDate?: string): Promise<ProductionReport> {
+  const { rows } = await pool.query<{ date: string }>(
+    `WITH receipts AS (${stockReceipts}), dates AS (
+     SELECT business_date FROM production_days d WHERE bakery_id = $1 AND (
+       EXISTS (SELECT 1 FROM production_shifts s WHERE (s.bakery_id, s.business_date) = (d.bakery_id, d.business_date))
+       OR EXISTS (SELECT 1 FROM daily_product_results r WHERE (r.bakery_id, r.business_date) = (d.bakery_id, d.business_date))
+       OR EXISTS (SELECT 1 FROM drying_batches b WHERE (b.bakery_id, b.business_date) = (d.bakery_id, d.business_date))
+     ) UNION SELECT business_date FROM receipts
+     ) SELECT business_date::text AS date FROM dates ORDER BY business_date DESC`, [bakeryId],
+  );
+  const dates = rows.map(({ date }) => date);
+  const businessDate = requestedDate ?? dates[0];
+  if (!dates.includes(businessDate)) return { dates, day: null };
+  const key: [string, string] = [bakeryId, businessDate];
+  const [shifts, materials, batches, previousProducts] = await Promise.all([
+    readShifts(pool, key),
+    pool.query<NonNullable<ProductionReport["day"]>["materials"][number]>(
+      `WITH receipts AS (${stockReceipts}), received AS (
+         SELECT material_code, sum(grams)::float8 AS grams FROM receipts WHERE business_date = $2 GROUP BY material_code
+       )
+       SELECT m.code AS "materialCode", m.name, COALESCE(r.grams, 0) AS "receivedGrams", u.used_grams AS "usedGrams"
+       FROM materials m LEFT JOIN received r ON r.material_code = m.code
+       LEFT JOIN daily_material_usage u ON (u.bakery_id, u.material_code) = (m.bakery_id, m.code) AND u.business_date = $2
+       WHERE m.bakery_id = $1 AND (r.grams IS NOT NULL OR u.used_grams IS NOT NULL) ORDER BY m.name, m.code`, key,
+    ),
+    readDrying(pool, bakeryId, businessDate),
+    readLegacyProducts(pool, key),
+  ]);
+  const products = shifts.length ? dailyTotals(shifts) : previousProducts;
+  const legacyProducts = shifts.length ? previousProducts : [];
+  return { dates, day: { businessDate, shifts, products, legacyProducts, materials: materials.rows, batches } };
 }

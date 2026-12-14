@@ -1,17 +1,18 @@
+import type { DryingBatch } from "../../shared/shifts";
+
 const numberFormatter = new Intl.NumberFormat("id-ID");
 const dateFormatter = new Intl.DateTimeFormat("id-ID", {
   dateStyle: "full",
   timeZone: "UTC",
 });
-const currencyFormatter = new Intl.NumberFormat("id-ID", {
-  style: "currency",
-  currency: "IDR",
-  maximumFractionDigits: 0,
-});
-
 export const formatNumber = (value: number) => numberFormatter.format(value);
 export const formatDate = (isoDay: string) => dateFormatter.format(new Date(isoDay));
-export const formatMoney = (value: number) => currencyFormatter.format(value);
+
+export function formatDryingResult(batch: DryingBatch) {
+  if (batch.outputPackages !== null) return `${formatNumber(batch.outputPackages)} bungkus`;
+  if (batch.outputPieces !== null) return `${formatNumber(batch.outputPieces)} keping (riwayat)`;
+  return batch.sourceShift === null ? "Riwayat tanpa hasil" : "Menunggu hasil";
+}
 
 export function formatLocalTime(isoTime: string, timeZone: string, withDate = false) {
   return new Intl.DateTimeFormat("id-ID", {

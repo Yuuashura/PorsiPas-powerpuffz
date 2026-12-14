@@ -1,89 +1,56 @@
-import type { Pool } from "pg";
-import type { DryingData } from "../shared/contracts";
+import type { Pool, PoolClient } from "pg";
+import type { DryingBatch, ShiftStock } from "../shared/shifts";
 
-export async function readDryStock(pool: Pool, bakeryId: string) {
-  const { rows } = await pool.query<{ pieces: number }>(
-    `SELECT COALESCE(sum(output_pieces), 0)::int AS pieces
-     FROM drying_batches WHERE bakery_id = $1`,
-    [bakeryId],
-  );
-  return rows[0].pieces;
-}
-
-export async function readDrying(pool: Pool, bakeryId: string, batchId?: string): Promise<DryingData> {
-  const { rows } = await pool.query<DryingData>(
-    `WITH prepared_batches AS (
-       SELECT b.* FROM drying_batches b
-       JOIN production_days d USING (bakery_id, business_date)
-       WHERE b.bakery_id = $1
-         AND (b.confirmed_at IS NOT NULL OR d.closed_at IS NOT NULL)
-         AND EXISTS (SELECT 1 FROM drying_inputs i
-                     WHERE (i.bakery_id, i.batch_id) = (b.bakery_id, b.id))
-     ), current_batch AS (
-       SELECT b.id, b.business_date::text AS "businessDate", b.output_pieces AS "outputPieces",
-              b.confirmed_at AS "confirmedAt", d.discarded_units AS "discardedUnits",
-              d.waste_cost_idr AS "wasteCostIdr",
-              jsonb_build_object('code', p.code, 'name', p.name, 'kind', p.kind,
-                'variety', p.variety, 'photoIndex', p.photo_index, 'photoData', p.photo_data) AS "outputProduct",
-              COALESCE((
-                SELECT jsonb_agg(jsonb_build_object('code', s.code, 'name', s.name,
-                  'kind', s.kind, 'variety', s.variety, 'photoIndex', s.photo_index, 'photoData', s.photo_data,
-                  'inputUnits', i.input_units, 'origins', COALESCE((
-                    SELECT jsonb_agg(jsonb_build_object('originDate', lot.origin_date::text, 'units', lot.processed_units)
-                                     ORDER BY lot.origin_date, lot.origin_at)
-                    FROM bread_lots lot WHERE (lot.bakery_id, lot.business_date, lot.product_code)
-                      = (b.bakery_id, b.business_date, i.product_code) AND lot.processed_units > 0
-                  ), '[]'::jsonb)) ORDER BY s.photo_index)
-                FROM drying_inputs i
-                JOIN products s ON (s.bakery_id, s.code) = (i.bakery_id, i.product_code)
-                WHERE (i.bakery_id, i.batch_id) = (b.bakery_id, b.id)
-              ), '[]'::jsonb) AS sources
-       FROM prepared_batches b
-       JOIN production_days d USING (bakery_id, business_date)
-       JOIN products p ON (p.bakery_id, p.code) = (b.bakery_id, b.product_code)
-       WHERE ($2::text IS NULL OR b.id = $2)
-       ORDER BY b.business_date DESC, b.id DESC
-       LIMIT 1
-     )
-     SELECT (SELECT to_jsonb(current_batch) FROM current_batch) AS batch,
-            COALESCE((SELECT jsonb_agg(jsonb_build_object('id', id, 'businessDate', business_date::text)
-                         ORDER BY business_date) FROM prepared_batches WHERE confirmed_at IS NULL), '[]'::jsonb)
-              AS "pendingBatches",
-            COALESCE(sum(output_pieces), 0)::int AS "dryStockPieces"
-     FROM drying_batches WHERE bakery_id = $1`,
-    [bakeryId, batchId ?? null],
-  );
-  return rows[0];
-}
-
-export async function confirmDrying(
-  pool: Pool,
-  bakeryId: string,
-  batchId: string,
-  outputPieces: number,
+export async function prepareDrying(
+  client: PoolClient, bakeryId: string, date: string, shiftNumber: number, counts: ShiftStock[],
 ) {
-  // Confirm a prepared batch once. Stock is summed from confirmed output.
-  const recorded = await pool.query<{ outputPieces: number }>(
-    `UPDATE drying_batches b
-     SET output_pieces = $3, confirmed_at = now()
-     WHERE b.bakery_id = $1 AND b.id = $2 AND b.output_pieces IS NULL
-       AND EXISTS (SELECT 1 FROM production_days d
-                   WHERE (d.bakery_id, d.business_date) = (b.bakery_id, b.business_date)
-                     AND d.closed_at IS NOT NULL)
-       AND EXISTS (SELECT 1 FROM drying_inputs i
-                   WHERE (i.bakery_id, i.batch_id) = (b.bakery_id, b.id))
-     RETURNING output_pieces AS "outputPieces"`,
-    [bakeryId, batchId, outputPieces],
+  const inputs = counts.filter(({ dryingUnits }) => dryingUnits > 0);
+  if (!inputs.length) return;
+  const batchId = `shift-${date}-${shiftNumber}`;
+  await client.query(
+    `INSERT INTO drying_batches (bakery_id, id, business_date, product_code, source_shift)
+     VALUES ($1, $2, $3, 'OLH-KRG', $4)`,
+    [bakeryId, batchId, date, shiftNumber],
   );
-  if (recorded.rowCount) return "saved";
+  await client.query(
+    `INSERT INTO drying_inputs (bakery_id, batch_id, product_code, input_units)
+     SELECT $1, $2, "productCode", "dryingUnits"
+     FROM jsonb_to_recordset($3::jsonb) AS i("productCode" text, "dryingUnits" integer)`,
+    [bakeryId, batchId, JSON.stringify(inputs)],
+  );
+}
 
-  const previous = await pool.query<{ outputPieces: number | null }>(
-    `SELECT output_pieces AS "outputPieces"
-     FROM drying_batches WHERE bakery_id = $1 AND id = $2`,
-    [bakeryId, batchId],
+export async function readDrying(pool: Pool, bakeryId: string, date?: string) {
+  const { rows } = await pool.query<DryingBatch>(
+    `SELECT b.id, b.business_date::text AS "businessDate", b.source_shift AS "sourceShift",
+            b.output_packages AS "outputPackages", b.output_pieces AS "outputPieces",
+            jsonb_agg(jsonb_build_object('productCode', p.code, 'name', p.name, 'units', i.input_units)
+                      ORDER BY p.name, p.code) AS inputs
+     FROM drying_batches b
+       JOIN drying_inputs i ON (i.bakery_id, i.batch_id) = (b.bakery_id, b.id)
+       JOIN products p ON (p.bakery_id, p.code) = (i.bakery_id, i.product_code)
+     WHERE b.bakery_id = $1 AND ($2::date IS NULL OR b.business_date = $2)
+     GROUP BY b.bakery_id, b.id
+     ORDER BY (b.source_shift IS NOT NULL AND b.output_packages IS NULL) DESC,
+              b.business_date DESC, b.source_shift DESC NULLS LAST, b.id`,
+    [bakeryId, date ?? null],
   );
-  const batch = previous.rows[0];
-  if (!batch) return "missing";
-  if (batch.outputPieces === outputPieces) return "saved";
-  return batch.outputPieces === null ? "empty" : "confirmed";
+  return rows;
+}
+
+export async function confirmDrying(pool: Pool, bakeryId: string, id: string, packages: number) {
+  const saved = await pool.query(
+    `UPDATE drying_batches SET output_packages = $3, packaged_at = now()
+     WHERE bakery_id = $1 AND id = $2 AND source_shift IS NOT NULL AND output_packages IS NULL
+       AND EXISTS (SELECT 1 FROM drying_inputs WHERE bakery_id = $1 AND batch_id = $2)`,
+    [bakeryId, id, packages],
+  );
+  if (saved.rowCount) return { status: 200 };
+  const { rows: [batch] } = await pool.query<{ output_packages: number | null }>(
+    "SELECT output_packages FROM drying_batches WHERE bakery_id = $1 AND id = $2 AND source_shift IS NOT NULL",
+    [bakeryId, id],
+  );
+  if (!batch) return { status: 404, message: "Antrean pengolahan tidak ditemukan." };
+  if (batch.output_packages === packages) return { status: 200 };
+  return { status: 409, message: "Hasil pengolahan sudah dikonfirmasi. Muat ulang untuk melihat hasilnya." };
 }

@@ -16,7 +16,7 @@ export function AccessPage({ onSignedIn }: { onSignedIn: (creating: boolean) => 
         <Link className="brand" to="/masuk"><span className="brand-mark" aria-hidden="true" />PorsiPas</Link>
         <div className="access-form">
           <h1>{creating ? "Siapkan bakery" : "Masuk ke PorsiPas"}</h1>
-          <p className="muted">{creating ? "Buat ruang kerja untuk mengatur produk, persediaan, dan produksi." : "Buka ruang kerja bakery dan lihat rencana panggangan hari ini."}</p>
+          <p className="muted">{creating ? "Buat ruang kerja untuk mengatur produk, persediaan, dan produksi." : "Buka ruang kerja bakery dan lihat hasil produksi hari ini."}</p>
           <form className="operation-editor" onSubmit={(event) => {
             event.preventDefault();
             const fields = Object.fromEntries(new FormData(event.currentTarget));
@@ -42,8 +42,8 @@ export function AccessPage({ onSignedIn }: { onSignedIn: (creating: boolean) => 
       </div>
       <aside className="access-photo">
         <ProductPhoto product={{ name: "Unyil Keju", code: "UNY-KJU", kind: "Manis", variety: "Topping keju", photoIndex: 1 }} />
-        <h2>Rencana produksi untuk dapur unyil</h2>
-        <p>Lihat roti yang akan dibuat dan catat hasilnya sampai penutupan.</p>
+        <h2>Catatan produksi dapur unyil</h2>
+        <p>Catat roti yang selesai dibuat, stok serah terima, dan hasil roti kering.</p>
       </aside>
     </main>
   );
