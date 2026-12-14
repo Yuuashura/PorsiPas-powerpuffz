@@ -141,8 +141,11 @@ flowchart TD
     B -->|Produksi| F[Konfirmasi tahap baru]
     F --> A
     B -->|Tutup| G[Cocokkan transaksi]
-    G --> H[Pilah sisa roti]
-    H --> I([Periksa esok pagi])
+    G --> H[Pilah sisa roti per produk]
+    H -->|Simpan| I([Periksa esok pagi])
+    H -->|Olah| J[Catat roti yang digunakan]
+    J --> K([Masukkan hasil aktual roti kering])
+    H -->|Alihkan atau buang| L([Catat sesuai kejadian])
 ```
 
 ## Jika stok habis
@@ -178,9 +181,19 @@ Contoh ini melanjutkan pilihan 6 loyang roti cokelat. Permintaan yang diperkirak
 | Simpan 2, alihkan 1, buang 1 | 2 menunggu pemeriksaan | Bila biaya bahan roti yang dibuang Rp2.000, biaya limbahnya Rp2.000. |
 | Pagi berikutnya | Sesuai hasil pemeriksaan | Jika keduanya layak dan perkiraan baru 74, kebutuhan tepat 72 roti. |
 
-**Saat menutup hari,** cocokkan produksi, penjualan, permintaan yang masih belum terlayani, dan stok fisik per produk. Pastikan setiap roti sisa hanya masuk satu kelompok. Dasbor membedakan jumlah sisa sebelum pemilahan, jumlah dialihkan, limbah aktual, dan biaya bahan yang terbuang.
+**Saat menutup hari,** cocokkan produksi, penjualan, permintaan yang masih belum terlayani, dan stok fisik per produk. Pilah setiap roti sisa tepat satu kali. Pilih simpan, olah menjadi roti kering, alihkan, atau buang. Dasbor membedakan surplus sebelum pemilahan, jumlah yang diolah, jumlah dialihkan, dan limbah aktual beserta biayanya.
 
 **Esok pagi,** periksa kembali stok yang disimpan dan hitung kebutuhan baru. Permintaan yang dipenuhi belakangan pada hari sebelumnya tidak dihitung dua kali. Hari yang tidak memiliki aktivitas produk tidak diisi nol secara otomatis.
+
+## Dari roti sisa ke roti kering
+
+1. Pilih jumlah roti sisa yang masih layak diolah dari setiap produk. PorsiPas menyimpan produk dan tahap produksi asalnya. Jumlah yang dipilih keluar dari stok siap jual roti asal satu kali.
+2. Setelah pengolahan selesai, masukkan total keping yang benar-benar dihasilkan dan konfirmasi. PorsiPas menambahkan jumlah itu ke stok **Roti Kering**, produk jenis Olahan dengan satuan keping.
+3. Tinjau laporan. Jumlah roti asal yang diolah, jumlah keping yang dihasilkan, dan roti yang benar-benar dibuang dicatat masing-masing.
+
+**Contoh desain.** Dari 14 roti tersisa, 10 roti diolah, 3 disimpan untuk diperiksa besok, dan 1 dibuang. Pemilik memasukkan hasil aktual 16 keping. Stok Roti Kering bertambah 16 keping. Limbah aktual tercatat 1 roti dengan biaya bahan Rp2.000.
+
+**Dasbor produksi.** Setiap kartu roti dalam rencana menampilkan foto dari katalog, nama, jenis, jumlah roti yang direncanakan, dan jumlah loyang. Foto studi kasus dan jumlah produksi pada mockup menggunakan data contoh.
 
 # Keputusan yang masih terbuka
 

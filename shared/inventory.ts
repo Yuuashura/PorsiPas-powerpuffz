@@ -1,0 +1,38 @@
+export const MAX_STOCK_GRAMS = 2_147_483_647;
+export const MAX_STOCK_NOTE_LENGTH = 240;
+
+export type MaterialStock = {
+  code: string;
+  name: string;
+  stockGrams: number;
+  costPerKgIdr: number;
+};
+
+export type AdjustmentKind = "receipt" | "correction";
+
+type AdjustmentInput = { id: string; materialCode: string; grams: number; note: string };
+
+export type StockAdjustment = AdjustmentInput & (
+  { kind: "receipt" } | { kind: "correction"; expectedGrams: number }
+);
+
+export type StockMovement = {
+  id: string;
+  materialCode: string;
+  materialName: string;
+  kind: AdjustmentKind;
+  beforeGrams: number;
+  afterGrams: number;
+  note: string;
+  recordedAt: string;
+};
+
+export type InventoryData = { materials: MaterialStock[]; movements: StockMovement[] };
+
+export function isStockGrams(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= MAX_STOCK_GRAMS;
+}
+
+export function stockAfterAdjustment(stockGrams: number, kind: AdjustmentKind, grams: number) {
+  return kind === "receipt" ? stockGrams + grams : grams;
+}
