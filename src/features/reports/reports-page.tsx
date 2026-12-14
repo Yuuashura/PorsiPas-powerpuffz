@@ -1,76 +1,89 @@
-import { Link, useSearchParams } from "react-router-dom";
-import type { DayReport, ReportData } from "../../../shared/reports";
-import { closingActions } from "../../../shared/closing";
+import { useSearchParams } from "react-router-dom";
+import type { ProductionReport, ReportProduct } from "../../../shared/shifts";
 import { PageState } from "../../components/page-state";
-import { ProductIdentity } from "../../components/product-identity";
 import { useApiData } from "../../lib/api";
-import { formatDate, formatMoney, formatNumber } from "../../lib/format";
+import { formatDate, formatDryingResult, formatNumber } from "../../lib/format";
 
-function DayResults({ report }: { report: DayReport }) {
-  const { day, planned, outcomes, wasteCostIdr, outputPieces, batchId } = report;
-  const sold = day.items.reduce((sum, item) => sum + item.soldUnits, 0);
-  const remaining = day.items.reduce((sum, item) => sum + item.remainingUnits, 0);
-  const numbers = [
-    { label: "Terjual", units: sold, detail: "penjualan tercatat" },
-    { label: "Surplus", units: remaining, detail: "sebelum pemilahan" },
-    { label: "Diolah", units: outcomes.processed, detail: outputPieces === null ? "hasil belum dikonfirmasi" : `menjadi ${formatNumber(outputPieces)} keping` },
-    { label: "Dibuang", units: outcomes.discarded, detail: wasteCostIdr === null ? "biaya belum tersedia" : formatMoney(wasteCostIdr) },
-  ];
+function BreadTable({ products }: { products: ReportProduct[] }) {
+  if (!products.length) return <p className="muted">Belum ada hasil produksi atau hitungan stok.</p>;
   return (
-    <>
-      <dl className="panel closing-counts" aria-label="Ringkasan laporan">
-        {numbers.map(({ label, units, detail }) => <div key={label}><dt>{label}</dt><dd>{formatNumber(units)} roti</dd><dd className="muted">{detail}</dd></div>)}
-      </dl>
-      <div className="sales-layout">
-        <section className="panel" aria-labelledby="report-products">
-          <h2 id="report-products">Rencana dan realisasi</h2>
-          <table className="operation-table report-table" aria-labelledby="report-products">
-            <thead><tr><th scope="col">Produk</th><th scope="col">Rencana</th><th scope="col">Jadi</th><th scope="col">Terjual</th><th scope="col">Sisa</th></tr></thead>
-            <tbody>{day.items.map(({ product, producedUnits, soldUnits, remainingUnits }) => (
-              <tr key={product.code}><th scope="row"><ProductIdentity product={product} /></th>
-                <td>{planned[product.code] === undefined ? "—" : formatNumber(planned[product.code])}</td>
-                <td>{formatNumber(producedUnits)}</td><td>{formatNumber(soldUnits)}</td><td>{formatNumber(remainingUnits)}</td>
-              </tr>
-            ))}</tbody>
-          </table>
+    <table className="operation-table shift-report-table">
+      <thead><tr><th scope="col">Jenis roti</th><th scope="col">Dibuat</th><th scope="col">Stok fisik</th>
+        <th scope="col">Masuk olahan</th><th scope="col" title="Stok setelah pemilahan">Stok akhir</th></tr></thead>
+      <tbody>{products.map((item) => <tr key={item.productCode}>
+        <th scope="row">{item.name}</th>
+        <td>{formatNumber(item.producedUnits)}</td>
+        <td>{item.latestStock === null ? "—" : formatNumber(item.latestStock.physicalUnits)}</td>
+        <td>{formatNumber(item.dryingUnits)}</td>
+        <td>{item.latestStock === null ? "—" : formatNumber(item.latestStock.carriedUnits)}</td>
+      </tr>)}</tbody>
+    </table>
+  );
+}
+
+function DayDetails({ day }: { day: NonNullable<ProductionReport["day"]> }) {
+  return (
+    <div className="operation-flow">
+      <section className="panel">
+        <h2>Rekap roti harian (buah)</h2>
+        <BreadTable products={day.products} />
+      </section>
+      {day.shifts.map((shift) => <section className="panel" key={shift.shiftNumber}>
+        <h2>Shift {shift.shiftNumber}</h2>
+        <p className="muted">{shift.ending === "closing" ? "Closing" : shift.endedAt ? "Serah terima selesai" : "Sedang berjalan"}</p>
+        <BreadTable products={shift.products} />
+      </section>)}
+      {day.legacyProducts.length > 0 && <section className="panel">
+        <h2>Riwayat produksi dari alur sebelumnya (buah)</h2>
+        <BreadTable products={day.legacyProducts} />
+      </section>}
+      <div className="dashboard-notes">
+        <section className="panel">
+          <h2>Bahan baku (gram)</h2>
+          {day.materials.length ? <table className="operation-table shift-report-table">
+            <thead><tr><th scope="col">Bahan</th><th scope="col">Dari gudang</th><th scope="col">Dipakai</th></tr></thead>
+            <tbody>{day.materials.map((item) => <tr key={item.materialCode}>
+              <th scope="row">{item.name}</th><td>{formatNumber(item.receivedGrams)}</td>
+              <td>{item.usedGrams === null ? "—" : formatNumber(item.usedGrams)}</td>
+            </tr>)}</tbody>
+          </table> : <p className="muted">Belum ada penerimaan atau pemakaian.</p>}
         </section>
-        <section className="panel operation-editor">
-          <h2>Ke mana sisa roti?</h2>
-          {day.closed ? (
-            <ul className="report-outcomes">
-              {closingActions.map(({ key, summary }) => <li key={key} data-outcome={key}>
-                <label><span>{summary}</span><strong>{formatNumber(outcomes[key])} roti</strong>
-                  <meter min={0} max={Math.max(remaining, 1)} value={outcomes[key]} />
-                </label>
-              </li>)}
-            </ul>
-          ) : <p className="notice">Hari masih berjalan. Pemilahan muncul setelah tutup hari.</p>}
-          {batchId && <Link className="button button--outline" to={`/roti-kering?batch=${encodeURIComponent(batchId)}`}>Lihat catatan olahan</Link>}
+        <section className="panel">
+          <h2>Hasil roti kering</h2>
+          {day.batches.length ? <ul className="stock-history">
+            {day.batches.map((batch) => <li key={batch.id}>
+              <strong>{batch.sourceShift === null ? "Riwayat olahan" : `Olahan shift ${batch.sourceShift}`}</strong>
+              <span>{formatDryingResult(batch)}</span>
+            </li>)}
+          </ul> : <p className="muted">Belum ada roti masuk olahan.</p>}
         </section>
       </div>
+    </div>
+  );
+}
+
+function ReportForDate({ date, onDate }: { date: string; onDate: (date: string) => void }) {
+  const { data, error, reload } = useApiData<ProductionReport>(`/api/reports${date ? `?date=${encodeURIComponent(date)}` : ""}`);
+  return (
+    <>
+      <header className="page-heading">
+        <div><h1>Laporan produksi</h1><p>Hasil pembuatan roti, hitungan shift, pemakaian bahan, dan hasil olahan.</p></div>
+        {!!data?.dates.length && <label className="stacked-field">
+          Tanggal laporan
+          <select value={data.day?.businessDate ?? ""} onChange={(event) => onDate(event.target.value)}>
+            {!data.day && <option value="">Pilih tanggal</option>}
+            {data.dates.map((day) => <option key={day} value={day}>{formatDate(day)}</option>)}
+          </select>
+        </label>}
+      </header>
+      {error || !data ? <PageState error={error} retry={reload} /> : data.day
+        ? <DayDetails day={data.day} /> : <p className="state-panel">Belum ada catatan untuk tanggal ini.</p>}
     </>
   );
 }
 
 export function ReportsPage() {
-  const [search, setSearch] = useSearchParams();
-  const date = search.get("tanggal");
-  const { data, error, reload } = useApiData<ReportData>(date ? `/api/reports/${encodeURIComponent(date)}` : "/api/reports");
-  return (
-    <>
-      <header className="page-heading"><div><h1>Laporan operasional</h1><p>Lihat penjualan, sisa produksi, pengolahan, dan limbah aktual.</p></div></header>
-      {error || !data ? <PageState error={error} retry={reload} /> : (
-        <div className="operation-flow">
-          {data.dates.length > 0 && <div className="forecast-selector">
-            <label htmlFor="report-date">Tanggal operasional</label>
-            <select id="report-date" value={date ?? data.dates[0]} onChange={(event) => setSearch({ tanggal: event.target.value })}>
-              {date && !data.dates.includes(date) && <option value={date}>{date}</option>}
-              {data.dates.map((day) => <option key={day} value={day}>{formatDate(day)}</option>)}
-            </select>
-          </div>}
-          {data.report ? <DayResults report={data.report} /> : <p className="state-panel">Belum ada laporan untuk tanggal ini.</p>}
-        </div>
-      )}
-    </>
-  );
+  const [params, update] = useSearchParams();
+  const date = params.get("date") ?? "";
+  return <ReportForDate key={date} date={date} onDate={(next) => update({ date: next })} />;
 }

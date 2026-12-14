@@ -5,7 +5,6 @@ import {
 } from "../../../shared/inventory";
 import { apiRequest } from "../../lib/api";
 import { formatNumber } from "../../lib/format";
-import { notifyMaterialStockChange } from "../../lib/material-stock-change";
 
 export function StockAdjustmentForm({ material, onSaved, reload }: {
   material: MaterialStock; onSaved: (message: string) => void; reload: () => void;
@@ -50,7 +49,6 @@ export function StockAdjustmentForm({ material, onSaved, reload }: {
       setQuantity("");
       setNote("");
       setId(crypto.randomUUID());
-      notifyMaterialStockChange();
       onSaved(`${correcting ? "Koreksi stok" : "Bahan masuk"} untuk ${material.name} tersimpan.`);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Perubahan stok belum dapat disimpan.");
@@ -67,7 +65,7 @@ export function StockAdjustmentForm({ material, onSaved, reload }: {
       <form className="operation-editor" onSubmit={submit} aria-busy={sending}>
         <fieldset className="stock-editor__actions" disabled={sending}>
           <legend className="sr-only">Jenis perubahan stok</legend>
-          <label><input type="radio" name="stock-action" checked={!correcting} onChange={() => chooseAction("receipt")} />Tambah bahan</label>
+          <label><input type="radio" name="stock-action" checked={!correcting} onChange={() => chooseAction("receipt")} />Terima dari gudang pusat</label>
           <label><input type="radio" name="stock-action" checked={correcting} onChange={() => chooseAction("correction")} />Koreksi stok</label>
         </fieldset>
         <label htmlFor="stock-quantity">{correcting ? "Jumlah stok fisik (gram)" : "Jumlah bahan masuk (gram)"}</label>

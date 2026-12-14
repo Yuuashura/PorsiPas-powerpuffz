@@ -16,7 +16,7 @@ export function CatalogPage() {
   return (
     <>
       <header className="page-heading">
-        <div><h1>Produk &amp; resep</h1><p>Kelola foto, nama, jenis, satuan jual, dan resep produk.</p></div>
+        <div><h1>Produk</h1><p>Kelola foto, nama, dan jenis roti.</p></div>
         <Link className="button button--primary" to="/produk/tambah">Tambah produk</Link>
       </header>
       <div className="catalog-toolbar">
@@ -34,7 +34,7 @@ export function CatalogPage() {
             <ProductPhoto product={product} />
             <div className="product-card__body">
               <h2>{product.name}</h2><p>{product.kind}{product.variety && ` · ${product.variety}`}</p>
-              <div className="catalog-card__meta"><strong>{product.code}</strong><span>{product.kind === "Olahan" ? "Per keping" : `${product.unitsPerTray} roti / loyang`}</span></div>
+              <div className="catalog-card__meta"><strong>{product.code}</strong><span>{product.kind === "Olahan" ? "Bungkus" : "Buah"}</span></div>
             </div>
           </Link>)}
         </div>

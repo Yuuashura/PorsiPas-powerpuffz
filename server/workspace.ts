@@ -104,10 +104,9 @@ export function mountWorkspaceAccess(api: Router, pool: Pool) {
           "INSERT INTO workspace_accounts (email, bakery_id, password_hash) VALUES ($1, $2, $3)",
           [email, bakeryId, `${salt}:${key.toString("hex")}`],
         );
-        await client.query(`INSERT INTO production_days (bakery_id, business_date) VALUES ($1, (now() AT TIME ZONE 'Asia/Jakarta')::date)`, [bakeryId]);
         await client.query(
-          `INSERT INTO products (bakery_id, code, name, kind, variety, photo_index, units_per_tray)
-           VALUES ($1, 'OLH-KRG', 'Roti Kering', 'Olahan', 'Hasil pengolahan sisa', 5, 1)`,
+          `INSERT INTO products (bakery_id, code, name, kind, variety, photo_index)
+           VALUES ($1, 'OLH-KRG', 'Roti Kering', 'Olahan', 'Hasil pengolahan sisa', 5)`,
           [bakeryId],
         );
       });
@@ -134,19 +133,18 @@ export function mountWorkspaceAccess(api: Router, pool: Pool) {
 
 function parseProfile(input: Partial<BakeryProfile> | null): BakeryProfile | null {
   if (!input) return null;
-  const { name, trayCapacity, timezone, openingTime, closingTime } = input;
+  const { name, timezone, openingTime, closingTime } = input;
   if (typeof name !== "string" || !name.trim() || name.trim().length > 100
-    || (trayCapacity !== null && (typeof trayCapacity !== "number" || !Number.isInteger(trayCapacity) || trayCapacity < 1 || trayCapacity > 10_000))
     || typeof timezone !== "string" || !bakeryTimezones.some(({ id }) => id === timezone)
     || typeof openingTime !== "string" || typeof closingTime !== "string"
     || !validTime.test(openingTime) || !validTime.test(closingTime) || openingTime >= closingTime) return null;
-  return { name: name.trim(), trayCapacity, timezone, openingTime, closingTime };
+  return { name: name.trim(), timezone, openingTime, closingTime };
 }
 
 export function mountBakeryProfile(api: Router, pool: Pool) {
   api.get("/profile", async (_request, response) => {
     const { rows } = await pool.query<BakeryProfile>(
-      `SELECT name, daily_tray_capacity AS "trayCapacity", timezone,
+      `SELECT name, timezone,
               left(opens_at::text, 5) AS "openingTime", left(closes_at::text, 5) AS "closingTime"
        FROM bakeries WHERE id = $1`, [workspaceId(response)],
     );
@@ -154,10 +152,10 @@ export function mountBakeryProfile(api: Router, pool: Pool) {
   });
   api.put("/profile", async (request, response) => {
     const profile = parseProfile(request.body ?? null);
-    if (!profile) return response.status(400).json({ message: "Periksa nama bakery, kapasitas, zona waktu, dan urutan jam operasional." });
+    if (!profile) return response.status(400).json({ message: "Periksa nama bakery, zona waktu, dan urutan jam operasional." });
     await pool.query(
-      `UPDATE bakeries SET name = $2, daily_tray_capacity = $3, timezone = $4, opens_at = $5, closes_at = $6 WHERE id = $1`,
-      [workspaceId(response), profile.name, profile.trayCapacity, profile.timezone, profile.openingTime, profile.closingTime],
+      `UPDATE bakeries SET name = $2, timezone = $3, opens_at = $4, closes_at = $5 WHERE id = $1`,
+      [workspaceId(response), profile.name, profile.timezone, profile.openingTime, profile.closingTime],
     );
     return response.json(profile);
   });

@@ -217,3 +217,80 @@ CREATE TABLE IF NOT EXISTS sale_lot_sources (
   FOREIGN KEY (bakery_id, business_date, sale_id) REFERENCES sale_entries,
   FOREIGN KEY (bakery_id, business_date, product_code, lot_id) REFERENCES bread_lots
 );
+
+ALTER TABLE products ALTER COLUMN units_per_tray DROP NOT NULL;
+ALTER TABLE materials ALTER COLUMN cost_per_kg_idr DROP NOT NULL;
+ALTER TABLE material_stock_adjustments ADD COLUMN IF NOT EXISTS business_date date;
+
+CREATE TABLE IF NOT EXISTS production_shifts (
+  bakery_id text,
+  business_date date,
+  shift_number integer CHECK (shift_number > 0),
+  opened_at timestamptz NOT NULL DEFAULT now(),
+  revision integer NOT NULL DEFAULT 0,
+  ended_at timestamptz,
+  ending text CHECK (ending IN ('handover', 'closing')),
+  end_request_id uuid,
+  end_payload jsonb,
+  PRIMARY KEY (bakery_id, business_date, shift_number),
+  FOREIGN KEY (bakery_id, business_date) REFERENCES production_days,
+  CHECK (num_nonnulls(ended_at, ending, end_request_id, end_payload) IN (0, 4))
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS production_shifts_one_open
+  ON production_shifts (bakery_id) WHERE ended_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS production_entries (
+  bakery_id text,
+  id uuid,
+  business_date date NOT NULL,
+  shift_number integer NOT NULL,
+  product_code text NOT NULL,
+  produced_units integer NOT NULL CHECK (produced_units BETWEEN 1 AND 1000000),
+  recorded_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (bakery_id, id),
+  FOREIGN KEY (bakery_id, business_date, shift_number) REFERENCES production_shifts,
+  FOREIGN KEY (bakery_id, product_code) REFERENCES products
+);
+
+CREATE INDEX IF NOT EXISTS production_entries_day
+  ON production_entries (bakery_id, business_date, shift_number);
+
+CREATE TABLE IF NOT EXISTS shift_stock_counts (
+  bakery_id text,
+  business_date date,
+  shift_number integer,
+  product_code text,
+  physical_units integer NOT NULL CHECK (physical_units BETWEEN 0 AND 1000000),
+  drying_units integer NOT NULL CHECK (drying_units BETWEEN 0 AND physical_units),
+  PRIMARY KEY (bakery_id, business_date, shift_number, product_code),
+  FOREIGN KEY (bakery_id, business_date, shift_number) REFERENCES production_shifts,
+  FOREIGN KEY (bakery_id, product_code) REFERENCES products
+);
+
+CREATE TABLE IF NOT EXISTS daily_material_usage (
+  bakery_id text,
+  business_date date,
+  material_code text,
+  before_grams integer NOT NULL CHECK (before_grams >= 0),
+  used_grams integer NOT NULL CHECK (used_grams BETWEEN 0 AND before_grams),
+  recorded_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (bakery_id, business_date, material_code),
+  FOREIGN KEY (bakery_id, business_date) REFERENCES production_days,
+  FOREIGN KEY (bakery_id, material_code) REFERENCES materials
+);
+
+ALTER TABLE drying_batches
+  ADD COLUMN IF NOT EXISTS source_shift integer,
+  ADD COLUMN IF NOT EXISTS output_packages integer CHECK (output_packages BETWEEN 0 AND 1000000),
+  ADD COLUMN IF NOT EXISTS packaged_at timestamptz;
+
+CREATE UNIQUE INDEX IF NOT EXISTS drying_batches_one_per_shift
+  ON drying_batches (bakery_id, business_date, source_shift) WHERE source_shift IS NOT NULL;
+
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'drying_batches'::regclass AND conname = 'drying_source_shift') THEN
+    ALTER TABLE drying_batches ADD CONSTRAINT drying_source_shift
+      FOREIGN KEY (bakery_id, business_date, source_shift) REFERENCES production_shifts;
+  END IF;
+END $$;

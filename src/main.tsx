@@ -1,7 +1,7 @@
 import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import type { DashboardData } from "../shared/contracts";
+import type { ProductionDashboard } from "../shared/shifts";
 import type { Workspace } from "../shared/workspace";
 import { PageState } from "./components/page-state";
 import { ClosingPage } from "./features/closing/closing-page";
@@ -9,11 +9,7 @@ import { CatalogPage } from "./features/catalog/catalog-page";
 import { ProductPage } from "./features/catalog/product-page";
 import { Dashboard } from "./features/dashboard/dashboard";
 import { DryingPage } from "./features/drying/drying-page";
-import { ForecastPage } from "./features/forecast/forecast-page";
 import { InventoryPage } from "./features/inventory/inventory-page";
-import { MorningPage } from "./features/operations/morning-page";
-import { SalesPage } from "./features/operations/sales-page";
-import { PlanningPage } from "./features/planning/planning-page";
 import { ProductionPage } from "./features/production/production-page";
 import { ReportsPage } from "./features/reports/reports-page";
 import { AccessPage } from "./features/workspace/access-page";
@@ -24,16 +20,13 @@ import "./styles.css";
 
 const pageTitles: Record<string, string> = {
   "/": "Produksi hari ini",
-  "/stok-pagi": "Periksa stok pagi",
-  "/perkiraan": "Perkiraan permintaan",
-  "/rencana-produksi": "Rencana produksi",
   "/persediaan": "Persediaan bahan baku",
-  "/produk": "Produk & resep",
+  "/produk": "Produk",
   "/produk/tambah": "Tambah produk",
   "/laporan": "Laporan operasional",
   "/pengaturan": "Profil bakery",
-  "/produksi": "Konfirmasi produksi",
-  "/penjualan": "Penjualan hari ini",
+  "/produksi": "Produksi",
+  "/ganti-shift": "Ganti shift",
   "/tutup-hari": "Tutup hari",
   "/roti-kering": "Roti kering",
 };
@@ -41,12 +34,12 @@ const pageTitles: Record<string, string> = {
 function App({ workspace, onSessionChange, onLogout }: {
   workspace: Workspace; onSessionChange: () => void; onLogout: () => void;
 }) {
-  const { data, error, reload } = useApiData<DashboardData>("/api/dashboard");
+  const { data, error, reload } = useApiData<ProductionDashboard>("/api/dashboard");
   const { pathname } = useLocation();
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    document.title = `${pageTitles[pathname] ?? (pathname.startsWith("/produk/") ? "Detail produk dan resep" : "Halaman tidak ditemukan")} · PorsiPas`;
+    document.title = `${pageTitles[pathname] ?? (pathname.startsWith("/produk/") ? "Detail produk" : "Halaman tidak ditemukan")} · PorsiPas`;
   }, [pathname]);
 
   return (
@@ -63,14 +56,11 @@ function App({ workspace, onSessionChange, onLogout }: {
         </div>
         <nav className="navigation" aria-label="Menu utama">
           <NavLink to="/" end><span className="nav-icon nav-icon--dashboard" aria-hidden="true" />Dasbor</NavLink>
-          <NavLink to="/stok-pagi"><span className="nav-icon nav-icon--closing" aria-hidden="true" />Periksa stok</NavLink>
-          <NavLink to="/perkiraan"><span className="nav-icon nav-icon--production" aria-hidden="true" />Perkiraan</NavLink>
-          <NavLink to="/rencana-produksi"><span className="nav-icon nav-icon--sales" aria-hidden="true" />Rencana produksi</NavLink>
           <NavLink to="/produksi"><span className="nav-icon nav-icon--production" aria-hidden="true" />Produksi</NavLink>
-          <NavLink to="/penjualan"><span className="nav-icon nav-icon--sales" aria-hidden="true" />Penjualan</NavLink>
+          <NavLink to="/ganti-shift"><span className="nav-icon nav-icon--closing" aria-hidden="true" />Ganti shift</NavLink>
           <NavLink to="/tutup-hari"><span className="nav-icon nav-icon--closing" aria-hidden="true" />Tutup hari</NavLink>
           <NavLink to="/roti-kering"><span className="nav-icon nav-icon--drying" aria-hidden="true" />Roti kering</NavLink>
-          <NavLink to="/produk"><span className="nav-icon nav-icon--dashboard" aria-hidden="true" />Produk &amp; resep</NavLink>
+          <NavLink to="/produk"><span className="nav-icon nav-icon--dashboard" aria-hidden="true" />Produk</NavLink>
           <NavLink to="/persediaan"><span className="nav-icon nav-icon--dashboard" aria-hidden="true" />Persediaan</NavLink>
           <NavLink to="/laporan"><span className="nav-icon nav-icon--production" aria-hidden="true" />Laporan</NavLink>
           <NavLink to="/pengaturan"><span className="nav-icon nav-icon--dashboard" aria-hidden="true" />Pengaturan</NavLink>
@@ -94,9 +84,6 @@ function App({ workspace, onSessionChange, onLogout }: {
             <Route path="/" element={data && !error
               ? <Dashboard data={data} /> : <PageState error={error} retry={reload} />} />
             <Route path="/roti-kering" element={<DryingPage onSaved={reload} />} />
-            <Route path="/stok-pagi" element={<MorningPage onSaved={reload} />} />
-            <Route path="/perkiraan" element={<ForecastPage onSaved={reload} />} />
-            <Route path="/rencana-produksi" element={<PlanningPage onSaved={reload} />} />
             <Route path="/persediaan" element={<InventoryPage timezone={workspace.timezone} />} />
             <Route path="/produk" element={<CatalogPage />} />
             <Route path="/produk/tambah" element={<ProductPage onSaved={reload} />} />
@@ -104,9 +91,12 @@ function App({ workspace, onSessionChange, onLogout }: {
             <Route path="/laporan" element={<ReportsPage />} />
             <Route path="/pengaturan" element={<ProfilePage workspace={workspace} onLogout={onLogout}
               onChanged={() => { reload(); onSessionChange(); }} />} />
-            <Route path="/produksi" element={<ProductionPage onSaved={reload} />} />
-            <Route path="/penjualan" element={<SalesPage onSaved={reload} timezone={workspace.timezone} />} />
-            <Route path="/tutup-hari" element={<ClosingPage onNextDay={reload} />} />
+            <Route path="/produksi" element={data && !error
+              ? <ProductionPage data={data} reload={reload} /> : <PageState error={error} retry={reload} />} />
+            <Route path="/ganti-shift" element={data && !error
+              ? <ClosingPage key="handover" data={data} ending="handover" reload={reload} /> : <PageState error={error} retry={reload} />} />
+            <Route path="/tutup-hari" element={data && !error
+              ? <ClosingPage key="closing" data={data} ending="closing" reload={reload} /> : <PageState error={error} retry={reload} />} />
             <Route path="*" element={<div className="state-panel"><h1>Halaman tidak ditemukan</h1><Link to="/">Kembali ke dasbor</Link></div>} />
           </Routes>
         </main>

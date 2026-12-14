@@ -12,9 +12,8 @@ function ProfileForm({ profile, onSaved }: { profile: BakeryProfile; onSaved: ()
     <form className="panel operation-editor" onSubmit={async (event) => {
       event.preventDefault();
       const fields = new FormData(event.currentTarget);
-      const capacity = fields.get("capacity");
       if (await send<BakeryProfile>("/api/profile", {
-        name: fields.get("name"), trayCapacity: capacity === "" ? null : Number(capacity),
+        name: fields.get("name"),
         timezone: fields.get("timezone"), openingTime: fields.get("opening"), closingTime: fields.get("closing"),
       }, "PUT")) {
         setMessage("Profil bakery tersimpan.");
@@ -23,9 +22,6 @@ function ProfileForm({ profile, onSaved }: { profile: BakeryProfile; onSaved: ()
     }}>
       <h2>Informasi bakery</h2>
       <label className="stacked-field">Nama bakery<input name="name" required maxLength={100} defaultValue={profile.name} /></label>
-      <label className="stacked-field">Kapasitas oven per hari (loyang)
-        <input name="capacity" min={1} max={10000} step={1} type="number" defaultValue={profile.trayCapacity ?? ""} />
-      </label>
       <label className="stacked-field">Zona waktu operasional
         <select name="timezone" defaultValue={profile.timezone}>
           {bakeryTimezones.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
@@ -49,7 +45,7 @@ export function ProfilePage({ workspace, onChanged, onLogout }: {
   const logout = useJsonAction();
   return (
     <>
-      <header className="page-heading"><div><h1>Profil bakery</h1><p>Atur identitas toko, kapasitas produksi, dan jam operasional.</p></div></header>
+      <header className="page-heading"><div><h1>Profil bakery</h1><p>Atur identitas toko dan jam operasional.</p></div></header>
       {error || !data ? <PageState error={error} retry={reload} /> : (
         <div className="sales-layout">
           <ProfileForm profile={data} onSaved={onChanged} />
@@ -57,9 +53,9 @@ export function ProfilePage({ workspace, onChanged, onLogout }: {
             <h2>Ruang kerja</h2>
             <p>{workspace.email ?? "Ruang kerja demo"}</p>
             <h3>Langkah penyiapan</h3>
-            <Link className="button button--outline" to="/produk">Atur produk dan resep</Link>
+            <Link className="button button--outline" to="/produk">Atur produk</Link>
             <Link className="button button--outline" to="/persediaan">Cek persediaan bahan</Link>
-            <Link className="button button--outline" to="/stok-pagi">Konfirmasi stok pagi</Link>
+            <Link className="button button--outline" to="/produksi">Buka produksi</Link>
             {logout.error && <p className="notice notice--error" role="alert">{logout.error}</p>}
             <button className="button button--outline" type="button" disabled={logout.sending} onClick={async () => {
               if (await logout.send<{ signedIn: false }>("/api/session/logout")) onLogout();

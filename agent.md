@@ -1,6 +1,6 @@
 # Panduan kerja AI untuk PorsiPas
 
-PorsiPas adalah aplikasi web tim POWERPUFFZ untuk Lomba Clean Code INFORMIND FEST Vol. II. Bantu pemilik UMKM bakery menjawab **berapa roti yang perlu dibuat hari ini, apakah bahannya cukup, dan apa yang terjadi pada sisanya**. Keberhasilan mengurangi surplus mensyaratkan tingkat pemenuhan permintaan tetap atau meningkat.
+PorsiPas adalah aplikasi web tim POWERPUFFZ untuk Lomba Clean Code INFORMIND FEST Vol. II. Bantu staf bakery mencatat **produksi yang selesai, stok dan pemakaian bahan, serah terima shift, dan hasil roti kering**.
 
 ## Saat memulai sesi
 
@@ -20,7 +20,7 @@ PorsiPas adalah aplikasi web tim POWERPUFFZ untuk Lomba Clean Code INFORMIND FES
 
 - Ikuti pola proyek yang sudah ada. Pisahkan antarmuka, rumus bisnis, dan akses data agar perhitungan bisa diuji serta dijelaskan oleh tim. Hindari menggandakan rumus di beberapa layar.
 - Jaga pemisahan data tiap bakery. Periksa izin, jumlah, satuan, ketersediaan stok, dan risiko pencatatan ganda untuk perubahan inventori.
-- Bedakan **perkiraan, rencana, realisasi, penjualan, surplus, dan limbah**. Jika salah satunya berubah, cek dampaknya terhadap stok, biaya, dan perkiraan berikutnya.
+- Bedakan **hasil produksi, hitungan stok fisik, roti yang masuk olahan, dan hasil bungkus**. Hitungan stok adalah kondisi pada waktu pemeriksaan. Periksa dampak perubahan terhadap mutasi bahan, serah terima, dan laporan.
 - Untuk perubahan kode, periksa skrip dan pengelola paket yang benar-benar tersedia. Jalankan pemeriksaan yang relevan, misalnya pengujian, lint, pemeriksaan tipe, dan build. Untuk dokumen, periksa sumber, tautan, contoh hitung, dan konsistensi istilah.
 - Laporkan yang dikerjakan, hasil pemeriksaan, dan hal yang belum bisa diverifikasi. Jangan menyajikan angka contoh sebagai hasil uji atau dampak nyata di toko.
 

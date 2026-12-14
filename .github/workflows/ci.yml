@@ -1,0 +1,71 @@
+name: PorsiPas CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, PostgreSQL tests, and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: porsipas_ci
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: porsipas_ci
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U porsipas_ci -d porsipas_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Lint source
+        run: npm run lint
+
+      - name: Initialize PostgreSQL and run integration tests
+        env:
+          DATABASE_URL: postgresql://porsipas_ci:ci-only@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/porsipas_ci
+        run: |
+          npm run db:setup
+          npm test
+
+      - name: Type-check and build production frontend
+        run: npm run build
+
+      - name: Upload the frontend build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: porsipas-frontend
+          path: dist/
+          if-no-files-found: error

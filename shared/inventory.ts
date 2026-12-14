@@ -5,7 +5,6 @@ export type MaterialStock = {
   code: string;
   name: string;
   stockGrams: number;
-  costPerKgIdr: number;
 };
 
 export type AdjustmentKind = "receipt" | "correction";
@@ -20,7 +19,7 @@ export type StockMovement = {
   id: string;
   materialCode: string;
   materialName: string;
-  kind: AdjustmentKind;
+  kind: AdjustmentKind | "usage";
   beforeGrams: number;
   afterGrams: number;
   note: string;
