@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { bakeryTimezones, type BakeryProfile, type Workspace } from "../../../shared/workspace";
+import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
 import { useApiData } from "../../lib/api";
 import { useJsonAction } from "../../lib/use-json-action";
@@ -41,14 +42,14 @@ function ProfileForm({ profile, onSaved }: { profile: BakeryProfile; onSaved: ()
 export function ProfilePage({ workspace, onChanged, onLogout }: {
   workspace: Workspace; onChanged: () => void; onLogout: () => void;
 }) {
-  const { data, error, reload } = useApiData<BakeryProfile>("/api/profile");
+  const { data: profile, error, reload } = useApiData<BakeryProfile>("/api/profile");
   const logout = useJsonAction();
   return (
     <>
-      <header className="page-heading"><div><h1>Profil bakery</h1><p>Atur identitas toko dan jam operasional.</p></div></header>
-      {error || !data ? <PageState error={error} retry={reload} /> : (
-        <div className="sales-layout">
-          <ProfileForm profile={data} onSaved={onChanged} />
+      <PageHeading title="Profil bakery" description="Atur identitas toko dan jam operasional." />
+      {error || !profile ? <PageState error={error} retry={reload} /> : (
+        <div className="two-column-layout">
+          <ProfileForm profile={profile} onSaved={onChanged} />
           <section className="panel operation-editor">
             <h2>Ruang kerja</h2>
             <p>{workspace.email ?? "Ruang kerja demo"}</p>

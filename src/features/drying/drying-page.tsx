@@ -1,21 +1,22 @@
 import { Link } from "react-router-dom";
-import { MAX_BREAD_COUNT, type DryingBatch } from "../../../shared/shifts";
+import { MAX_RECORDED_UNIT_COUNT, type DryingBatch } from "../../../shared/shifts";
+import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
+import { QuantityField } from "../../components/quantity-field";
 import { useApiData } from "../../lib/api";
 import { formatDate, formatDryingResult, formatNumber } from "../../lib/format";
 import { useJsonAction } from "../../lib/use-json-action";
 
-function DryingForm({ id, onSaved }: { id: string; onSaved: () => void }) {
+function DryingForm({ batchId, onSaved }: { batchId: string; onSaved: () => void }) {
   const { send, sending, error } = useJsonAction();
   return (
     <form className="operation-editor" onSubmit={async (event) => {
       event.preventDefault();
-      const fields = new FormData(event.currentTarget);
-      if (await send(`/api/drying/${id}/confirm`, { outputPackages: Number(fields.get("packages")) })) onSaved();
+      const formFields = new FormData(event.currentTarget);
+      const outputPackages = Number(formFields.get("packages"));
+      if (await send(`/api/drying/${batchId}/confirm`, { outputPackages })) onSaved();
     }}>
-      <label className="stacked-field">Hasil roti kering (bungkus)
-        <input name="packages" type="number" inputMode="numeric" min={0} max={MAX_BREAD_COUNT} step={1} required />
-      </label>
+      <QuantityField label="Hasil roti kering (bungkus)" name="packages" max={MAX_RECORDED_UNIT_COUNT} />
       {error && <p className="notice notice--error" role="alert">{error}</p>}
       <button className="button button--primary" type="submit" disabled={sending}>
         {sending ? "Menyimpan…" : "Simpan hasil bungkus"}
@@ -30,24 +31,24 @@ function BatchCard({ batch, onSaved }: { batch: DryingBatch; onSaved: () => void
     <article className="panel operation-editor">
       <h2>{formatDate(batch.businessDate)}{batch.sourceShift === null ? "" : ` · Shift ${batch.sourceShift}`}</h2>
       <ul className="stock-history">
-        {batch.inputs.map((item) => <li key={item.productCode}>
-          <strong>{item.name}</strong><span>{formatNumber(item.units)} buah</span>
+        {batch.inputs.map(({ productCode, name, units: inputUnits }) => <li key={productCode}>
+          <strong>{name}</strong><span>{formatNumber(inputUnits)} buah</span>
         </li>)}
       </ul>
       <p className={isPending ? "notice" : "notice notice--success"} role="status">{formatDryingResult(batch)}</p>
-      {isPending && <DryingForm id={batch.id} onSaved={onSaved} />}
+      {isPending && <DryingForm batchId={batch.id} onSaved={onSaved} />}
     </article>
   );
 }
 
 export function DryingPage({ onSaved }: { onSaved: () => void }) {
-  const { data, error, reload } = useApiData<DryingBatch[]>("/api/drying");
+  const { data: batches, error, reload } = useApiData<DryingBatch[]>("/api/drying");
   return (
     <>
-      <header className="page-heading"><div><h1>Roti kering</h1><p>Catat jumlah bungkus dari setiap pengolahan sisa roti.</p></div></header>
-      {error || !data ? <PageState error={error} retry={reload} /> : data.length
+      <PageHeading title="Roti kering" description="Catat jumlah bungkus dari setiap pengolahan sisa roti." />
+      {error || !batches ? <PageState error={error} retry={reload} /> : batches.length
         ? <div className="operation-flow">
-          {data.map((batch) => <BatchCard key={batch.id} batch={batch} onSaved={() => { reload(); onSaved(); }} />)}
+          {batches.map((batch) => <BatchCard key={batch.id} batch={batch} onSaved={() => { reload(); onSaved(); }} />)}
         </div> : <p className="state-panel">Belum ada antrean. Pilih sisa roti saat <Link to="/ganti-shift">ganti shift</Link> atau <Link to="/tutup-hari">tutup hari</Link>.</p>}
     </>
   );

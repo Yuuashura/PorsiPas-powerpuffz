@@ -1,5 +1,6 @@
 import { useSearchParams } from "react-router-dom";
 import type { ProductionReport, ReportProduct } from "../../../shared/shifts";
+import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
 import { useApiData } from "../../lib/api";
 import { formatDate, formatDryingResult, formatNumber } from "../../lib/format";
@@ -62,28 +63,28 @@ function DayDetails({ day }: { day: NonNullable<ProductionReport["day"]> }) {
   );
 }
 
-function ReportForDate({ date, onDate }: { date: string; onDate: (date: string) => void }) {
-  const { data, error, reload } = useApiData<ProductionReport>(`/api/reports${date ? `?date=${encodeURIComponent(date)}` : ""}`);
+function ReportForDate({ selectedDate, onSelectDate }: { selectedDate: string; onSelectDate: (date: string) => void }) {
+  const query = selectedDate ? `?date=${encodeURIComponent(selectedDate)}` : "";
+  const { data: report, error, reload } = useApiData<ProductionReport>(`/api/reports${query}`);
   return (
     <>
-      <header className="page-heading">
-        <div><h1>Laporan produksi</h1><p>Hasil pembuatan roti, hitungan shift, pemakaian bahan, dan hasil olahan.</p></div>
-        {!!data?.dates.length && <label className="stacked-field">
+      <PageHeading title="Laporan produksi" description="Hasil pembuatan roti, hitungan shift, pemakaian bahan, dan hasil olahan."
+        actions={!!report?.dates.length && <label className="stacked-field">
           Tanggal laporan
-          <select value={data.day?.businessDate ?? ""} onChange={(event) => onDate(event.target.value)}>
-            {!data.day && <option value="">Pilih tanggal</option>}
-            {data.dates.map((day) => <option key={day} value={day}>{formatDate(day)}</option>)}
+          <select value={report.day?.businessDate ?? ""} onChange={(event) => onSelectDate(event.target.value)}>
+            {!report.day && <option value="">Pilih tanggal</option>}
+            {report.dates.map((date) => <option key={date} value={date}>{formatDate(date)}</option>)}
           </select>
-        </label>}
-      </header>
-      {error || !data ? <PageState error={error} retry={reload} /> : data.day
-        ? <DayDetails day={data.day} /> : <p className="state-panel">Belum ada catatan untuk tanggal ini.</p>}
+        </label>} />
+      {error || !report ? <PageState error={error} retry={reload} /> : report.day
+        ? <DayDetails day={report.day} /> : <p className="state-panel">Belum ada catatan untuk tanggal ini.</p>}
     </>
   );
 }
 
 export function ReportsPage() {
-  const [params, update] = useSearchParams();
-  const date = params.get("date") ?? "";
-  return <ReportForDate key={date} date={date} onDate={(next) => update({ date: next })} />;
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedDate = searchParams.get("date") ?? "";
+  return <ReportForDate key={selectedDate} selectedDate={selectedDate}
+    onSelectDate={(date) => setSearchParams({ date })} />;
 }

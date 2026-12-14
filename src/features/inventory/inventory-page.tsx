@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { InventoryData, MaterialStock, StockMovement } from "../../../shared/inventory";
+import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
 import { useApiData } from "../../lib/api";
 import { formatLocalTime, formatNumber } from "../../lib/format";
@@ -25,7 +26,7 @@ function MaterialList({ materials, selected, choose }: {
           ))}
         </tbody>
       </table>
-      <p className="muted plan-copy">Pilih bahan untuk mencatat penerimaan atau mencocokkan stok fisik.</p>
+      <p className="muted section-note">Pilih bahan untuk mencatat penerimaan atau mencocokkan stok fisik.</p>
     </section>
   );
 }
@@ -55,7 +56,7 @@ function AdjustmentHistory({ movements, timezone }: { movements: StockMovement[]
             </li>
           ))}
         </ul>
-      ) : <p className="muted plan-copy">Belum ada mutasi bahan.</p>}
+      ) : <p className="muted section-note">Belum ada mutasi bahan.</p>}
     </section>
   );
 }
@@ -71,7 +72,7 @@ function InventoryWorkspace({ data, reload, timezone }: { data: InventoryData; r
   return (
     <div className="operation-flow">
       {message && <p className="notice notice--success" role="status">{message}</p>}
-      <div className="sales-layout">
+      <div className="two-column-layout">
         {material ? <MaterialList materials={data.materials} selected={material.code} choose={setSelected} />
           : <p className="state-panel">Belum ada bahan baku di persediaan.</p>}
         {material && <StockAdjustmentForm key={material.code} material={material} reload={reload} onSaved={saved} />}
@@ -87,14 +88,12 @@ function InventoryWorkspace({ data, reload, timezone }: { data: InventoryData; r
 }
 
 export function InventoryPage({ timezone }: { timezone: string }) {
-  const { data, error, reload } = useApiData<InventoryData>("/api/inventory");
+  const { data: inventory, error, reload } = useApiData<InventoryData>("/api/inventory");
   return (
     <>
-      <header className="page-heading">
-        <div><h1>Persediaan bahan baku</h1><p>Catat bahan dari gudang pusat dan koreksi hitungan stok fisik.</p></div>
-      </header>
-      {error || !data ? <PageState error={error} retry={reload} /> : (
-        <InventoryWorkspace data={data} reload={reload} timezone={timezone} />
+      <PageHeading title="Persediaan bahan baku" description="Catat bahan dari gudang pusat dan koreksi hitungan stok fisik." />
+      {error || !inventory ? <PageState error={error} retry={reload} /> : (
+        <InventoryWorkspace data={inventory} reload={reload} timezone={timezone} />
       )}
     </>
   );

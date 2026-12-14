@@ -1,13 +1,15 @@
 import type { Product } from "./contracts";
+import { isIntegerInRange } from "./counts";
 
-export const MAX_BREAD_COUNT = 1_000_000;
+export const MAX_RECORDED_UNIT_COUNT = 1_000_000;
 
-export function isBreadCount(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= MAX_BREAD_COUNT;
+export function isRecordedUnitCount(value: unknown): value is number {
+  return isIntegerInRange(value, 0, MAX_RECORDED_UNIT_COUNT);
 }
 
 export type ShiftEnding = "handover" | "closing";
-export type ShiftStock = { productCode: string; physicalUnits: number; dryingUnits: number };
+export type StockCount = { physicalUnits: number; dryingUnits: number };
+export type ShiftStock = StockCount & { productCode: string };
 export type MaterialUse = { materialCode: string; usedGrams: number };
 export type ShiftSubmission = {
   id: string;
@@ -24,6 +26,21 @@ export type ShiftInfo = {
   revision: number;
 };
 export type CountedStock = { physicalUnits: number; carriedUnits: number };
+
+export function getCarriedStockUnits(physicalUnits: number, dryingUnits: number) {
+  return physicalUnits - dryingUnits;
+}
+
+export type ProductWithRawStockCount<T> = Omit<T, "latestStock"> & { stockCount: StockCount | null };
+
+export function withLatestStock<T extends { stockCount: StockCount | null }>({ stockCount, ...productTotals }: T) {
+  const latestStock = stockCount === null ? null : {
+    physicalUnits: stockCount.physicalUnits,
+    carriedUnits: getCarriedStockUnits(stockCount.physicalUnits, stockCount.dryingUnits),
+  };
+  return { ...productTotals, latestStock };
+}
+
 export type ProductionProduct = {
   product: Product;
   producedUnits: number;

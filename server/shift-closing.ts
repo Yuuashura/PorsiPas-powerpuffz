@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import type { MaterialUse, ShiftStock, ShiftSubmission } from "../shared/shifts";
 import { prepareDrying } from "./drying";
-import { withShiftTransaction } from "./shifts";
+import { withBakeryTransaction } from "./database";
 
 type DayKey = [bakeryId: string, date: string];
 type ShiftKey = [...DayKey, shiftNumber: number];
@@ -58,7 +58,7 @@ function validateUsage(materials: LockedMaterial[], lines: MaterialUse[]) {
 }
 
 export function endShift(pool: Pool, bakeryId: string, date: string, shiftNumber: number, submission: ShiftSubmission) {
-  return withShiftTransaction(pool, bakeryId, async (client) => {
+  return withBakeryTransaction(pool, bakeryId, async (client) => {
     const key: ShiftKey = [bakeryId, date, shiftNumber];
     const payload = JSON.stringify(submission);
     const { rows: [shift] } = await client.query<{ ended: boolean; revision: number; same: boolean }>(

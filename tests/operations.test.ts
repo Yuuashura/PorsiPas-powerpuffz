@@ -11,11 +11,11 @@ import type { DryingBatch, MaterialUse, ProductionDashboard, ProductionReport, S
 import { createApi } from "../server/api";
 import { connectDatabase } from "../server/database";
 
-function apiClient(base: string, cookie: string) {
+function apiClient(apiBaseUrl: string, sessionCookie: string) {
   async function request(path: string, body?: object, method = "POST") {
-    return globalThis.fetch(`${base}${path}`, {
+    return globalThis.fetch(`${apiBaseUrl}${path}`, {
       method: body ? method : "GET",
-      headers: { Cookie: cookie, "Content-Type": "application/json" },
+      headers: { Cookie: sessionCookie, "Content-Type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
     });
   }
@@ -85,16 +85,34 @@ function submission(
   };
 }
 
-async function materialsFor(api: Api, use: (code: string, stockGrams: number) => number) {
+async function materialsFor(api: Api, getUsedGrams: (code: string, stockGrams: number) => number) {
   const inventory = await api.get<InventoryData>("/inventory");
-  return inventory.materials.map(({ code, stockGrams }) => ({ materialCode: code, usedGrams: use(code, stockGrams) }));
+  return inventory.materials.map(({ code, stockGrams }) => ({ materialCode: code, usedGrams: getUsedGrams(code, stockGrams) }));
 }
+
+test("operational reads and writes require a bakery session", () => withBakery(async ({ base }) => {
+  const anonymous = apiClient(base, "");
+  const endpoints: [path: string, body?: object][] = [
+    ["/dashboard"],
+    ["/shifts/start", {}],
+    ["/shifts/2026-12-14/1/production", {}],
+    ["/shifts/2026-12-14/1/end", {}],
+    ["/inventory"],
+    ["/inventory/materials"],
+    ["/inventory/materials", { code: "FLOUR", name: "Tepung", stockGrams: 500 }],
+    ["/inventory/adjustments", {}],
+  ];
+  for (const [path, body] of endpoints) {
+    const response = await anonymous.request(path, body);
+    assert.equal(response.status, 401, path);
+  }
+}));
 
 test("production, handover, closing and late package results keep distinct quantities", () => withBakery(async ({ api }) => {
   const first = await start(api);
   const entry = { id: randomUUID(), productCode: bread, producedUnits: 80 };
-  const receipts = { id: randomUUID(), materialCode: "ADONAN", kind: "receipt", grams: 200, note: "" };
-  assert.equal((await api.request("/inventory/adjustments", receipts)).status, 200);
+  const materialReceipt = { id: randomUUID(), materialCode: "ADONAN", kind: "receipt", grams: 200, note: "" };
+  assert.equal((await api.request("/inventory/adjustments", materialReceipt)).status, 200);
   assert.equal((await api.request(`${shiftPath(first)}/production`, entry)).status, 201);
   assert.equal((await api.request(`${shiftPath(first)}/production`, entry)).status, 200);
   const counted = await api.dashboard();
@@ -103,7 +121,8 @@ test("production, handover, closing and late package results keep distinct quant
   assert.deepEqual(endings.map((result) => result.status), [200, 200]);
   const second = await api.dashboard();
   assert.equal(second.shift?.shiftNumber, 2);
-  assert.deepEqual(second.products.find(({ product }) => product.code === bread)?.latestStock, { physicalUnits: 15, carriedUnits: 10 });
+  const handoverStock = second.products.find(({ product }) => product.code === bread)?.latestStock;
+  assert.deepEqual(handoverStock, { physicalUnits: 15, carriedUnits: 10 });
   assert.equal((await api.request(`${shiftPath(second)}/production`, { ...entry, id: randomUUID(), producedUnits: 20 })).status, 201);
 
   const usage = await materialsFor(api, (code) => code === "ADONAN" ? 300 : 0);
@@ -113,7 +132,8 @@ test("production, handover, closing and late package results keep distinct quant
     const response = await api.request(`${shiftPath(latest)}/end`, closing);
     assert.equal(response.status, 200, await response.text());
   }
-  assert.equal((await api.dashboard()).shift?.ending, "closing");
+  const closedDashboard = await api.dashboard();
+  assert.equal(closedDashboard.shift?.ending, "closing");
   assert.equal((await api.request("/shifts/start", {})).status, 409);
   const drying = await api.get<DryingBatch[]>("/drying");
   assert.equal(drying.length, 2);
@@ -126,17 +146,21 @@ test("production, handover, closing and late package results keep distinct quant
   assert.equal((await api.request(`/drying/${finalBatch.id}/confirm`, { outputPackages: 4 })).status, 409);
   const report = (await api.get<ProductionReport>(`/reports?date=${first.businessDate}`)).day;
   assert.ok(report);
+  const shiftReport = report.shifts.find(({ shiftNumber }) => shiftNumber === 1);
+  assert.deepEqual(shiftReport?.products.find(({ productCode }) => productCode === bread)?.latestStock, handoverStock);
+  const finalStock = closedDashboard.products.find(({ product }) => product.code === bread)?.latestStock;
   assert.deepEqual(report.products.find(({ productCode }) => productCode === bread), {
     productCode: bread, name: "Unyil Cokelat", producedUnits: 100, dryingUnits: 9,
     latestStock: { physicalUnits: 4, carriedUnits: 0 },
   });
+  assert.deepEqual(finalStock, { physicalUnits: 4, carriedUnits: 0 });
   assert.deepEqual(report.materials.find(({ materialCode }) => materialCode === "ADONAN"),
     { materialCode: "ADONAN", name: "Adonan dasar", receivedGrams: 200, usedGrams: 300 });
   assert.equal(report.batches.find(({ id }) => id === finalBatch.id)?.outputPackages, 3);
   const inventory = await api.get<InventoryData>("/inventory");
   assert.equal(inventory.movements.filter(({ kind }) => kind === "usage").length, 1);
-  const flour = inventory.movements.find(({ kind }) => kind === "usage");
-  assert.equal((flour?.beforeGrams ?? 0) - (flour?.afterGrams ?? 0), 300);
+  const doughMovement = inventory.movements.find(({ kind }) => kind === "usage");
+  assert.equal((doughMovement?.beforeGrams ?? 0) - (doughMovement?.afterGrams ?? 0), 300);
 }));
 
 test("invalid or stale handovers and insufficient materials preserve shift, stock and queue", () => withBakery(async ({ api, pool }) => {
@@ -167,12 +191,18 @@ test("a second bakery has independent production, catalog, materials, batches an
   const first = await start(api);
   assert.equal((await api.request(`${shiftPath(first)}/end`, submission(first, "handover", 4, 4))).status, 200);
   const [batch] = await api.get<DryingBatch[]>("/drying");
+  const password = randomUUID();
   const signup = await globalThis.fetch(`${base}/session/register`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: "Bakery Dua", email: "staf@example.test", password: randomUUID() }),
+    body: JSON.stringify({ name: "Bakery Dua", email: " Staf@example.test ", password }),
   });
   assert.equal(signup.status, 200, await signup.clone().text());
-  const other = apiClient(base, signup.headers.getSetCookie()[0].split(";")[0]);
+  const login = await globalThis.fetch(`${base}/session/login`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: " STAF@example.test ", password }),
+  });
+  assert.equal(login.status, 200, await login.clone().text());
+  const other = apiClient(base, login.headers.getSetCookie()[0].split(";")[0]);
   assert.deepEqual((await other.dashboard()).products, []);
   assert.deepEqual((await other.get<InventoryData>("/inventory")).materials, []);
   assert.deepEqual(await other.get<ProductionReport>("/reports"), { dates: [], day: null });

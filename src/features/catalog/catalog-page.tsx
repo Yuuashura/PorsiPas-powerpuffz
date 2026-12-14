@@ -1,42 +1,39 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { productKinds, type CatalogData } from "../../../shared/catalog";
+import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
-import { ProductPhoto } from "../../components/product-photo";
+import { ProductCard } from "../../components/product-card";
 import { useApiData } from "../../lib/api";
 
 export function CatalogPage() {
-  const { data, error, reload } = useApiData<CatalogData>("/api/catalog");
-  const [kind, setKind] = useState("Semua produk");
-  const [query, setQuery] = useState("");
-  const keyword = query.trim().toLocaleLowerCase("id-ID");
-  const products = data?.products.filter((product) =>
-    (kind === "Semua produk" || product.kind === kind)
+  const { data: catalog, error, reload } = useApiData<CatalogData>("/api/catalog");
+  const [selectedKind, setSelectedKind] = useState("Semua produk");
+  const [searchInput, setSearchInput] = useState("");
+  const keyword = searchInput.trim().toLocaleLowerCase("id-ID");
+  const matchingProducts = catalog?.products.filter((product) =>
+    (selectedKind === "Semua produk" || product.kind === selectedKind)
     && [product.name, product.code].some((value) => value.toLocaleLowerCase("id-ID").includes(keyword)));
   return (
     <>
-      <header className="page-heading">
-        <div><h1>Produk</h1><p>Kelola foto, nama, dan jenis roti.</p></div>
-        <Link className="button button--primary" to="/produk/tambah">Tambah produk</Link>
-      </header>
+      <PageHeading title="Produk" description="Kelola foto, nama, dan jenis roti."
+        actions={<Link className="button button--primary" to="/produk/tambah">Tambah produk</Link>} />
       <div className="catalog-toolbar">
         <div className="catalog-filters" role="group" aria-label="Jenis roti">
           {["Semua produk", ...productKinds].map((name) => <button className="button button--outline" type="button"
-            aria-pressed={kind === name} key={name} onClick={() => setKind(name)}>{name}</button>)}
+            aria-pressed={selectedKind === name} key={name} onClick={() => setSelectedKind(name)}>{name}</button>)}
         </div>
         <label className="stacked-field"><span className="sr-only">Cari nama atau kode produk</span>
-          <input type="search" placeholder="Cari nama atau kode produk" value={query} onChange={(event) => setQuery(event.target.value)} />
+          <input type="search" placeholder="Cari nama atau kode produk" value={searchInput} onChange={(event) => setSearchInput(event.target.value)} />
         </label>
       </div>
-      {error || !products ? <PageState error={error} retry={reload} /> : products.length ? (
+      {error || !matchingProducts ? <PageState error={error} retry={reload} /> : matchingProducts.length ? (
         <div className="catalog-grid">
-          {products.map((product) => <Link className="product-card catalog-card" key={product.code} to={`/produk/${product.code}`}>
-            <ProductPhoto product={product} />
-            <div className="product-card__body">
-              <h2>{product.name}</h2><p>{product.kind}{product.variety && ` · ${product.variety}`}</p>
-              <div className="catalog-card__meta"><strong>{product.code}</strong><span>{product.kind === "Olahan" ? "Bungkus" : "Buah"}</span></div>
+          {matchingProducts.map((product) => <ProductCard key={product.code} product={product}>
+            <div className="catalog-card__meta">
+              <strong>{product.code}</strong><span>{product.kind === "Olahan" ? "Bungkus" : "Buah"}</span>
             </div>
-          </Link>)}
+          </ProductCard>)}
         </div>
       ) : <p className="state-panel">Tidak ada produk yang sesuai.</p>}
     </>

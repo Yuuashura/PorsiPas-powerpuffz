@@ -10,6 +10,11 @@ const sessionDays = 7;
 const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const validTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
+function normalizeAccountEmail(value: unknown) {
+  const email = typeof value === "string" ? value.trim().toLowerCase() : "";
+  return email.length <= 254 && validEmail.test(email) ? email : null;
+}
+
 function cookieToken(request: Request) {
   const entry = request.headers.cookie?.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${cookieName}=`));
   const token = entry?.slice(cookieName.length + 1);
@@ -70,39 +75,39 @@ export function mountWorkspaceAccess(api: Router, pool: Pool) {
     return beginSession(pool, request, response, demoId);
   });
   api.post("/session/login", async (request, response) => {
-    const email = typeof request.body?.email === "string" ? request.body.email.trim().toLowerCase() : "";
+    const email = normalizeAccountEmail(request.body?.email);
     const password: unknown = request.body?.password;
-    if (email.length > 254 || !validEmail.test(email) || typeof password !== "string" || password.length > 128) {
+    if (!email || typeof password !== "string" || password.length > 128) {
       return response.status(400).json({ message: "Isi email dan kata sandi yang valid." });
     }
     const { rows } = await pool.query<{ bakery_id: string; password_hash: string }>(
       "SELECT bakery_id, password_hash FROM workspace_accounts WHERE email = $1", [email],
     );
     const account = rows[0];
-    const [salt, expected] = account?.password_hash.split(":") ?? ["porsipas-login", "00".repeat(64)];
-    const derived = await passwordHash(password, salt);
-    if (!timingSafeEqual(derived, Buffer.from(expected, "hex")) || !account) {
+    const [salt, expectedHash] = account?.password_hash.split(":") ?? ["porsipas-login", "00".repeat(64)];
+    const submittedHash = await passwordHash(password, salt);
+    if (!timingSafeEqual(submittedHash, Buffer.from(expectedHash, "hex")) || !account) {
       return response.status(401).json({ message: "Email atau kata sandi tidak sesuai." });
     }
     return beginSession(pool, request, response, account.bakery_id);
   });
   api.post("/session/register", async (request, response) => {
-    const email = typeof request.body?.email === "string" ? request.body.email.trim().toLowerCase() : "";
+    const email = normalizeAccountEmail(request.body?.email);
     const name = typeof request.body?.name === "string" ? request.body.name.trim() : "";
     const password: unknown = request.body?.password;
-    if (email.length > 254 || !validEmail.test(email) || !name || name.length > 100
+    if (!email || !name || name.length > 100
       || typeof password !== "string" || password.length < 8 || password.length > 128) {
       return response.status(400).json({ message: "Isi nama bakery, email valid, dan kata sandi 8–128 karakter." });
     }
     const bakeryId = randomUUID();
     const salt = randomBytes(16).toString("hex");
-    const key = await passwordHash(password, salt);
+    const accountPasswordHash = await passwordHash(password, salt);
     try {
       await withTransaction(pool, async (client) => {
         await client.query("INSERT INTO bakeries (id, name) VALUES ($1, $2)", [bakeryId, name]);
         await client.query(
           "INSERT INTO workspace_accounts (email, bakery_id, password_hash) VALUES ($1, $2, $3)",
-          [email, bakeryId, `${salt}:${key.toString("hex")}`],
+          [email, bakeryId, `${salt}:${accountPasswordHash.toString("hex")}`],
         );
         await client.query(
           `INSERT INTO products (bakery_id, code, name, kind, variety, photo_index)

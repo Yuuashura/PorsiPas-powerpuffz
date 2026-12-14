@@ -1,8 +1,7 @@
 import type { Router } from "express";
 import type { Pool } from "pg";
-import { catalogCode, MAX_PHOTO_BYTES, productKinds, type ProductInput } from "../shared/catalog";
+import { catalogCode, MAX_PHOTO_BYTES, normalizeCatalogCode, productKinds, type ProductInput } from "../shared/catalog";
 import type { Product } from "../shared/contracts";
-import { isStockGrams } from "../shared/inventory";
 import { workspaceId } from "./workspace";
 
 export const productFields = `p.code, p.name, p.kind, p.variety,
@@ -21,7 +20,7 @@ function validPhoto(value: unknown): value is string {
 function parseProduct(input: Partial<ProductInput>, routeCode?: string): ProductInput | null {
   const { photoData } = input;
   const kind = productKinds.find((value) => value === input.kind);
-  const code = routeCode ?? (typeof input.code === "string" ? input.code.trim().toUpperCase() : "");
+  const code = routeCode ?? normalizeCatalogCode(input.code);
   const name = typeof input.name === "string" ? input.name.trim() : "";
   const variety = typeof input.variety === "string" ? input.variety.trim() : "";
   if (!catalogCode.test(code) || !name || name.length > 80 || variety.length > 100
@@ -60,19 +59,5 @@ export function mountCatalog(api: Router, pool: Pool) {
     );
     if (!saved.rowCount) return response.status(404).json({ message: "Produk tidak ditemukan atau jenis olahan tidak cocok." });
     return response.json({ code });
-  });
-  api.post("/inventory/materials", async (request, response) => {
-    const { name: submittedName, code: submittedCode, stockGrams } = request.body ?? {};
-    const name = typeof submittedName === "string" ? submittedName.trim() : "";
-    const code = typeof submittedCode === "string" ? submittedCode.trim().toUpperCase() : "";
-    if (!catalogCode.test(code) || !name || name.length > 80 || !isStockGrams(stockGrams)) {
-      return response.status(400).json({ message: "Isi kode, nama, dan stok awal dalam gram utuh." });
-    }
-    const saved = await pool.query(
-      `INSERT INTO materials (bakery_id, code, name, stock_grams)
-       VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`, [workspaceId(response), code, name, stockGrams],
-    );
-    if (!saved.rowCount) return response.status(409).json({ message: "Kode bahan sudah digunakan." });
-    return response.status(201).json({ code });
   });
 }

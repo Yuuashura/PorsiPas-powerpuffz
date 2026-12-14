@@ -10,9 +10,10 @@
 - **Cakupan sebelumnya** — Proposal tim mencakup rekomendasi produksi dari riwayat penjualan dan resep. Pengguna mengalihkan versi operasional ke produksi aktual. Resep, harga, penjualan, perkiraan, target produksi, dan biaya limbah keluar dari menu serta API aktif. Proposal dan sumber awal tetap menjadi dokumen tim.
 - **Penyimpanan** — Express mengakses PostgreSQL lokal melalui `DATABASE_URL` di `.env`. `production_shifts` menyimpan pergantian shift, `production_entries` menyimpan hasil, `shift_stock_counts` menyimpan hitungan, dan `daily_material_usage` menyimpan penggunaan harian. Data lama dipertahankan. Riwayat roti kering yang dicatat dalam keping ditampilkan terpisah dari hasil bungkus.
 - **Desain** — Alur aktif memakai tema biru dan aset foto dari [PorsiPas Biru di FigCraft](<./design/PorsiPas Biru.figcraft>). Dokumen FigCraft adalah referensi visual versi sebelumnya. Menu produksi mengikuti alur operasional terbaru.
-- **Pemeriksaan** — Migrasi berhasil di PostgreSQL lokal. Instalasi bersih, lint, pemeriksaan tipe, build, dan lima tes integrasi lulus. Uji Chrome pada lebar 390 piksel mencakup penerimaan bahan, produksi, ganti shift, closing, hasil bungkus, laporan, dan unggah foto.
+- **Pemeriksaan** — Instalasi bersih, lint, pemeriksaan tipe, build, dan enam tes integrasi lulus dengan PostgreSQL 18 sementara. Uji Chrome pada lebar 390 piksel mencakup penerimaan dan koreksi bahan, produksi, ganti shift, closing, hasil bungkus, laporan, unggah foto, serta perbedaan isian kosong dan nol.
 - **CI** — [PorsiPas CI](./.github/workflows/ci.yml) menggantikan workflow Webpack. Pipeline berjalan pada PR dan push ke `main`, dengan Node.js 24 dan PostgreSQL 18 sementara. Setelah lint, penyiapan database, tes, dan build lolos, GitHub Actions mengunggah `dist/` sebagai artefak `porsipas-frontend`.
 - **Clean Code** — Ikuti [AGENTS.md](./AGENTS.md). Validasi dan simpan transaksi stok di server. Pisahkan pengambilan data, aturan operasional, dan komponen tampilan. Jaga isolasi per bakery dan idempotensi pada pengiriman ulang.
+- **Refaktor terbaru** — Halaman operasional berbagi judul, isian angka, kartu produk, dan pola penyimpanan. Hitungan stok serah terima memakai fungsi yang sama di formulir, dasbor, dan laporan. API memisahkan rute shift dan persediaan serta memakai penguncian transaksi per bakery dari lapisan database.
 
 ## Acuan
 

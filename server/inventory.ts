@@ -2,7 +2,8 @@ import type { Pool, PoolClient } from "pg";
 import {
   isStockGrams, stockAfterAdjustment, type InventoryData, type MaterialStock, type StockAdjustment, type StockMovement,
 } from "../shared/inventory";
-import { readDayStatus, withShiftTransaction } from "./shifts";
+import { withBakeryTransaction } from "./database";
+import { readProductionDayStatus } from "./shifts";
 
 const movementFields = `a.id, a.material_code AS "materialCode", a.kind, a.note,
   a.before_grams AS "beforeGrams", a.after_grams AS "afterGrams", a.recorded_at AS "recordedAt"`;
@@ -35,25 +36,33 @@ export async function readInventory(pool: Pool, bakeryId: string): Promise<Inven
   return { materials, movements: movements.rows };
 }
 
-async function savedMovement(client: PoolClient, bakeryId: string, id: string) {
+export async function registerMaterial(pool: Pool, bakeryId: string, material: MaterialStock) {
+  const inserted = await pool.query(
+    `INSERT INTO materials (bakery_id, code, name, stock_grams)
+     VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`, [bakeryId, material.code, material.name, material.stockGrams],
+  );
+  return Boolean(inserted.rowCount);
+}
+
+async function readSavedAdjustment(client: PoolClient, bakeryId: string, adjustmentId: string) {
   const { rows } = await client.query<Omit<StockMovement, "materialName">>(
     `SELECT ${movementFields} FROM material_stock_adjustments a WHERE a.bakery_id = $1 AND a.id = $2`,
-    [bakeryId, id],
+    [bakeryId, adjustmentId],
   );
   return rows[0];
 }
 
-function repeatOutcome(movement: Awaited<ReturnType<typeof savedMovement>>, adjustment: StockAdjustment) {
-  const same = movement.materialCode === adjustment.materialCode && movement.kind === adjustment.kind
+function replayAdjustmentResult(movement: Awaited<ReturnType<typeof readSavedAdjustment>>, adjustment: StockAdjustment) {
+  const matchesRequest = movement.materialCode === adjustment.materialCode && movement.kind === adjustment.kind
     && movement.note === adjustment.note
     && movement.afterGrams === stockAfterAdjustment(movement.beforeGrams, adjustment.kind, adjustment.grams)
     && (adjustment.kind === "receipt" || adjustment.expectedGrams === movement.beforeGrams);
-  return same ? { status: 200 } : { status: 409, message: "Perubahan stok dengan identitas ini sudah tercatat dengan data berbeda." };
+  return matchesRequest ? { status: 200 } : { status: 409, message: "Perubahan stok dengan identitas ini sudah tercatat dengan data berbeda." };
 }
 
 export function adjustMaterialStock(pool: Pool, bakeryId: string, adjustment: StockAdjustment) {
-  return withShiftTransaction(pool, bakeryId, async (client) => {
-    const { id, materialCode, kind, grams, note } = adjustment;
+  return withBakeryTransaction(pool, bakeryId, async (client) => {
+    const { id: adjustmentId, materialCode, kind, grams, note } = adjustment;
     const { rows } = await client.query<{ stockGrams: number }>(
       `SELECT stock_grams AS "stockGrams" FROM materials WHERE bakery_id = $1 AND code = $2 FOR UPDATE`,
       [bakeryId, materialCode],
@@ -61,26 +70,26 @@ export function adjustMaterialStock(pool: Pool, bakeryId: string, adjustment: St
     const material = rows[0];
     if (!material) return { status: 404, message: "Bahan tidak ditemukan." };
 
-    const previous = await savedMovement(client, bakeryId, id);
-    if (previous) return repeatOutcome(previous, adjustment);
+    const previousAdjustment = await readSavedAdjustment(client, bakeryId, adjustmentId);
+    if (previousAdjustment) return replayAdjustmentResult(previousAdjustment, adjustment);
     if (adjustment.kind === "correction" && adjustment.expectedGrams !== material.stockGrams) {
       return { status: 409, message: "Stok berubah sejak formulir dibuka. Muat ulang stok sebelum mengoreksi." };
     }
 
-    const nextGrams = stockAfterAdjustment(material.stockGrams, kind, grams);
-    if (!isStockGrams(nextGrams)) return { status: 400, message: "Stok akhir melebihi batas pencatatan." };
-    if (nextGrams === material.stockGrams) return { status: 400, message: "Jumlah stok belum berubah." };
+    const resultingStockGrams = stockAfterAdjustment(material.stockGrams, kind, grams);
+    if (!isStockGrams(resultingStockGrams)) return { status: 400, message: "Stok akhir melebihi batas pencatatan." };
+    if (resultingStockGrams === material.stockGrams) return { status: 400, message: "Jumlah stok belum berubah." };
 
-    const { businessDate } = await readDayStatus(client, bakeryId);
+    const { businessDate } = await readProductionDayStatus(client, bakeryId);
     await client.query(
       `INSERT INTO material_stock_adjustments (bakery_id, id, material_code, kind, before_grams, after_grams, note, business_date)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [bakeryId, id, materialCode, kind, material.stockGrams, nextGrams, note, businessDate],
+      [bakeryId, adjustmentId, materialCode, kind, material.stockGrams, resultingStockGrams, note, businessDate],
     );
 
     await client.query(
       "UPDATE materials SET stock_grams = $3 WHERE bakery_id = $1 AND code = $2",
-      [bakeryId, materialCode, nextGrams],
+      [bakeryId, materialCode, resultingStockGrams],
     );
     return { status: 200 };
   });
