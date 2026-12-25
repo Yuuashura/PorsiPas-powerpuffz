@@ -1,15 +1,17 @@
 import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
-import { BrowserRouter, Link, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import type { ProductionDashboard } from "../shared/shifts";
 import type { Workspace } from "../shared/workspace";
 import { PageState } from "./components/page-state";
+import { getWorkspacePageTitle, WorkspaceNavigation } from "./components/workspace-navigation";
 import { ClosingPage } from "./features/closing/closing-page";
 import { CatalogPage } from "./features/catalog/catalog-page";
 import { ProductPage } from "./features/catalog/product-page";
 import { Dashboard } from "./features/dashboard/dashboard";
 import { DryingPage } from "./features/drying/drying-page";
 import { InventoryPage } from "./features/inventory/inventory-page";
+import { PlanningWorkspace } from "./features/planning-flow/planning-workspace";
 import { ProductionPage } from "./features/production/production-page";
 import { ReportsPage } from "./features/reports/reports-page";
 import { AccessPage } from "./features/workspace/access-page";
@@ -18,61 +20,29 @@ import { useApiData } from "./lib/api";
 import { formatDate } from "./lib/format";
 import "./styles.css";
 
-const pageTitles: Record<string, string> = {
-  "/": "Produksi hari ini",
-  "/persediaan": "Persediaan bahan baku",
-  "/produk": "Produk",
-  "/produk/tambah": "Tambah produk",
-  "/laporan": "Laporan operasional",
-  "/pengaturan": "Profil bakery",
-  "/produksi": "Produksi",
-  "/ganti-shift": "Ganti shift",
-  "/tutup-hari": "Tutup hari",
-  "/roti-kering": "Roti kering",
-};
-
-function App({ workspace, onSessionChange, onLogout }: {
+function WorkspaceApp({ workspace, onSessionChange, onLogout }: {
   workspace: Workspace; onSessionChange: () => void; onLogout: () => void;
 }) {
-  const { data, error, reload } = useApiData<ProductionDashboard>("/api/dashboard");
+  const { data: dashboard, error, reload: reloadDashboard } = useApiData<ProductionDashboard>("/api/dashboard");
   const { pathname } = useLocation();
+  const availableDashboard = error ? undefined : dashboard;
+  const dashboardPageState = <PageState error={error} retry={reloadDashboard} />;
 
   useEffect(() => {
     window.scrollTo(0, 0);
-    document.title = `${pageTitles[pathname] ?? (pathname.startsWith("/produk/") ? "Detail produk" : "Halaman tidak ditemukan")} · PorsiPas`;
+    document.title = `${getWorkspacePageTitle(pathname)} · PorsiPas`;
   }, [pathname]);
 
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">Lewati ke konten</a>
-      <aside className="sidebar">
-        <Link to="/" className="brand" aria-label="PorsiPas, dasbor">
-          <span className="brand-mark" aria-hidden="true" />
-          <span>PorsiPas</span>
-        </Link>
-        <div className="workspace">
-          <strong>{workspace.bakeryName}</strong>
-          <span>{workspace.demo ? "Ruang kerja demo" : "Ruang kerja bakery"}</span>
-        </div>
-        <nav className="navigation" aria-label="Menu utama">
-          <NavLink to="/" end><span className="nav-icon nav-icon--dashboard" aria-hidden="true" />Dasbor</NavLink>
-          <NavLink to="/produksi"><span className="nav-icon nav-icon--production" aria-hidden="true" />Produksi</NavLink>
-          <NavLink to="/ganti-shift"><span className="nav-icon nav-icon--closing" aria-hidden="true" />Ganti shift</NavLink>
-          <NavLink to="/tutup-hari"><span className="nav-icon nav-icon--closing" aria-hidden="true" />Tutup hari</NavLink>
-          <NavLink to="/roti-kering"><span className="nav-icon nav-icon--drying" aria-hidden="true" />Roti kering</NavLink>
-          <NavLink to="/produk"><span className="nav-icon nav-icon--dashboard" aria-hidden="true" />Produk</NavLink>
-          <NavLink to="/persediaan"><span className="nav-icon nav-icon--dashboard" aria-hidden="true" />Persediaan</NavLink>
-          <NavLink to="/laporan"><span className="nav-icon nav-icon--production" aria-hidden="true" />Laporan</NavLink>
-          <NavLink to="/pengaturan"><span className="nav-icon nav-icon--dashboard" aria-hidden="true" />Pengaturan</NavLink>
-        </nav>
-        {workspace.demo && <p className="demo-mark">Data simulasi</p>}
-      </aside>
+      <WorkspaceNavigation workspace={workspace} />
 
       <div className="app-main">
         <header className="topbar">
           <span>Operasional bakery</span>
           <div className="topbar__meta">
-            {data?.businessDate && <time dateTime={data.businessDate}>{formatDate(data.businessDate)}</time>}
+            {dashboard?.businessDate && <time dateTime={dashboard.businessDate}>{formatDate(dashboard.businessDate)}</time>}
             <Link to="/pengaturan" className="avatar" aria-label="Profil bakery">
               {workspace.bakeryName.split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase()).join("")}
             </Link>
@@ -81,22 +51,21 @@ function App({ workspace, onSessionChange, onLogout }: {
 
         <main className="content" id="main-content" tabIndex={-1}>
           <Routes>
-            <Route path="/" element={data && !error
-              ? <Dashboard data={data} /> : <PageState error={error} retry={reload} />} />
-            <Route path="/roti-kering" element={<DryingPage onSaved={reload} />} />
+            <Route path="/" element={availableDashboard ? <Dashboard data={availableDashboard} /> : dashboardPageState} />
+            <Route path="/roti-kering" element={<DryingPage onSaved={reloadDashboard} />} />
             <Route path="/persediaan" element={<InventoryPage timezone={workspace.timezone} />} />
             <Route path="/produk" element={<CatalogPage />} />
-            <Route path="/produk/tambah" element={<ProductPage onSaved={reload} />} />
-            <Route path="/produk/:code" element={<ProductPage onSaved={reload} />} />
+            <Route path="/produk/tambah" element={<ProductPage onSaved={reloadDashboard} />} />
+            <Route path="/produk/:code" element={<ProductPage onSaved={reloadDashboard} />} />
             <Route path="/laporan" element={<ReportsPage />} />
             <Route path="/pengaturan" element={<ProfilePage workspace={workspace} onLogout={onLogout}
-              onChanged={() => { reload(); onSessionChange(); }} />} />
-            <Route path="/produksi" element={data && !error
-              ? <ProductionPage data={data} reload={reload} /> : <PageState error={error} retry={reload} />} />
-            <Route path="/ganti-shift" element={data && !error
-              ? <ClosingPage key="handover" data={data} ending="handover" reload={reload} /> : <PageState error={error} retry={reload} />} />
-            <Route path="/tutup-hari" element={data && !error
-              ? <ClosingPage key="closing" data={data} ending="closing" reload={reload} /> : <PageState error={error} retry={reload} />} />
+              onChanged={() => { reloadDashboard(); onSessionChange(); }} />} />
+            <Route path="/produksi" element={availableDashboard
+              ? <ProductionPage data={availableDashboard} reload={reloadDashboard} /> : dashboardPageState} />
+            <Route path="/ganti-shift" element={availableDashboard
+              ? <ClosingPage key="handover" data={availableDashboard} ending="handover" reload={reloadDashboard} /> : dashboardPageState} />
+            <Route path="/tutup-hari" element={availableDashboard
+              ? <ClosingPage key="closing" data={availableDashboard} ending="closing" reload={reloadDashboard} /> : dashboardPageState} />
             <Route path="*" element={<div className="state-panel"><h1>Halaman tidak ditemukan</h1><Link to="/">Kembali ke dasbor</Link></div>} />
           </Routes>
         </main>
@@ -106,23 +75,24 @@ function App({ workspace, onSessionChange, onLogout }: {
 }
 
 function WorkspaceGate() {
-  const { data, error, reload } = useApiData<Workspace | null>("/api/session");
+  const { data: workspace, error, reload: reloadSession } = useApiData<Workspace | null>("/api/session");
   const navigate = useNavigate();
   const location = useLocation();
   const accessRoute = location.pathname === "/masuk" || location.pathname === "/siapkan";
   useEffect(() => {
-    window.addEventListener("porsipas-session-expired", reload);
-    return () => window.removeEventListener("porsipas-session-expired", reload);
-  }, [reload]);
+    window.addEventListener("porsipas-session-expired", reloadSession);
+    return () => window.removeEventListener("porsipas-session-expired", reloadSession);
+  }, [reloadSession]);
 
-  if (error || data === undefined) return <PageState error={error} retry={reload} />;
-  if (!data) return <AccessPage onSignedIn={(creating) => {
-    reload();
-    navigate(creating ? "/pengaturan" : accessRoute ? "/" : `${location.pathname}${location.search}`, { replace: true });
+  if (error || workspace === undefined) return <PageState error={error} retry={reloadSession} />;
+  if (!workspace) return <AccessPage key={location.key} onSignedIn={() => {
+    reloadSession();
+    navigate(accessRoute ? "/" : `${location.pathname}${location.search}`, { replace: true });
   }} />;
   if (accessRoute) return <Navigate to="/" replace />;
-  return <App key={data.bakeryId} workspace={data} onSessionChange={reload} onLogout={() => {
-    reload();
+  const WorkspaceView = workspace.operationMode === "planning" ? PlanningWorkspace : WorkspaceApp;
+  return <WorkspaceView key={workspace.bakeryId} workspace={workspace} onSessionChange={reloadSession} onLogout={() => {
+    reloadSession();
     navigate("/masuk", { replace: true });
   }} />;
 }

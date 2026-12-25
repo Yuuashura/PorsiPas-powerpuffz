@@ -23,3 +23,10 @@ export async function withTransaction<T>(pool: Pool, run: (client: PoolClient) =
     client.release();
   }
 }
+
+export function withBakeryTransaction<T>(pool: Pool, bakeryId: string, run: (client: PoolClient) => Promise<T>) {
+  return withTransaction(pool, async (client) => {
+    await client.query("SELECT 1 FROM bakeries WHERE id = $1 FOR NO KEY UPDATE", [bakeryId]);
+    return run(client);
+  });
+}

@@ -1,11 +1,16 @@
-export const MAX_STOCK_GRAMS = 2_147_483_647;
+import { isIntegerInRange, MAX_POSTGRES_INTEGER } from "./counts";
+
+export const MAX_STOCK_GRAMS = MAX_POSTGRES_INTEGER;
 export const MAX_STOCK_NOTE_LENGTH = 240;
 
 export type MaterialStock = {
   code: string;
   name: string;
   stockGrams: number;
+  costPerKgIdr?: number | null;
 };
+
+export type PricedMaterial = MaterialStock & { costPerKgIdr: number };
 
 export type AdjustmentKind = "receipt" | "correction";
 
@@ -29,7 +34,7 @@ export type StockMovement = {
 export type InventoryData = { materials: MaterialStock[]; movements: StockMovement[] };
 
 export function isStockGrams(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= MAX_STOCK_GRAMS;
+  return isIntegerInRange(value, 0, MAX_STOCK_GRAMS);
 }
 
 export function stockAfterAdjustment(stockGrams: number, kind: AdjustmentKind, grams: number) {

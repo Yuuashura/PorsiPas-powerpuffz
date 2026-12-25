@@ -7,15 +7,22 @@ import { test } from "node:test";
 import express from "express";
 import { Pool } from "pg";
 import type { InventoryData } from "../shared/inventory";
+import type { DashboardData } from "../shared/contracts";
+import type { DemandRecord, ForecastDay } from "../shared/forecast";
+import type { OperationDay } from "../shared/operations";
+import type { SaleSources } from "../shared/bread-stock";
+import type { ProcessedStockData } from "../shared/processed-stock";
+import type { ProductionDay } from "../shared/production";
+import type { ReportData } from "../shared/reports";
 import type { DryingBatch, MaterialUse, ProductionDashboard, ProductionReport, ShiftSubmission } from "../shared/shifts";
 import { createApi } from "../server/api";
 import { connectDatabase } from "../server/database";
 
-function apiClient(base: string, cookie: string) {
+function apiClient(apiBaseUrl: string, sessionCookie: string) {
   async function request(path: string, body?: object, method = "POST") {
-    return globalThis.fetch(`${base}${path}`, {
+    return globalThis.fetch(`${apiBaseUrl}${path}`, {
       method: body ? method : "GET",
-      headers: { Cookie: cookie, "Content-Type": "application/json" },
+      headers: { Cookie: sessionCookie, "Content-Type": "application/json" },
       body: body ? JSON.stringify(body) : undefined,
     });
   }
@@ -29,7 +36,7 @@ function apiClient(base: string, cookie: string) {
 
 async function withBakery(run: (context: {
   api: ReturnType<typeof apiClient>; pool: Pool; base: string; schema: string;
-}) => Promise<void>) {
+}) => Promise<void>, planning = false) {
   const admin = connectDatabase();
   const schemaName = `test_porsipas_${randomBytes(6).toString("hex")}`;
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, options: `-c search_path=${schemaName}` });
@@ -43,6 +50,7 @@ async function withBakery(run: (context: {
       readFile(new URL("../db/demo.sql", import.meta.url), "utf8"),
     ]);
     await pool.query(`${schema} ${demo}`);
+    if (planning) await pool.query(await readFile(new URL("../db/planning-demo.sql", import.meta.url), "utf8"));
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
     const session = await globalThis.fetch(`${base}/session/demo`, { method: "POST" });
     assert.equal(session.status, 200, await session.clone().text());
@@ -58,6 +66,12 @@ async function withBakery(run: (context: {
 
 type Api = ReturnType<typeof apiClient>;
 const bread = "UNY-CKT";
+
+async function expectStatus(api: Api, path: string, expectedStatus: number, body?: object, method?: string) {
+  const result = await api.request(path, body, method);
+  assert.equal(result.status, expectedStatus, `${path} ${await result.clone().text()}`);
+  return result;
+}
 
 function shiftPath(dashboard: ProductionDashboard) {
   assert.ok(dashboard.shift);
@@ -85,16 +99,34 @@ function submission(
   };
 }
 
-async function materialsFor(api: Api, use: (code: string, stockGrams: number) => number) {
+async function materialsFor(api: Api, getUsedGrams: (code: string, stockGrams: number) => number) {
   const inventory = await api.get<InventoryData>("/inventory");
-  return inventory.materials.map(({ code, stockGrams }) => ({ materialCode: code, usedGrams: use(code, stockGrams) }));
+  return inventory.materials.map(({ code, stockGrams }) => ({ materialCode: code, usedGrams: getUsedGrams(code, stockGrams) }));
 }
+
+test("operational reads and writes require a bakery session", () => withBakery(async ({ base }) => {
+  const anonymous = apiClient(base, "");
+  const endpoints: [path: string, body?: object][] = [
+    ["/dashboard"],
+    ["/shifts/start", {}],
+    ["/shifts/2026-12-14/1/production", {}],
+    ["/shifts/2026-12-14/1/end", {}],
+    ["/inventory"],
+    ["/inventory/materials"],
+    ["/inventory/materials", { code: "FLOUR", name: "Tepung", stockGrams: 500 }],
+    ["/inventory/adjustments", {}],
+  ];
+  for (const [path, body] of endpoints) {
+    const response = await anonymous.request(path, body);
+    assert.equal(response.status, 401, path);
+  }
+}));
 
 test("production, handover, closing and late package results keep distinct quantities", () => withBakery(async ({ api }) => {
   const first = await start(api);
   const entry = { id: randomUUID(), productCode: bread, producedUnits: 80 };
-  const receipts = { id: randomUUID(), materialCode: "ADONAN", kind: "receipt", grams: 200, note: "" };
-  assert.equal((await api.request("/inventory/adjustments", receipts)).status, 200);
+  const materialReceipt = { id: randomUUID(), materialCode: "ADONAN", kind: "receipt", grams: 200, note: "" };
+  assert.equal((await api.request("/inventory/adjustments", materialReceipt)).status, 200);
   assert.equal((await api.request(`${shiftPath(first)}/production`, entry)).status, 201);
   assert.equal((await api.request(`${shiftPath(first)}/production`, entry)).status, 200);
   const counted = await api.dashboard();
@@ -103,7 +135,8 @@ test("production, handover, closing and late package results keep distinct quant
   assert.deepEqual(endings.map((result) => result.status), [200, 200]);
   const second = await api.dashboard();
   assert.equal(second.shift?.shiftNumber, 2);
-  assert.deepEqual(second.products.find(({ product }) => product.code === bread)?.latestStock, { physicalUnits: 15, carriedUnits: 10 });
+  const handoverStock = second.products.find(({ product }) => product.code === bread)?.latestStock;
+  assert.deepEqual(handoverStock, { physicalUnits: 15, carriedUnits: 10 });
   assert.equal((await api.request(`${shiftPath(second)}/production`, { ...entry, id: randomUUID(), producedUnits: 20 })).status, 201);
 
   const usage = await materialsFor(api, (code) => code === "ADONAN" ? 300 : 0);
@@ -113,7 +146,8 @@ test("production, handover, closing and late package results keep distinct quant
     const response = await api.request(`${shiftPath(latest)}/end`, closing);
     assert.equal(response.status, 200, await response.text());
   }
-  assert.equal((await api.dashboard()).shift?.ending, "closing");
+  const closedDashboard = await api.dashboard();
+  assert.equal(closedDashboard.shift?.ending, "closing");
   assert.equal((await api.request("/shifts/start", {})).status, 409);
   const drying = await api.get<DryingBatch[]>("/drying");
   assert.equal(drying.length, 2);
@@ -126,17 +160,21 @@ test("production, handover, closing and late package results keep distinct quant
   assert.equal((await api.request(`/drying/${finalBatch.id}/confirm`, { outputPackages: 4 })).status, 409);
   const report = (await api.get<ProductionReport>(`/reports?date=${first.businessDate}`)).day;
   assert.ok(report);
+  const shiftReport = report.shifts.find(({ shiftNumber }) => shiftNumber === 1);
+  assert.deepEqual(shiftReport?.products.find(({ productCode }) => productCode === bread)?.latestStock, handoverStock);
+  const finalStock = closedDashboard.products.find(({ product }) => product.code === bread)?.latestStock;
   assert.deepEqual(report.products.find(({ productCode }) => productCode === bread), {
     productCode: bread, name: "Unyil Cokelat", producedUnits: 100, dryingUnits: 9,
     latestStock: { physicalUnits: 4, carriedUnits: 0 },
   });
+  assert.deepEqual(finalStock, { physicalUnits: 4, carriedUnits: 0 });
   assert.deepEqual(report.materials.find(({ materialCode }) => materialCode === "ADONAN"),
     { materialCode: "ADONAN", name: "Adonan dasar", receivedGrams: 200, usedGrams: 300 });
   assert.equal(report.batches.find(({ id }) => id === finalBatch.id)?.outputPackages, 3);
   const inventory = await api.get<InventoryData>("/inventory");
   assert.equal(inventory.movements.filter(({ kind }) => kind === "usage").length, 1);
-  const flour = inventory.movements.find(({ kind }) => kind === "usage");
-  assert.equal((flour?.beforeGrams ?? 0) - (flour?.afterGrams ?? 0), 300);
+  const doughMovement = inventory.movements.find(({ kind }) => kind === "usage");
+  assert.equal((doughMovement?.beforeGrams ?? 0) - (doughMovement?.afterGrams ?? 0), 300);
 }));
 
 test("invalid or stale handovers and insufficient materials preserve shift, stock and queue", () => withBakery(async ({ api, pool }) => {
@@ -163,16 +201,24 @@ test("invalid or stale handovers and insufficient materials preserve shift, stoc
   assert.equal((await api.request(`${shiftPath(latest)}/production`, { ...entry, id: randomUUID() })).status, 409);
 }));
 
-test("a second bakery has independent production, catalog, materials, batches and reports", () => withBakery(async ({ api, base }) => {
+test("a second bakery has independent production, catalog, materials, batches and reports", () => withBakery(async ({ api, base, pool }) => {
   const first = await start(api);
   assert.equal((await api.request(`${shiftPath(first)}/end`, submission(first, "handover", 4, 4))).status, 200);
   const [batch] = await api.get<DryingBatch[]>("/drying");
+  const password = randomUUID();
   const signup = await globalThis.fetch(`${base}/session/register`, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: "Bakery Dua", email: "staf@example.test", password: randomUUID() }),
+    body: JSON.stringify({ name: "Bakery Dua", email: " Staf@example.test ", password }),
   });
-  assert.equal(signup.status, 200, await signup.clone().text());
-  const other = apiClient(base, signup.headers.getSetCookie()[0].split(";")[0]);
+  assert.equal(signup.status, 201, await signup.clone().text());
+  assert.deepEqual(signup.headers.getSetCookie(), []);
+  await pool.query("UPDATE bakeries SET operation_mode = 'shift' WHERE id = (SELECT bakery_id FROM workspace_accounts WHERE email = $1)", ["staf@example.test"]);
+  const login = await globalThis.fetch(`${base}/session/login`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: " STAF@example.test ", password }),
+  });
+  assert.equal(login.status, 200, await login.clone().text());
+  const other = apiClient(base, login.headers.getSetCookie()[0].split(";")[0]);
   assert.deepEqual((await other.dashboard()).products, []);
   assert.deepEqual((await other.get<InventoryData>("/inventory")).materials, []);
   assert.deepEqual(await other.get<ProductionReport>("/reports"), { dates: [], day: null });
@@ -231,3 +277,122 @@ test("schema upgrade preserves confirmed historical pieces and keeps them out of
   assert.equal(report?.products[0].producedUnits, 12);
   assert.equal(report?.batches[0].outputPieces, 6);
 }));
+
+test("a new account signs in separately and sets up its own forecasting history", () => withBakery(async ({ base }) => {
+  const anonymous = apiClient(base, "");
+  const credentials = { email: "new@example.test", password: randomUUID() };
+  const registration = await expectStatus(anonymous, "/session/register", 201, { ...credentials, name: "Bakery Baru" });
+  assert.deepEqual(registration.headers.getSetCookie(), []);
+  assert.deepEqual(await registration.json(), { email: credentials.email });
+  await expectStatus(anonymous, "/forecast", 401);
+  const login = await expectStatus(anonymous, "/session/login", 200, credentials);
+  const account = apiClient(base, login.headers.getSetCookie()[0].split(";")[0]);
+  const dashboard = await account.get<DashboardData>("/dashboard");
+  assert.deepEqual(dashboard.setup, { trayCapacity: null, hasMaterials: false, hasRecipes: false });
+  assert.ok(dashboard.businessDate);
+  await expectStatus(account, "/shifts/start", 404, {});
+  await expectStatus(account, "/profile", 200, {
+    name: "Bakery Pagi", timezone: "Asia/Jakarta", openingTime: "07:00", closingTime: "16:00", trayCapacity: 6,
+  }, "PUT");
+  await expectStatus(account, "/inventory/materials", 201, { code: "TEPUNG", name: "Tepung", stockGrams: 8000, costPerKgIdr: 12000 });
+  await expectStatus(account, "/catalog", 201, {
+    code: bread, name: "Roti Toko Baru", kind: "Manis", variety: "", unitsPerTray: 12,
+    openingUnits: 3, openingCostIdr: 500, recipe: [{ materialCode: "TEPUNG", gramsPerTray: 400 }],
+  });
+  const dayPath = `/operation-days/${dashboard.businessDate}`;
+  const current = await account.get<OperationDay>("/operation-days/current");
+  assert.equal(current.products[0].openingUnits, 3);
+  const history: DemandRecord[] = [71, 74, 77, 80, 83, 86, 89].map((soldUnits, index) => ({
+    businessDate: `2024-11-${String(index * 2 + 1).padStart(2, "0")}`, soldUnits, stockout: false, unmetUnits: null,
+  }));
+  history[0] = { ...history[0], stockout: true, unmetUnits: null };
+  history[1] = { ...history[1], soldUnits: 70, stockout: true, unmetUnits: 4 };
+  history[2] = { ...history[2], stockout: true, unmetUnits: 0 };
+  await expectStatus(account, `${dayPath}/history`, 400, { productCode: bread, history: [history[0], history[0]] });
+  await expectStatus(account, `${dayPath}/history`, 400, {
+    productCode: bread, history: [{ ...history[0], businessDate: dashboard.businessDate }],
+  });
+  await expectStatus(account, `${dayPath}/history`, 200, { productCode: bread, history: history.slice(0, 6) });
+  await expectStatus(account, `${dayPath}/forecast`, 200, { productCode: bread, units: 100 });
+  assert.equal((await account.get<ForecastDay>("/forecast")).products[0].estimateUnits, 100);
+  await expectStatus(account, `${dayPath}/history`, 200, { productCode: bread, history: history.slice(6) });
+  const [forecast] = (await account.get<ForecastDay>("/forecast")).products;
+  assert.equal(forecast.wma, 83);
+  assert.equal(forecast.sma, 80);
+  assert.deepEqual(forecast.history.slice(0, 3).map(({ incomplete, unmetUnits }) => [incomplete, unmetUnits]),
+    [[true, null], [false, 4], [false, 0]]);
+}));
+
+test("demo completes staged production, FIFO sales, four closing allocations, and stocked outputs", () => withBakery(async ({ api }) => {
+  const demo = await api.get<DashboardData>("/dashboard");
+  assert.ok(demo.businessDate);
+  const { businessDate } = demo;
+  const dayPath = `/operation-days/${businessDate}`;
+  const cheese = "UNY-KJU";
+  const forecast = (await api.get<ForecastDay>("/forecast")).products.find(({ code }) => code === bread);
+  assert.equal(forecast?.wma, 83);
+  assert.equal(forecast?.sma, 80);
+  const sale = { id: randomUUID(), productCode: bread, units: 5 };
+  await expectStatus(api, `${dayPath}/sales`, 409, sale);
+  await expectStatus(api, `${dayPath}/morning`, 200, {
+    counts: [{ productCode: bread, units: 4 }, { productCode: cheese, units: 8 }],
+  });
+  await expectStatus(api, "/inventory/adjustments", 200, {
+    id: randomUUID(), materialCode: "ADONAN", kind: "correction", grams: 600, expectedGrams: 20000, note: "Hasil hitung fisik",
+  });
+  const plan = { productCode: bread, trays: 2, previousTrays: null, usedTrays: 0 };
+  await expectStatus(api, `${dayPath}/production-draft`, 409, { selections: [{ ...plan, trays: 13 }], acknowledgeShortage: true });
+  await expectStatus(api, `${dayPath}/production-draft`, 409, { selections: [plan], acknowledgeShortage: false });
+  await expectStatus(api, `${dayPath}/production-draft`, 200, { selections: [plan], acknowledgeShortage: true });
+  const stage = { id: randomUUID(), productCode: bread, trays: 1, units: 12, usage: { ADONAN: 100, COKELAT: 20 } };
+  await expectStatus(api, `${dayPath}/production-stage`, 409, { ...stage, usage: { ADONAN: 100, COKELAT: 3501 } });
+  assert.equal((await api.get<InventoryData>("/inventory")).materials.find(({ code }) => code === "ADONAN")?.stockGrams, 600);
+  assert.deepEqual((await api.get<ProductionDay>("/production")).stages, []);
+  await Promise.all([expectStatus(api, `${dayPath}/production-stage`, 200, stage), expectStatus(api, `${dayPath}/production-stage`, 200, stage)]);
+  await expectStatus(api, "/inventory/materials/ADONAN/price", 200, { costPerKgIdr: 30000 }, "PUT");
+  const stageTwo = { ...stage, id: randomUUID() };
+  await expectStatus(api, `${dayPath}/production-stage`, 200, stageTwo);
+  await expectStatus(api, `${dayPath}/sales`, 200, sale);
+  const sourcePath = `${dayPath}/sale-sources/${bread}`;
+  const sources = await api.get<SaleSources>(sourcePath);
+  const openingLot = sources.lots.find(({ source }) => source === "opening");
+  assert.ok(openingLot);
+  assert.equal(sources.lots.find(({ id }) => id === stage.id)?.unitCostIdr, 333);
+  assert.equal(sources.lots.find(({ id }) => id === stageTwo.id)?.unitCostIdr, 375);
+  assert.deepEqual(Object.fromEntries(sources.sales[0].portions.map(({ lotId, units }) => [lotId, units])),
+    { [openingLot.id]: 4, [stage.id]: 1 });
+  await expectStatus(api, `${sourcePath}/${sale.id}`, 200, { portions: [{ lotId: stageTwo.id, units: 5 }] }, "PUT");
+  assert.equal((await api.get<OperationDay>("/operation-days/current")).products[0].availableUnits, 23);
+
+  const allocations = [
+    { productCode: bread, targetCode: "OLH-KRG", allocation: { stored: 5, processed: 14, redirected: 2, discarded: 2 } },
+    { productCode: cheese, targetCode: "OLH-PDG", allocation: { stored: 0, processed: 8, redirected: 0, discarded: 0 } },
+  ];
+  await expectStatus(api, `/closing/${businessDate}`, 400, { selections: [{ ...allocations[0], targetCode: bread }, allocations[1]] });
+  await expectStatus(api, `/closing/${businessDate}`, 200, { selections: allocations });
+  await expectStatus(api, `/closing/${businessDate}`, 200, { selections: allocations });
+  const processed = await api.get<ProcessedStockData>("/drying");
+  assert.deepEqual(processed.batches.map(({ unit, outputUnits }) => [unit, outputUnits]), [["porsi", null], ["bungkus", null]]);
+  const dryBatch = processed.batches.find(({ unit }) => unit === "bungkus");
+  assert.ok(dryBatch);
+  await expectStatus(api, `/drying/${dryBatch.id}/confirm`, 200, { outputUnits: 3 });
+  await expectStatus(api, `/drying/${dryBatch.id}/confirm`, 200, { outputUnits: 3 });
+  await expectStatus(api, `/drying/${dryBatch.id}/confirm`, 409, { outputUnits: 4 });
+  const exit = { id: randomUUID(), productCode: dryBatch.productCode, units: 1, kind: "sale" };
+  await expectStatus(api, "/drying/exits", 201, exit);
+  await expectStatus(api, "/drying/exits", 200, exit);
+  await expectStatus(api, "/drying/exits", 409, { ...exit, id: randomUUID(), units: 3, kind: "other" });
+  await expectStatus(api, "/drying/exits", 201, { ...exit, id: randomUUID(), kind: "other" });
+  assert.equal((await api.get<ProcessedStockData>("/drying")).products.find(({ unit }) => unit === "bungkus")?.availableUnits, 1);
+  const { report } = await api.get<ReportData>(`/reports/${businessDate}`);
+  assert.ok(report?.day.closed);
+  assert.equal(report.wasteCostIdr, 3584);
+  assert.deepEqual(report.outcomes, { stored: 5, processed: 22, redirected: 2, discarded: 2 });
+  assert.equal(report.processedExits[0].otherUnits, 1);
+  assert.equal(report.day.materialUsage.find(({ code }) => code === "ADONAN")?.grams, 200);
+  await expectStatus(api, `${dayPath}/next`, 200, {});
+  const tomorrow = await api.get<OperationDay>("/operation-days/current");
+  assert.equal(tomorrow.products[0].openingUnits, 5);
+  assert.equal(tomorrow.products[0].morningConfirmed, false);
+  assert.equal((await api.get<ProductionDay>("/production")).products[0].plan, null);
+}, true));

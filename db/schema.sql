@@ -4,6 +4,8 @@ CREATE TABLE IF NOT EXISTS bakeries (
 );
 
 ALTER TABLE bakeries ADD COLUMN IF NOT EXISTS daily_tray_capacity integer CHECK (daily_tray_capacity > 0);
+ALTER TABLE bakeries ADD COLUMN IF NOT EXISTS operation_mode text NOT NULL DEFAULT 'shift'
+  CHECK (operation_mode IN ('shift', 'planning'));
 ALTER TABLE bakeries
   ADD COLUMN IF NOT EXISTS timezone text NOT NULL DEFAULT 'Asia/Jakarta',
   ADD COLUMN IF NOT EXISTS opens_at time NOT NULL DEFAULT '08:00',
@@ -33,6 +35,7 @@ CREATE TABLE IF NOT EXISTS products (
 );
 
 ALTER TABLE products ADD COLUMN IF NOT EXISTS photo_data text CHECK (length(photo_data) <= 705000);
+ALTER TABLE products ADD COLUMN IF NOT EXISTS stock_unit text CHECK (stock_unit IN ('keping', 'bungkus', 'porsi'));
 ALTER TABLE products ALTER COLUMN photo_index DROP NOT NULL;
 
 CREATE TABLE IF NOT EXISTS production_days (
@@ -294,3 +297,35 @@ DO $$ BEGIN
       FOREIGN KEY (bakery_id, business_date, source_shift) REFERENCES production_shifts;
   END IF;
 END $$;
+
+CREATE TABLE IF NOT EXISTS sales_history_imports (
+  bakery_id text,
+  product_code text,
+  business_date date,
+  sold_units integer NOT NULL CHECK (sold_units BETWEEN 0 AND 1000000),
+  stockout boolean NOT NULL DEFAULT false,
+  unmet_units integer CHECK (unmet_units IS NULL OR (stockout AND unmet_units BETWEEN 0 AND 1000000)),
+  PRIMARY KEY (bakery_id, product_code, business_date),
+  FOREIGN KEY (bakery_id, product_code) REFERENCES products
+);
+
+ALTER TABLE drying_batches
+  ADD COLUMN IF NOT EXISTS output_unit text CHECK (output_unit IN ('keping', 'bungkus', 'porsi')),
+  ADD COLUMN IF NOT EXISTS output_units integer CHECK (output_units BETWEEN 0 AND 1000000),
+  ADD COLUMN IF NOT EXISTS output_recorded_at timestamptz;
+
+CREATE TABLE IF NOT EXISTS processed_stock_exits (
+  bakery_id text,
+  id uuid,
+  product_code text NOT NULL,
+  business_date date NOT NULL,
+  units integer NOT NULL CHECK (units BETWEEN 1 AND 1000000),
+  recorded_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (bakery_id, id),
+  FOREIGN KEY (bakery_id, product_code) REFERENCES products
+);
+
+ALTER TABLE processed_stock_exits
+  ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'sale' CHECK (kind IN ('sale', 'other'));
+
+CREATE INDEX IF NOT EXISTS processed_stock_exits_product ON processed_stock_exits (bakery_id, product_code, business_date);

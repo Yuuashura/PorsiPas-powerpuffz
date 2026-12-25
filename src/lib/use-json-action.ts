@@ -2,13 +2,13 @@ import { useRef, useState } from "react";
 import { apiRequest } from "./api";
 
 export function useJsonAction() {
-  const pending = useRef(false);
+  const requestPending = useRef(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
 
   async function send<T>(url: string, body: object = {}, method = "POST"): Promise<T | undefined> {
-    if (pending.current) return;
-    pending.current = true;
+    if (requestPending.current) return;
+    requestPending.current = true;
     setSending(true);
     setError("");
     try {
@@ -18,10 +18,10 @@ export function useJsonAction() {
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Perubahan belum tersimpan.");
     } finally {
-      pending.current = false;
+      requestPending.current = false;
       setSending(false);
     }
   }
 
-  return { send, sending, error };
+  return { send, sending, error, clearError: () => setError("") };
 }

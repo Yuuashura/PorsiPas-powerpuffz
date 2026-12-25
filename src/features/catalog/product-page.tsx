@@ -1,36 +1,17 @@
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
-  catalogCode, MAX_PHOTO_BYTES, productKinds,
+  catalogCode, normalizeCatalogCode, productKinds,
   type CatalogData, type ProductInput,
 } from "../../../shared/catalog";
 import type { Product } from "../../../shared/contracts";
+import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
 import { ProductPhoto } from "../../components/product-photo";
 import { useApiData } from "../../lib/api";
 import { useJsonAction } from "../../lib/use-json-action";
 
-async function preparePhoto(file: File) {
-  if (!["image/jpeg", "image/png"].includes(file.type)) throw new Error("Pilih foto JPG atau PNG.");
-  if (file.size > 10_000_000) throw new Error("Pilih foto dengan ukuran maksimal 10 MB.");
-  const picture = await createImageBitmap(file);
-  try {
-    const canvas = document.createElement("canvas");
-    const scale = Math.min(1, 960 / Math.max(picture.width, picture.height));
-    canvas.width = Math.max(1, Math.round(picture.width * scale));
-    canvas.height = Math.max(1, Math.round(picture.height * scale));
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error("Foto belum dapat diproses.");
-    context.fillStyle = "#f2f6fe";
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.drawImage(picture, 0, 0, canvas.width, canvas.height);
-    const url = canvas.toDataURL("image/jpeg", 0.84);
-    if (url.length > MAX_PHOTO_BYTES * 4 / 3) throw new Error("Coba unggah foto dengan resolusi lebih kecil.");
-    return url;
-  } finally {
-    picture.close();
-  }
-}
+import { preparePhoto } from "../../lib/prepare-photo";
 
 function ProductForm({ product, onSaved }: {
   product?: Product; onSaved: () => void;
@@ -46,7 +27,7 @@ function ProductForm({ product, onSaved }: {
       event.preventDefault();
       if (processingPhoto) return;
       const fields = new FormData(event.currentTarget);
-      const code = product?.code ?? String(fields.get("code")).trim().toUpperCase();
+      const code = product?.code ?? normalizeCatalogCode(fields.get("code"));
       const input: ProductInput = {
         code, name: String(fields.get("name")), variety: String(fields.get("variety")),
         kind, photoData: photo,
@@ -81,8 +62,8 @@ function ProductForm({ product, onSaved }: {
           <div className="stage-counts">
             <label className="stacked-field">Jenis roti
               <select value={kind} onChange={(event) => {
-                const next = productKinds.find((item) => item === event.target.value);
-                if (next) setKind(next);
+                const selectedKind = productKinds.find((item) => item === event.target.value);
+                if (selectedKind) setKind(selectedKind);
               }}>
                 {productKinds.filter((value) => Boolean(product?.kind === "Olahan") === (value === "Olahan"))
                   .map((value) => <option key={value}>{value}</option>)}
@@ -110,13 +91,12 @@ export function ProductPage({ onSaved }: { onSaved: () => void }) {
 }
 
 function ProductDetails({ code, onSaved }: { code?: string; onSaved: () => void }) {
-  const { data, error, reload } = useApiData<CatalogData>("/api/catalog");
-  const product = data?.products.find((item) => item.code === code);
+  const { data: catalog, error, reload } = useApiData<CatalogData>("/api/catalog");
+  const product = catalog?.products.find((item) => item.code === code);
   return (
     <>
-      <header className="page-heading"><div><h1>{code ? "Detail produk" : "Tambah produk"}</h1>
-        <p>Atur foto, nama, jenis, dan varian roti.</p></div></header>
-      {error || !data ? <PageState error={error} retry={reload} /> : code && !product
+      <PageHeading title={code ? "Detail produk" : "Tambah produk"} description="Atur foto, nama, jenis, dan varian roti." />
+      {error || !catalog ? <PageState error={error} retry={reload} /> : code && !product
         ? <p className="state-panel">Produk tidak ditemukan. <Link to="/produk">Buka katalog</Link></p>
         : <ProductForm product={product} onSaved={onSaved} />}
     </>

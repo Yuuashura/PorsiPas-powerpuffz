@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { bakeryTimezones, type BakeryProfile, type Workspace } from "../../../shared/workspace";
+import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
+import { QuantityField } from "../../components/quantity-field";
 import { useApiData } from "../../lib/api";
 import { useJsonAction } from "../../lib/use-json-action";
 
-function ProfileForm({ profile, onSaved }: { profile: BakeryProfile; onSaved: () => void }) {
+function ProfileForm({ profile, onSaved, planning }: { profile: BakeryProfile; onSaved: () => void; planning: boolean }) {
   const { send, sending, error } = useJsonAction();
   const [message, setMessage] = useState("");
   return (
@@ -15,6 +17,7 @@ function ProfileForm({ profile, onSaved }: { profile: BakeryProfile; onSaved: ()
       if (await send<BakeryProfile>("/api/profile", {
         name: fields.get("name"),
         timezone: fields.get("timezone"), openingTime: fields.get("opening"), closingTime: fields.get("closing"),
+        trayCapacity: planning ? Number(fields.get("capacity")) : null,
       }, "PUT")) {
         setMessage("Profil bakery tersimpan.");
         onSaved();
@@ -31,6 +34,8 @@ function ProfileForm({ profile, onSaved }: { profile: BakeryProfile; onSaved: ()
         <label className="stacked-field">Jam buka<input name="opening" type="time" required defaultValue={profile.openingTime} /></label>
         <label className="stacked-field">Jam tutup<input name="closing" type="time" required defaultValue={profile.closingTime} /></label>
       </div>
+      {planning && <QuantityField label="Kapasitas harian oven (loyang)" name="capacity" min={1} max={10_000}
+        defaultValue={profile.trayCapacity ?? undefined} />}
       {error && <p className="notice notice--error" role="alert">{error}</p>}
       {message && !error && <p className="notice notice--success" role="status">{message}</p>}
       <button className="button button--primary" type="submit" disabled={sending}>Simpan profil</button>
@@ -41,21 +46,24 @@ function ProfileForm({ profile, onSaved }: { profile: BakeryProfile; onSaved: ()
 export function ProfilePage({ workspace, onChanged, onLogout }: {
   workspace: Workspace; onChanged: () => void; onLogout: () => void;
 }) {
-  const { data, error, reload } = useApiData<BakeryProfile>("/api/profile");
+  const { data: profile, error, reload } = useApiData<BakeryProfile>("/api/profile");
   const logout = useJsonAction();
+  const planning = workspace.operationMode === "planning";
   return (
     <>
-      <header className="page-heading"><div><h1>Profil bakery</h1><p>Atur identitas toko dan jam operasional.</p></div></header>
-      {error || !data ? <PageState error={error} retry={reload} /> : (
-        <div className="sales-layout">
-          <ProfileForm profile={data} onSaved={onChanged} />
+      <PageHeading title="Profil bakery" description="Atur identitas toko dan jam operasional." />
+      {error || !profile ? <PageState error={error} retry={reload} /> : (
+        <div className="two-column-layout">
+          <ProfileForm profile={profile} onSaved={onChanged} planning={planning} />
           <section className="panel operation-editor">
             <h2>Ruang kerja</h2>
             <p>{workspace.email ?? "Ruang kerja demo"}</p>
             <h3>Langkah penyiapan</h3>
             <Link className="button button--outline" to="/produk">Atur produk</Link>
             <Link className="button button--outline" to="/persediaan">Cek persediaan bahan</Link>
-            <Link className="button button--outline" to="/produksi">Buka produksi</Link>
+            <Link className="button button--outline" to={planning ? "/stok-pagi" : "/produksi"}>
+              {planning ? "Periksa stok pagi" : "Buka produksi"}
+            </Link>
             {logout.error && <p className="notice notice--error" role="alert">{logout.error}</p>}
             <button className="button button--outline" type="button" disabled={logout.sending} onClick={async () => {
               if (await logout.send<{ signedIn: false }>("/api/session/logout")) onLogout();

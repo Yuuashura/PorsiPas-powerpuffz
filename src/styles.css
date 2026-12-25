@@ -219,9 +219,9 @@ button:not(:disabled) { cursor: pointer; }
 .production-summary dt { margin: 0 0 5px; color: #e1ebff; font-size: 15px; font-weight: 550; }
 .production-summary dd { margin: 0; font-size: 33px; font-weight: 750; letter-spacing: -0.03em; }
 
-.bread-plan { margin-top: 27px; }
-.bread-plan h2, .panel h2 { margin: 0; font-size: 23px; font-weight: 700; letter-spacing: -0.025em; }
-.bread-plan h2 { margin-bottom: 15px; }
+.daily-production { margin-top: 27px; }
+.daily-production h2, .panel h2 { margin: 0; font-size: 23px; font-weight: 700; letter-spacing: -0.025em; }
+.daily-production h2 { margin-bottom: 15px; }
 .product-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .product-card {
   display: flex;
@@ -314,8 +314,8 @@ button:not(:disabled) { cursor: pointer; }
 .operation-table input:invalid { border-color: var(--red); }
 .stock-badge { display: inline-block; padding: 4px 9px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 13px; }
 .stock-badge--empty { color: #754318; background: #fff0da; }
-.sales-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(285px, 1fr); gap: 20px; align-items: start; }
-.sales-layout .panel > p { margin: 10px 0 0; font-size: 14px; }
+.two-column-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(285px, 1fr); gap: 20px; align-items: start; }
+.two-column-layout .panel > p { margin: 10px 0 0; font-size: 14px; }
 .selected-product { background: var(--soft); }
 .pick-product { width: 100%; border-radius: 6px; text-align: left; }
 .pick-product[aria-pressed="true"] { color: var(--blue-dark); }
@@ -324,8 +324,8 @@ button:not(:disabled) { cursor: pointer; }
 .operation-editor .quantity-input { margin-top: -7px; }
 .operation-editor > .muted { margin: 0; font-size: 14px; }
 .operation-editor .button { margin-top: 5px; }
-.bread-plan-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
-.bread-plan-heading h2 { margin-bottom: 0; }
+.daily-production-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+.daily-production-heading h2 { margin-bottom: 0; }
 .stage-counts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .stage-counts label { min-width: 0; }
 .stage-counts input {
@@ -339,7 +339,7 @@ button:not(:disabled) { cursor: pointer; }
   border-radius: 6px;
   background: var(--soft);
 }
-.plan-copy { margin-top: 10px; font-size: 14px; }
+.section-note { margin-top: 10px; font-size: 14px; }
 .inventory-table th:first-child { width: 46%; }
 .inventory-table td { white-space: nowrap; }
 .material-pick { min-height: 44px; padding-inline: 4px; }
@@ -392,7 +392,7 @@ button:not(:disabled) { cursor: pointer; }
   .page-heading p { font-size: 14px; }
   .page-heading > .button { margin-top: 0; }
   .closing-footer { margin-top: 0; }
-  .sales-layout { grid-template-columns: 1fr; gap: 14px; }
+  .two-column-layout { grid-template-columns: 1fr; gap: 14px; }
   .operation-footer { margin-top: 18px; }
 }
 
@@ -401,8 +401,8 @@ button:not(:disabled) { cursor: pointer; }
   .production-summary dt { min-height: 36px; font-size: 12px; }
   .production-summary dd { font-size: 20px; }
   .production-summary > div + div { padding-left: 9px; }
-  .bread-plan { margin-top: 21px; }
-  .bread-plan h2 { font-size: 20px; }
+  .daily-production { margin-top: 21px; }
+  .daily-production h2 { font-size: 20px; }
   .product-grid { gap: 10px; }
   .product-card { padding: 7px; }
   .product-card__body { padding: 8px 3px 3px; }
@@ -414,7 +414,7 @@ button:not(:disabled) { cursor: pointer; }
   .navigation a { gap: 6px; padding-inline: 8px; font-size: 14px; }
   .navigation .nav-icon { width: 12px; height: 12px; }
   .closing-footer > .button { flex: 1 0 100%; }
-  .operation-flow .panel, .sales-layout .panel { padding: 15px; }
+  .operation-flow .panel, .two-column-layout .panel { padding: 15px; }
   .inventory-table :is(th, td) { padding-inline: 4px; font-size: 13px; }
 }
 .access-layout { min-height: 100vh; display: grid; grid-template-columns: minmax(360px, 2fr) minmax(0, 3fr); background: white; }
