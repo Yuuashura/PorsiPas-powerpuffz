@@ -4,7 +4,7 @@ import { catalogCode, normalizeCatalogCode } from "../shared/catalog";
 import { isStockGrams, MAX_STOCK_NOTE_LENGTH, type StockAdjustment } from "../shared/inventory";
 import { isOperationId, sendOperationResult } from "./http";
 import { adjustMaterialStock, readInventory, readMaterials, registerMaterial } from "./inventory";
-import { workspaceId } from "./workspace";
+import { operationMode, workspaceId } from "./workspace";
 
 export function mountInventoryRoutes(api: Router, pool: Pool) {
   api.get("/inventory", async (_request, response) => {
@@ -16,16 +16,32 @@ export function mountInventoryRoutes(api: Router, pool: Pool) {
   });
 
   api.post("/inventory/materials", async (request, response) => {
-    const { name: submittedName, code: submittedCode, stockGrams } = request.body ?? {};
+    const { name: submittedName, code: submittedCode, stockGrams, costPerKgIdr } = request.body ?? {};
     const name = typeof submittedName === "string" ? submittedName.trim() : "";
     const code = normalizeCatalogCode(submittedCode);
     if (!catalogCode.test(code) || !name || name.length > 80 || !isStockGrams(stockGrams)) {
       return response.status(400).json({ message: "Isi kode, nama, dan stok awal dalam gram utuh." });
     }
-    if (!await registerMaterial(pool, workspaceId(response), { code, name, stockGrams })) {
+    const planning = operationMode(response) === "planning";
+    if (planning && !isStockGrams(costPerKgIdr)) {
+      return response.status(400).json({ message: "Masukkan harga bahan per kg dalam rupiah utuh." });
+    }
+    if (!await registerMaterial(pool, workspaceId(response), { code, name, stockGrams, costPerKgIdr: planning ? costPerKgIdr : null })) {
       return response.status(409).json({ message: "Kode bahan sudah digunakan." });
     }
     return response.status(201).json({ code });
+  });
+
+  api.put("/inventory/materials/:code/price", async (request, response) => {
+    if (operationMode(response) !== "planning") return response.status(404).json({ message: "Halaman API tidak ditemukan." });
+    const costPerKgIdr: unknown = request.body?.costPerKgIdr;
+    if (!isStockGrams(costPerKgIdr)) return response.status(400).json({ message: "Harga per kg harus berupa rupiah utuh." });
+    const updated = await pool.query(
+      "UPDATE materials SET cost_per_kg_idr = $3 WHERE bakery_id = $1 AND code = $2",
+      [workspaceId(response), request.params.code, costPerKgIdr],
+    );
+    if (!updated.rowCount) return response.status(404).json({ message: "Bahan tidak ditemukan." });
+    return response.json({ costPerKgIdr });
   });
 
   api.post("/inventory/adjustments", async (request, response) => {

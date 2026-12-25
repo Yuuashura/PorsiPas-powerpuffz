@@ -11,6 +11,7 @@ import { ProductPage } from "./features/catalog/product-page";
 import { Dashboard } from "./features/dashboard/dashboard";
 import { DryingPage } from "./features/drying/drying-page";
 import { InventoryPage } from "./features/inventory/inventory-page";
+import { PlanningWorkspace } from "./features/planning-flow/planning-workspace";
 import { ProductionPage } from "./features/production/production-page";
 import { ReportsPage } from "./features/reports/reports-page";
 import { AccessPage } from "./features/workspace/access-page";
@@ -84,12 +85,13 @@ function WorkspaceGate() {
   }, [reloadSession]);
 
   if (error || workspace === undefined) return <PageState error={error} retry={reloadSession} />;
-  if (!workspace) return <AccessPage onSignedIn={(creating) => {
+  if (!workspace) return <AccessPage key={location.key} onSignedIn={() => {
     reloadSession();
-    navigate(creating ? "/pengaturan" : accessRoute ? "/" : `${location.pathname}${location.search}`, { replace: true });
+    navigate(accessRoute ? "/" : `${location.pathname}${location.search}`, { replace: true });
   }} />;
   if (accessRoute) return <Navigate to="/" replace />;
-  return <WorkspaceApp key={workspace.bakeryId} workspace={workspace} onSessionChange={reloadSession} onLogout={() => {
+  const WorkspaceView = workspace.operationMode === "planning" ? PlanningWorkspace : WorkspaceApp;
+  return <WorkspaceView key={workspace.bakeryId} workspace={workspace} onSessionChange={reloadSession} onLogout={() => {
     reloadSession();
     navigate("/masuk", { replace: true });
   }} />;

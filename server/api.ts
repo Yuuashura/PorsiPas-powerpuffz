@@ -5,9 +5,10 @@ import { mountCatalog } from "./catalog";
 import { confirmDrying, readDrying } from "./drying";
 import { isBusinessDate, sendOperationResult } from "./http";
 import { mountInventoryRoutes } from "./inventory-routes";
+import { mountPlanningFlow } from "./planning-flow/routes";
 import { readProductionReport } from "./reports";
 import { mountShiftRoutes } from "./shift-routes";
-import { mountBakeryProfile, mountWorkspaceAccess, workspaceId } from "./workspace";
+import { mountBakeryProfile, mountWorkspaceAccess, operationMode, workspaceId } from "./workspace";
 
 const handleApiError: ErrorRequestHandler = (error, _request, response, next) => {
   if (response.headersSent) return next(error);
@@ -25,9 +26,17 @@ export function createApi(pool: Pool) {
   api.use(express.json({ limit: "64kb" }));
   mountWorkspaceAccess(api, pool);
   mountBakeryProfile(api, pool);
+  mountInventoryRoutes(api, pool);
+
+  const planning = express.Router();
+  mountPlanningFlow(planning, pool);
+  planning.use((_request, response) => response.status(404).json({ message: "Halaman API tidak ditemukan." }));
+  api.use((request, response, next) => {
+    if (operationMode(response) === "planning") return planning(request, response, next);
+    next();
+  });
   mountCatalog(api, pool);
   mountShiftRoutes(api, pool);
-  mountInventoryRoutes(api, pool);
 
   api.get("/drying", async (_request, response) => {
     response.json(await readDrying(pool, workspaceId(response)));

@@ -7,7 +7,7 @@ import { workspaceId } from "./workspace";
 export const productFields = `p.code, p.name, p.kind, p.variety,
   p.photo_index AS "photoIndex", p.photo_data AS "photoData"`;
 
-function validPhoto(value: unknown): value is string {
+export function validPhoto(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 705_000) return false;
   const match = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
   if (!match) return false;

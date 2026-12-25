@@ -6,6 +6,7 @@ const dateFormatter = new Intl.DateTimeFormat("id-ID", {
   timeZone: "UTC",
 });
 export const formatNumber = (value: number) => numberFormatter.format(value);
+export const formatMoney = (value: number) => `Rp${formatNumber(value)}`;
 export const formatDate = (isoDay: string) => dateFormatter.format(new Date(isoDay));
 
 export function formatDryingResult(batch: DryingBatch) {

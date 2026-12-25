@@ -1,0 +1,276 @@
+import { useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  allocatedUnits, closingActions, summarizeClosing,
+  type Allocation, type ClosingAction, type ClosingData, type ClosingItem,
+} from "../../../../shared/closing";
+import { PageState } from "../../../components/page-state";
+import { ProductIdentity } from "../../../components/product-identity";
+import { apiRequest, useApiData } from "../../../lib/api";
+import { formatMoney, formatNumber } from "../../../lib/format";
+import { useOperationWrite } from "../operations/use-operation-day";
+import { MaterialUsage } from "../material-usage";
+
+const dailyCounts = [
+  { key: "morningUnits", label: "Stok pagi", detail: "layak jual" },
+  { key: "producedUnits", label: "Produksi aktual", detail: "selesai dibuat" },
+  { key: "soldUnits", label: "Terjual", detail: "selama hari ini" },
+  { key: "remainingUnits", label: "Sisa fisik", detail: "untuk dipilah" },
+] as const;
+
+function DailyCounts({ items }: { items: ClosingItem[] }) {
+  return (
+    <dl className="panel closing-counts" aria-label="Ringkasan hari operasional">
+      {dailyCounts.map(({ key, label, detail }) => (
+        <div key={key}>
+          <dt>{label}</dt>
+          <dd>{formatNumber(items.reduce((total, item) => total + item[key], 0))} roti</dd>
+          <dd className="muted">{detail}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function ClosingSummary({ units, wasteCostIdr }: ReturnType<typeof summarizeClosing>) {
+  return (
+    <aside className="panel closing-summary" aria-labelledby="closing-summary-title">
+      <h2 id="closing-summary-title">Sisa hari ini</h2>
+      <dl>
+        {closingActions.map(({ key, summary }) => (
+          <div key={key} data-action={key}><dt>{summary}</dt><dd>{formatNumber(units[key])} roti</dd></div>
+        ))}
+      </dl>
+      <p className="muted">Biaya bahan yang terbuang</p>
+      <strong>{wasteCostIdr === null ? "Biaya belum lengkap" : formatMoney(wasteCostIdr)}</strong>
+      <p className="muted">{formatNumber(units.discarded)} roti dicatat sebagai dibuang.</p>
+      {units.processed > 0 && <p className="muted">Catat hasil sesuai satuan produk setelah pengolahan selesai.</p>}
+    </aside>
+  );
+}
+
+function AllocationRow({ item, allocation, closed, targets, targetCode, onChange, onTargetChange }: {
+  item: ClosingItem;
+  allocation: Allocation;
+  closed: boolean;
+  targets: ClosingData["targets"];
+  targetCode: string;
+  onChange: (productCode: string, action: ClosingAction, units: number) => void;
+  onTargetChange: (productCode: string, targetCode: string) => void;
+}) {
+  const { product, remainingUnits } = item;
+  const over = allocatedUnits(allocation) > remainingUnits;
+  const helpId = `remaining-${product.code}`;
+
+  return (
+    <tr role="row">
+      <th scope="row" role="rowheader">
+        <ProductIdentity product={product} />
+      </th>
+      <td className="closing-remaining" id={helpId} role="cell">
+        <span>{formatNumber(remainingUnits)}</span><span className="closing-mobile-label"> roti sisa</span>
+        {over && <small className="allocation-error">Melebihi sisa</small>}
+      </td>
+      {closingActions.map(({ key, label }) => (
+        <td key={key} data-action={key} role="cell">
+          {closed ? (
+            <><span className="closing-mobile-label">{label}</span><span>{formatNumber(allocation[key])}</span></>
+          ) : (
+            <label>
+              <span className="closing-mobile-label">{label}</span>
+              <input
+                aria-label={`${label} ${product.name}`} aria-describedby={helpId}
+                type="number" inputMode="numeric" min={0} max={remainingUnits} step={1}
+                value={allocation[key] || ""} placeholder="0"
+                onChange={(event) => onChange(product.code, key, event.target.valueAsNumber || 0)}
+              />
+            </label>
+          )}
+          {key === "processed" && allocation.processed > 0 && (
+            closed ? <small>{targets.find(({ code }) => code === targetCode)?.name ?? targetCode}</small> : (
+              <label className="stacked-field allocation-target">
+                <span>Tujuan olahan</span>
+                <select aria-label={`Tujuan olahan ${product.name}`} value={targetCode} required
+                  onChange={(event) => onTargetChange(product.code, event.target.value)}>
+                  <option value="">Pilih produk</option>
+                  {targets.map(({ code, name, unit }) => <option key={code} value={code}>{name} ({unit})</option>)}
+                </select>
+              </label>
+            )
+          )}
+        </td>
+      ))}
+    </tr>
+  );
+}
+
+function ClosingForm({ day, reload, onNextDay }: { day: ClosingData; reload: () => void; onNextDay: () => void }) {
+  const navigate = useNavigate();
+  const confirmation = useRef<HTMLDialogElement>(null);
+  const [allocations, setAllocations] = useState<Record<string, Allocation>>(() =>
+    Object.fromEntries(day.items.map((item) => [item.product.code, item.allocation ?? {
+      stored: 0, processed: 0, redirected: 0, discarded: 0,
+    }])),
+  );
+  const [targets, setTargets] = useState(() =>
+    Object.fromEntries(day.items.map(({ product, targetCode }) => [product.code, targetCode ?? ""])));
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState("");
+  const remaining = day.items.reduce((total, item) => total + item.remainingUnits, 0);
+  const { units, wasteCostIdr } = summarizeClosing(day.items, allocations);
+  const ready = day.items.every(({ product, remainingUnits }) => {
+    const allocation = allocations[product.code];
+    return allocatedUnits(allocation) === remainingUnits
+      && closingActions.every(({ key }) => Number.isInteger(allocation[key]) && allocation[key] >= 0)
+      && (allocation.processed === 0 || Boolean(targets[product.code]));
+  });
+  const needsProcessing = units.processed > 0;
+  const dryingPath = `/roti-kering?tanggal=${day.businessDate}`;
+
+  function update(productCode: string, action: ClosingAction, count: number) {
+    setAllocations((current) => ({
+      ...current,
+      [productCode]: { ...current[productCode], [action]: count },
+    }));
+  }
+
+  async function submit() {
+    if (!ready || day.closed || sending) return;
+    setSending(true);
+    setError("");
+    try {
+      const result = await apiRequest<{ processedUnits: number }>(`/api/closing/${day.businessDate}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          selections: day.items.map(({ product }) => ({
+            productCode: product.code, allocation: allocations[product.code], targetCode: targets[product.code] || null,
+          })),
+        }),
+      });
+      if (result.processedUnits > 0) navigate(dryingPath);
+      else reload();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Pemilahan belum dapat disimpan.");
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <>
+      <DailyCounts items={day.items} />
+      <form className="closing-form" onSubmit={(event) => {
+        event.preventDefault();
+        if (ready && !day.closed && !sending) confirmation.current?.showModal();
+      }} aria-busy={sending}>
+        <div className="closing-layout">
+          <section className="panel closing-allocation" aria-labelledby="closing-allocation-title">
+            <h2 id="closing-allocation-title">Pilah roti yang tidak laku</h2>
+            {remaining > 0 ? (
+              <fieldset disabled={sending}>
+                <table className="allocation-table" role="table" aria-labelledby="closing-allocation-title">
+                  <thead role="rowgroup">
+                    <tr>
+                      <th scope="col">Produk</th><th scope="col">Sisa</th>
+                      {closingActions.map(({ key, label }) => <th key={key} scope="col">{label}</th>)}
+                    </tr>
+                  </thead>
+                  <tbody role="rowgroup">
+                    {day.items.filter((item) => item.remainingUnits > 0).map((item) => (
+                      <AllocationRow key={item.product.code} item={item} allocation={allocations[item.product.code]}
+                        closed={day.closed} targets={day.targets} targetCode={targets[item.product.code]} onChange={update}
+                        onTargetChange={(code, target) => setTargets((current) => ({ ...current, [code]: target }))} />
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr>
+                      <th scope="row">Total</th><td>{formatNumber(remaining)}</td>
+                      {closingActions.map(({ key }) => <td key={key} data-action={key}>{formatNumber(units[key])}</td>)}
+                    </tr>
+                  </tfoot>
+                </table>
+              </fieldset>
+            ) : <p className="closing-no-surplus muted">Semua roti habis terjual.</p>}
+            <div className={`notice${ready ? " notice--success" : ""}`} role="status">
+              <h3>{day.closed ? "Hari sudah ditutup" : `${formatNumber(allocatedUnits(units))} dari ${formatNumber(remaining)} roti sudah dipilah`}</h3>
+              <p>{ready && units.stored > 0 ? "Roti yang disimpan akan diperiksa kembali besok pagi."
+                : ready ? "Pemilahan lengkap." : "Samakan jumlah pilihan dengan sisa tiap produk dan pilih tujuan olah."}</p>
+              {!day.closed && needsProcessing && !day.targets.length && <Link to="/produk/tambah">Daftarkan produk olahan</Link>}
+            </div>
+          </section>
+          <ClosingSummary units={units} wasteCostIdr={day.closed ? day.wasteCostIdr ?? null : wasteCostIdr} />
+        </div>
+        <MaterialUsage items={day.materialUsage} />
+        {error && <div className="notice notice--error" role="alert">
+          <p>{error}</p>
+          <button className="text-action" type="button" onClick={() => { setError(""); reload(); }}>Muat ulang data</button>
+        </div>}
+        <div className="closing-footer">
+          <Link className="button button--outline" to="/penjualan">Kembali ke penjualan</Link>
+          {day.closed ? needsProcessing && <Link className="button button--primary" to={dryingPath}>Buka pengolahan</Link> : (
+            <button className="button button--primary" type="submit" disabled={!ready || sending}>
+              {sending ? "Menyimpan…" : needsProcessing ? "Simpan dan buka pengolahan" : "Simpan dan tutup hari"}
+            </button>
+          )}
+          {day.closed && <NextDayButton date={day.businessDate} onNextDay={onNextDay} />}
+        </div>
+      </form>
+      <dialog ref={confirmation} className="panel closing-dialog" aria-labelledby="close-confirmation-title">
+        <h2 id="close-confirmation-title">Tutup hari ini?</h2>
+        <p>Rencana yang tersisa akan ditutup. Hasil olahan dapat dicatat setelah pengolahan selesai.</p>
+        <div className="closing-footer">
+          <button className="button button--outline" type="button" onClick={() => confirmation.current?.close()}>Tinjau kembali</button>
+          <button className="button button--primary" type="button" onClick={() => { confirmation.current?.close(); void submit(); }}>
+            Konfirmasi tutup hari
+          </button>
+        </div>
+      </dialog>
+    </>
+  );
+}
+
+function NextDayButton({ date, onNextDay }: { date: string; onNextDay: () => void }) {
+  const navigate = useNavigate();
+  const { save, sending, error } = useOperationWrite(date);
+
+  async function open() {
+    if (await save("next")) {
+      onNextDay();
+      navigate("/stok-pagi");
+    }
+  }
+
+  return (
+    <>
+      <button className="button button--outline" type="button" disabled={sending} onClick={open}>
+        {sending ? "Membuka hari…" : "Mulai hari berikutnya"}
+      </button>
+      {error && <p className="notice notice--error" role="alert">{error}</p>}
+    </>
+  );
+}
+
+export function ClosingPage({ onNextDay }: { onNextDay: () => void }) {
+  const { data, error, reload } = useApiData<ClosingData | null>("/api/closing");
+  return (
+    <>
+      <header className="page-heading closing-heading">
+        <div>
+          <h1>Tutup hari</h1>
+          <p>Cocokkan sisa fisik dan tentukan perlakuan untuk masing-masing produk.</p>
+        </div>
+      </header>
+      {error || data === undefined ? <PageState error={error} retry={reload} /> : !data ? (
+        <p className="state-panel">Belum ada data operasional untuk ditutup.</p>
+      ) : !data.closed && data.items.some((item) => !item.morningConfirmed) ? (
+        <div className="state-panel">
+          <h2>Konfirmasi stok pagi sebelum menutup hari</h2>
+          <Link className="button button--primary" to="/stok-pagi">Periksa stok pagi</Link>
+        </div>
+      ) : (
+        <ClosingForm key={`${data.businessDate}-${data.closed}`} day={data} reload={reload} onNextDay={onNextDay} />
+      )}
+    </>
+  );
+}

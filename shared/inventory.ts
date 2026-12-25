@@ -7,7 +7,10 @@ export type MaterialStock = {
   code: string;
   name: string;
   stockGrams: number;
+  costPerKgIdr?: number | null;
 };
+
+export type PricedMaterial = MaterialStock & { costPerKgIdr: number };
 
 export type AdjustmentKind = "receipt" | "correction";
 
