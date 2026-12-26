@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  allocatedUnits, closingActions, summarizeClosing,
+  allocatedUnits, closingActions, emptyAllocation, isClosingAllocation, summarizeClosing,
   type Allocation, type ClosingAction, type ClosingData, type ClosingItem,
 } from "../../../../shared/closing";
 import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
@@ -138,10 +138,7 @@ function ClosingForm({ day, reload, onNextDay }: { day: ClosingData; reload: () 
   const navigate = useNavigate();
   const confirm = useConfirmAction();
   const [allocations, setAllocations] = useState<Record<string, Allocation>>(() =>
-    Object.fromEntries(day.items.map((item) => [item.product.code, item.allocation ?? {
-      stored: 0, processed: 0, redirected: 0, discarded: 0,
-    }])),
-  );
+    Object.fromEntries(day.items.map(({ product, allocation }) => [product.code, allocation ?? emptyAllocation()])));
   const [targets, setTargets] = useState(() =>
     Object.fromEntries(day.items.map(({ product, targetCode }) => [product.code, targetCode ?? ""])));
   const { send, sending, error, clearError } = useJsonAction();
@@ -149,8 +146,7 @@ function ClosingForm({ day, reload, onNextDay }: { day: ClosingData; reload: () 
   const { units, wasteCostIdr } = summarizeClosing(day.items, allocations);
   const ready = day.items.every(({ product, remainingUnits }) => {
     const allocation = allocations[product.code];
-    return allocatedUnits(allocation) === remainingUnits
-      && closingActions.every(({ key }) => Number.isInteger(allocation[key]) && allocation[key] >= 0)
+    return isClosingAllocation(allocation) && allocatedUnits(allocation) === remainingUnits
       && (allocation.processed === 0 || Boolean(targets[product.code]));
   });
   const needsProcessing = units.processed > 0;

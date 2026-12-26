@@ -30,12 +30,14 @@ export type ProductionDay = {
 
 export type MaterialAmounts = Record<string, number>;
 
+export function remainingPlanTrays(plan: ProductionPlan) {
+  return Math.max(0, plan.plannedTrays - plan.usedTrays);
+}
+
 export function productionBalance(plan: ProductionPlan, unitsPerTray: number, producedUnits: number) {
   const plannedUnits = plan.plannedTrays * unitsPerTray;
-  const remainingTrays = Math.max(0, plan.plannedTrays - plan.usedTrays);
   return {
-    plannedUnits,
-    remainingTrays,
+    remainingTrays: remainingPlanTrays(plan),
     remainingUnits: Math.max(0, plannedUnits - producedUnits),
   };
 }

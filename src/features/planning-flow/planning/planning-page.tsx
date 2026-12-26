@@ -8,10 +8,9 @@ import type { ProductionDay, ProductionProduct } from "../../../../shared/produc
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { PageState } from "../../../components/page-state";
 import { ProductPicker } from "../../../components/product-picker";
-import { useApiData } from "../../../lib/api";
 import { formatNumber } from "../../../lib/format";
-import { useMaterialStockRefresh } from "../../../lib/material-stock-change";
 import { useOperationWrite } from "../operations/use-operation-day";
+import { useProductionDay } from "../production/use-production-day";
 import { PlanAlternative, PlanMaterials } from "./plan-materials";
 
 function ProductChoices({ product, trays, disabled, choose }: {
@@ -188,8 +187,7 @@ function PlanEditor({ day, productCode, pending, onInventoryVisit, clearPending,
 export function PlanningPage({ onSaved, pending, onInventoryVisit, clearPending }: {
   onSaved: () => void; pending: PendingPlan | null; onInventoryVisit: (plan: PendingPlan) => void; clearPending: () => void;
 }) {
-  const { data, error, reload } = useApiData<ProductionDay | null>("/api/production");
-  useMaterialStockRefresh(reload);
+  const { data, error, reload } = useProductionDay();
   const [search] = useSearchParams();
   const productCode = search.get("produk");
   return (

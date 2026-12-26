@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from "pg";
 import {
-  estimateStageCost, productionBalance,
+  estimateStageCost, remainingPlanTrays,
   type MaterialAmounts, type ProductionDay, type ProductionPlan, type RecipeMaterial,
 } from "../../shared/production";
 import { dayError, withLockedDay } from "./day-transaction";
@@ -146,7 +146,7 @@ export function confirmProductionStage(pool: Pool, bakeryId: string, date: strin
     const plan = plans.find(({ productCode }) => productCode === stage.productCode);
     if (!product || !plan) return dayError(404, "Rencana produksi tidak ditemukan.");
     if (!product.morningConfirmed) return dayError(409, "Konfirmasi stok pagi sebelum mencatat produksi.");
-    const { remainingTrays } = productionBalance(plan, product.unitsPerTray, product.producedUnits);
+    const remainingTrays = remainingPlanTrays(plan);
     if (plan.closed || stage.trays > remainingTrays) {
       return dayError(409, "Loyang tahap ini melebihi sisa rencana atau rencana sudah ditutup.");
     }

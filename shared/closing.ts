@@ -1,6 +1,7 @@
 import type { Product } from "./contracts";
 import { takeFifo, type BreadLot } from "./bread-stock";
 import type { ProcessedStock } from "./processed-stock";
+import { isRecordedUnitCount } from "./shifts";
 
 export const closingActions = [
   { key: "stored", label: "Simpan", summary: "Simpan untuk besok" },
@@ -35,36 +36,44 @@ export type ClosingData = {
 
 export type ClosingSelection = { productCode: string; allocation: Allocation; targetCode: string | null };
 
+export function emptyAllocation(): Allocation {
+  return { stored: 0, processed: 0, redirected: 0, discarded: 0 };
+}
+
+export function isClosingAllocation(value: unknown): value is Allocation {
+  return typeof value === "object" && value !== null
+    && closingActions.every(({ key }) => isRecordedUnitCount(Reflect.get(value, key)));
+}
+
 export function allocatedUnits(allocation: Allocation) {
   return closingActions.reduce((total, { key }) => total + allocation[key], 0);
 }
 
+function estimateDiscardedCost({ lots, unitCostIdr }: ClosingItem, discardedUnits: number) {
+  if (discardedUnits <= 0) return 0;
+  if (!lots?.length) return unitCostIdr === null ? null : unitCostIdr * discardedUnits;
+
+  let costIdr = 0;
+  let countedUnits = 0;
+  for (const { lotId, units } of takeFifo(lots, discardedUnits)) {
+    const lotCostIdr = lots.find(({ id }) => id === lotId)?.unitCostIdr;
+    if (lotCostIdr == null) return null;
+    costIdr += lotCostIdr * units;
+    countedUnits += units;
+  }
+  return countedUnits === discardedUnits ? costIdr : null;
+}
+
 export function summarizeClosing(items: ClosingItem[], allocations: Record<string, Allocation>) {
-  const units: Allocation = { stored: 0, processed: 0, redirected: 0, discarded: 0 };
+  const units = emptyAllocation();
   let wasteCostIdr: number | null = 0;
 
-  for (const { product, unitCostIdr, lots } of items) {
-    const allocation = allocations[product.code];
+  for (const item of items) {
+    const allocation = allocations[item.product.code];
     for (const { key } of closingActions) units[key] += allocation[key];
-    if (allocation.discarded > 0 && wasteCostIdr !== null) {
-      if (!lots?.length) {
-        wasteCostIdr = unitCostIdr === null ? null : wasteCostIdr + allocation.discarded * unitCostIdr;
-        continue;
-      }
-      const portions = takeFifo(lots, allocation.discarded);
-      if (portions.reduce((sum, portion) => sum + portion.units, 0) !== allocation.discarded) {
-        wasteCostIdr = null;
-        continue;
-      }
-      for (const portion of portions) {
-        const cost = lots.find(({ id }) => id === portion.lotId)?.unitCostIdr;
-        if (cost === undefined || cost === null) {
-          wasteCostIdr = null;
-          break;
-        }
-        wasteCostIdr += cost * portion.units;
-      }
-    }
+    if (wasteCostIdr === null) continue;
+    const productWasteCostIdr = estimateDiscardedCost(item, allocation.discarded);
+    wasteCostIdr = productWasteCostIdr === null ? null : wasteCostIdr + productWasteCostIdr;
   }
 
   return { units, wasteCostIdr };

@@ -1,15 +1,14 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { productionBalance, type ProductionDay, type ProductionProduct } from "../../../../shared/production";
+import { productionBalance, remainingPlanTrays, type ProductionDay, type ProductionProduct } from "../../../../shared/production";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
 import { ProductPicker } from "../../../components/product-picker";
-import { useApiData } from "../../../lib/api";
 import { formatNumber } from "../../../lib/format";
-import { useMaterialStockRefresh } from "../../../lib/material-stock-change";
 import { useOperationWrite } from "../operations/use-operation-day";
 import { StageForm } from "./stage-form";
+import { useProductionDay } from "./use-production-day";
 
 function ClosePlan({ product, date, remaining, onSaved }: {
   product: ProductionProduct; date: string; remaining: number; onSaved: (message: string) => void;
@@ -69,14 +68,14 @@ function ProductionEditor({ day, product, onSaved }: {
 
 function ProductionWorkspace({ day, refresh, productCode }: { day: ProductionDay; refresh: () => void; productCode: string | null }) {
   const [selectedCode, setSelectedCode] = useState(productCode ?? day.products.find(({ plan }) =>
-    plan && !plan.closed && plan.usedTrays < plan.plannedTrays)?.code ?? day.products[0].code);
+    plan && !plan.closed && remainingPlanTrays(plan) > 0)?.code ?? day.products[0].code);
   const [message, setMessage] = useState("");
   const product = day.products.find(({ code }) => code === selectedCode) ?? day.products[0];
   const totals = day.products.reduce((sum, item) => ({
     planned: sum.planned + (item.plan?.plannedTrays ?? 0) * item.unitsPerTray,
     confirmed: sum.confirmed + item.producedUnits,
     pending: sum.pending + (item.plan && !item.plan.closed && !day.closed
-      ? Math.max(0, item.plan.plannedTrays - item.plan.usedTrays) * item.unitsPerTray : 0),
+      ? remainingPlanTrays(item.plan) * item.unitsPerTray : 0),
   }), { planned: 0, confirmed: 0, pending: 0 });
 
   return (
@@ -100,7 +99,7 @@ function ProductionWorkspace({ day, refresh, productCode }: { day: ProductionDay
                     onSelect={(code) => { setSelectedCode(code); setMessage(""); }} /></th>
                   <td>{item.plan ? formatNumber(item.plan.plannedTrays * item.unitsPerTray) : "—"}</td>
                   <td>{formatNumber(item.producedUnits)}</td>
-                  <td>{item.plan?.closed || day.closed ? "Ditutup" : item.plan ? formatNumber(Math.max(0, item.plan.plannedTrays - item.plan.usedTrays)) : "—"}</td>
+                  <td>{item.plan?.closed || day.closed ? "Ditutup" : item.plan ? formatNumber(remainingPlanTrays(item.plan)) : "—"}</td>
                 </tr>
               ))}
             </tbody>
@@ -130,8 +129,7 @@ function ProductionWorkspace({ day, refresh, productCode }: { day: ProductionDay
 }
 
 export function ProductionPage({ onSaved }: { onSaved: () => void }) {
-  const { data, error, reload } = useApiData<ProductionDay | null>("/api/production");
-  useMaterialStockRefresh(reload);
+  const { data, error, reload } = useProductionDay();
   const [search] = useSearchParams();
   const code = search.get("produk");
   return (
