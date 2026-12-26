@@ -2,6 +2,7 @@ import { useRef, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { MAX_STOCK_GRAMS, type MaterialStock } from "../../../shared/inventory";
 import type { ProductionDashboard, ShiftEnding, ShiftInfo, ShiftSubmission } from "../../../shared/shifts";
+import { useConfirmAction } from "../../components/action-confirmation";
 import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
 import { QuantityField } from "../../components/quantity-field";
@@ -31,6 +32,7 @@ function UsageFields({ materials }: { materials: MaterialStock[] }) {
 function ShiftForm({ dashboard, shift, ending, materials, reload }: {
   dashboard: ProductionDashboard; shift: ShiftInfo; ending: ShiftEnding; materials: MaterialStock[]; reload: () => void;
 }) {
+  const confirm = useConfirmAction();
   const { send, sending, error } = useJsonAction();
   const requestId = useRef<string>(null);
   const navigate = useNavigate();
@@ -50,9 +52,17 @@ function ShiftForm({ dashboard, shift, ending, materials, reload }: {
       }),
       usage: materials.map(({ code }) => ({ materialCode: code, usedGrams: Number(formFields.get(usageFieldName(code))) })),
     };
+    if (!await confirm({
+      title: isDayClosing ? "Tutup hari produksi?" : `Akhiri shift ${shift.shiftNumber}?`,
+      description: isDayClosing ? "Hasil hitung stok dan pemakaian bahan akan disimpan. Sisa roti masuk antrean olahan."
+        : "Hitungan stok dan pilihan roti yang akan diolah akan disimpan untuk serah terima.",
+      confirmLabel: isDayClosing ? "Konfirmasi tutup hari" : "Konfirmasi ganti shift",
+    })) return;
     if (await send(`/api/shifts/${dashboard.businessDate}/${shift.shiftNumber}/end`, submission)) {
       reload();
-      navigate(isDayClosing ? `/laporan?date=${dashboard.businessDate}` : "/");
+      navigate(isDayClosing ? `/laporan?date=${dashboard.businessDate}` : "/", {
+        state: { successMessage: isDayClosing ? "Hari produksi berhasil ditutup." : "Serah terima shift tersimpan." },
+      });
     }
   }
 

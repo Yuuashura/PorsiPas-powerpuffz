@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { ProcessedBatch, ProcessedStock, ProcessedStockData } from "../../../shared/processed-stock";
 import { MAX_RECORDED_UNIT_COUNT } from "../../../shared/shifts";
+import { useConfirmAction } from "../../components/action-confirmation";
 import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
 import { QuantityField } from "../../components/quantity-field";
@@ -10,6 +11,7 @@ import { formatDate, formatNumber } from "../../lib/format";
 import { useJsonAction } from "../../lib/use-json-action";
 
 function BatchCard({ batch, onSaved }: { batch: ProcessedBatch; onSaved: (message: string) => void }) {
+  const confirm = useConfirmAction();
   const { send, sending, error } = useJsonAction();
   return (
     <section className="panel operation-editor">
@@ -21,6 +23,11 @@ function BatchCard({ batch, onSaved }: { batch: ProcessedBatch; onSaved: (messag
         <form className="operation-editor" onSubmit={async (event) => {
           event.preventDefault();
           const outputUnits = Number(new FormData(event.currentTarget).get("output"));
+          if (!await confirm({
+            title: `Konfirmasi hasil ${batch.productName}?`,
+            description: `${formatNumber(outputUnits)} ${batch.unit} akan dicatat sebagai hasil olahan dan masuk stok.`,
+            confirmLabel: "Konfirmasi hasil",
+          })) return;
           if (await send(`/api/drying/${encodeURIComponent(batch.id)}/confirm`, { outputUnits })) {
             onSaved(`Hasil ${batch.productName} tersimpan.`);
           }

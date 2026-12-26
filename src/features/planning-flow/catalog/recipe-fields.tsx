@@ -1,13 +1,30 @@
 import { estimateRecipeCostIdr, type RecipeLine } from "../../../../shared/catalog";
 import type { PricedMaterial } from "../../../../shared/inventory";
+import { useState } from "react";
+import { useConfirmAction } from "../../../components/action-confirmation";
 import { formatMoney, formatNumber } from "../../../lib/format";
 import { Link } from "react-router-dom";
 
 export function RecipeFields({ recipe, materials, unitsPerTray, change }: {
   recipe: RecipeLine[]; materials: PricedMaterial[]; unitsPerTray: number; change: (recipe: RecipeLine[]) => void;
 }) {
+  const confirm = useConfirmAction();
+  const [message, setMessage] = useState("");
   const available = materials.filter(({ code }) => !recipe.some((line) => line.materialCode === code));
   const total = estimateRecipeCostIdr(recipe, materials);
+
+  async function removeIngredient(index: number) {
+    const material = materials.find(({ code }) => code === recipe[index].materialCode);
+    if (!await confirm({
+      title: material ? `Hapus ${material.name} dari resep?` : "Hapus baris bahan ini?",
+      description: "Simpan produk untuk menerapkan perubahan pada resep.",
+      confirmLabel: "Hapus baris",
+      destructive: true,
+    })) return;
+    change(recipe.filter((_item, position) => index !== position));
+    setMessage("Baris bahan dihapus dari formulir. Simpan produk untuk menerapkan perubahan.");
+  }
+
   return (
     <section className="panel operation-editor">
       <h2>Resep per loyang</h2>
@@ -31,10 +48,11 @@ export function RecipeFields({ recipe, materials, unitsPerTray, change }: {
             </label>
             {line.materialCode === "" && <small className="muted">Pilih bahan dulu.</small>}
             <button className="button button--outline" type="button" aria-label={`Hapus bahan ${index + 1}`}
-              onClick={() => change(recipe.filter((_item, position) => index !== position))}>Hapus</button>
+              onClick={() => void removeIngredient(index)}>Hapus</button>
           </li>
         ))}
       </ul>}
+      {message && <p className="notice notice--success" role="status">{message}</p>}
       <div className="catalog-filters">
         <button className="button button--outline" type="button"
           disabled={!available.length || recipe.some(({ materialCode }) => !materialCode) || recipe.length >= 40}

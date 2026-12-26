@@ -1,13 +1,15 @@
-import { useRef, useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   allocatedUnits, closingActions, summarizeClosing,
   type Allocation, type ClosingAction, type ClosingData, type ClosingItem,
 } from "../../../../shared/closing";
+import { useConfirmAction } from "../../../components/action-confirmation";
 import { PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
-import { apiRequest, useApiData } from "../../../lib/api";
+import { useApiData } from "../../../lib/api";
 import { formatMoney, formatNumber } from "../../../lib/format";
+import { useJsonAction } from "../../../lib/use-json-action";
 import { useOperationWrite } from "../operations/use-operation-day";
 import { MaterialUsage } from "../material-usage";
 
@@ -49,14 +51,11 @@ function ClosingSummary({ units, wasteCostIdr }: ReturnType<typeof summarizeClos
   );
 }
 
-function AllocationRow({ item, allocation, closed, targets, targetCode, onChange, onTargetChange }: {
+function AllocationRow({ item, allocation, closed, onChange }: {
   item: ClosingItem;
   allocation: Allocation;
   closed: boolean;
-  targets: ClosingData["targets"];
-  targetCode: string;
   onChange: (productCode: string, action: ClosingAction, units: number) => void;
-  onTargetChange: (productCode: string, targetCode: string) => void;
 }) {
   const { product, remainingUnits } = item;
   const over = allocatedUnits(allocation) > remainingUnits;
@@ -86,27 +85,56 @@ function AllocationRow({ item, allocation, closed, targets, targetCode, onChange
               />
             </label>
           )}
-          {key === "processed" && allocation.processed > 0 && (
-            closed ? <small>{targets.find(({ code }) => code === targetCode)?.name ?? targetCode}</small> : (
-              <label className="stacked-field allocation-target">
-                <span>Tujuan olahan</span>
-                <select aria-label={`Tujuan olahan ${product.name}`} value={targetCode} required
-                  onChange={(event) => onTargetChange(product.code, event.target.value)}>
-                  <option value="">Pilih produk</option>
-                  {targets.map(({ code, name, unit }) => <option key={code} value={code}>{name} ({unit})</option>)}
-                </select>
-              </label>
-            )
-          )}
         </td>
       ))}
     </tr>
   );
 }
 
+function ProcessingTargets({ day, allocations, selectedTargets, onChange }: {
+  day: ClosingData;
+  allocations: Record<string, Allocation>;
+  selectedTargets: Record<string, string>;
+  onChange: (productCode: string, targetCode: string) => void;
+}) {
+  const items = day.items.filter(({ remainingUnits }) => remainingUnits > 0);
+  const isOpen = items.some(({ product }) => allocations[product.code].processed > 0);
+
+  return (
+    <section className="allocation-targets" data-open={isOpen} inert={!isOpen} aria-labelledby="processing-targets-title">
+      <div className="allocation-targets__body">
+        <h3 id="processing-targets-title">Tujuan olahan</h3>
+        <div className="allocation-targets__fields">
+          {items.map(({ product }) => {
+            const targetCode = selectedTargets[product.code];
+            const processedUnits = allocations[product.code].processed;
+            const active = processedUnits > 0;
+            const label = `${product.name} · ${formatNumber(processedUnits)} roti`;
+            return day.closed ? (
+              <div key={product.code} className="allocation-target" data-active={active}>
+                <strong>{label}</strong>
+                <p>{day.targets.find(({ code }) => code === targetCode)?.name ?? targetCode}</p>
+              </div>
+            ) : (
+              <label key={product.code} className="stacked-field allocation-target" data-active={active} inert={!active}>
+                <span>{label}</span>
+                <select aria-label={`Tujuan olahan ${product.name}`} value={targetCode} required={active}
+                  onChange={(event) => onChange(product.code, event.target.value)}>
+                  <option value="">Pilih produk</option>
+                  {day.targets.map(({ code, name, unit }) => <option key={code} value={code}>{name} ({unit})</option>)}
+                </select>
+              </label>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function ClosingForm({ day, reload, onNextDay }: { day: ClosingData; reload: () => void; onNextDay: () => void }) {
   const navigate = useNavigate();
-  const confirmation = useRef<HTMLDialogElement>(null);
+  const confirm = useConfirmAction();
   const [allocations, setAllocations] = useState<Record<string, Allocation>>(() =>
     Object.fromEntries(day.items.map((item) => [item.product.code, item.allocation ?? {
       stored: 0, processed: 0, redirected: 0, discarded: 0,
@@ -114,8 +142,7 @@ function ClosingForm({ day, reload, onNextDay }: { day: ClosingData; reload: () 
   );
   const [targets, setTargets] = useState(() =>
     Object.fromEntries(day.items.map(({ product, targetCode }) => [product.code, targetCode ?? ""])));
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
+  const { send, sending, error, clearError } = useJsonAction();
   const remaining = day.items.reduce((total, item) => total + item.remainingUnits, 0);
   const { units, wasteCostIdr } = summarizeClosing(day.items, allocations);
   const ready = day.items.every(({ product, remainingUnits }) => {
@@ -134,36 +161,29 @@ function ClosingForm({ day, reload, onNextDay }: { day: ClosingData; reload: () 
     }));
   }
 
-  async function submit() {
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
     if (!ready || day.closed || sending) return;
-    setSending(true);
-    setError("");
-    try {
-      const result = await apiRequest<{ processedUnits: number }>(`/api/closing/${day.businessDate}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          selections: day.items.map(({ product }) => ({
-            productCode: product.code, allocation: allocations[product.code], targetCode: targets[product.code] || null,
-          })),
-        }),
-      });
-      if (result.processedUnits > 0) navigate(dryingPath);
-      else reload();
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "Pemilahan belum dapat disimpan.");
-    } finally {
-      setSending(false);
-    }
+    if (!await confirm({
+      title: "Tutup hari ini?",
+      description: "Rencana yang tersisa akan ditutup. Hasil olahan dapat dicatat setelah pengolahan selesai.",
+      confirmLabel: "Konfirmasi tutup hari",
+    })) return;
+    const result = await send<{ processedUnits: number }>(`/api/closing/${day.businessDate}`, {
+      selections: day.items.map(({ product }) => ({
+        productCode: product.code, allocation: allocations[product.code], targetCode: targets[product.code] || null,
+      })),
+    });
+    if (!result) return;
+    if (result.processedUnits > 0) {
+      navigate(dryingPath, { state: { successMessage: "Hari berhasil ditutup. Sisa roti sudah masuk antrean olahan." } });
+    } else reload();
   }
 
   return (
     <>
       <DailyCounts items={day.items} />
-      <form className="closing-form" onSubmit={(event) => {
-        event.preventDefault();
-        if (ready && !day.closed && !sending) confirmation.current?.showModal();
-      }} aria-busy={sending}>
+      <form className="closing-form" onSubmit={submit} aria-busy={sending}>
         <div className="closing-layout">
           <section className="panel closing-allocation" aria-labelledby="closing-allocation-title">
             <h2 id="closing-allocation-title">Pilah roti yang tidak laku</h2>
@@ -179,8 +199,7 @@ function ClosingForm({ day, reload, onNextDay }: { day: ClosingData; reload: () 
                   <tbody role="rowgroup">
                     {day.items.filter((item) => item.remainingUnits > 0).map((item) => (
                       <AllocationRow key={item.product.code} item={item} allocation={allocations[item.product.code]}
-                        closed={day.closed} targets={day.targets} targetCode={targets[item.product.code]} onChange={update}
-                        onTargetChange={(code, target) => setTargets((current) => ({ ...current, [code]: target }))} />
+                        closed={day.closed} onChange={update} />
                     ))}
                   </tbody>
                   <tfoot>
@@ -190,6 +209,8 @@ function ClosingForm({ day, reload, onNextDay }: { day: ClosingData; reload: () 
                     </tr>
                   </tfoot>
                 </table>
+                <ProcessingTargets day={day} allocations={allocations} selectedTargets={targets}
+                  onChange={(code, target) => setTargets((current) => ({ ...current, [code]: target }))} />
               </fieldset>
             ) : <p className="closing-no-surplus muted">Semua roti habis terjual.</p>}
             <div className={`notice${ready ? " notice--success" : ""}`} role="status">
@@ -204,7 +225,7 @@ function ClosingForm({ day, reload, onNextDay }: { day: ClosingData; reload: () 
         <MaterialUsage items={day.materialUsage} />
         {error && <div className="notice notice--error" role="alert">
           <p>{error}</p>
-          <button className="text-action" type="button" onClick={() => { setError(""); reload(); }}>Muat ulang data</button>
+          <button className="text-action" type="button" onClick={() => { clearError(); reload(); }}>Muat ulang data</button>
         </div>}
         <div className="closing-footer">
           <Link className="button button--outline" to="/penjualan">Kembali ke penjualan</Link>
@@ -216,16 +237,6 @@ function ClosingForm({ day, reload, onNextDay }: { day: ClosingData; reload: () 
           {day.closed && <NextDayButton date={day.businessDate} onNextDay={onNextDay} />}
         </div>
       </form>
-      <dialog ref={confirmation} className="panel closing-dialog" aria-labelledby="close-confirmation-title">
-        <h2 id="close-confirmation-title">Tutup hari ini?</h2>
-        <p>Rencana yang tersisa akan ditutup. Hasil olahan dapat dicatat setelah pengolahan selesai.</p>
-        <div className="closing-footer">
-          <button className="button button--outline" type="button" onClick={() => confirmation.current?.close()}>Tinjau kembali</button>
-          <button className="button button--primary" type="button" onClick={() => { confirmation.current?.close(); void submit(); }}>
-            Konfirmasi tutup hari
-          </button>
-        </div>
-      </dialog>
     </>
   );
 }

@@ -1,17 +1,23 @@
-import { Link, NavLink } from "react-router-dom";
 import type { Workspace } from "../../shared/workspace";
+import { WorkspaceSidebar, type WorkspaceMenuSection } from "./workspace-sidebar";
 
 const workspaceNavigation = [
-  { path: "/", label: "Dasbor", title: "Produksi hari ini", icon: "dashboard" },
-  { path: "/produksi", label: "Produksi", icon: "production" },
-  { path: "/ganti-shift", label: "Ganti shift", icon: "closing" },
-  { path: "/tutup-hari", label: "Tutup hari", icon: "closing" },
-  { path: "/roti-kering", label: "Roti kering", icon: "drying" },
-  { path: "/produk", label: "Produk", icon: "dashboard" },
-  { path: "/persediaan", label: "Persediaan", title: "Persediaan bahan baku", icon: "dashboard" },
-  { path: "/laporan", label: "Laporan", title: "Laporan operasional", icon: "production" },
-  { path: "/pengaturan", label: "Pengaturan", title: "Profil bakery", icon: "dashboard" },
+  { path: "/", label: "Dasbor", title: "Produksi hari ini", icon: "dashboard", section: "Operasional harian" },
+  { path: "/produksi", label: "Produksi", icon: "production", section: "Operasional harian" },
+  { path: "/ganti-shift", label: "Ganti shift", icon: "closing", section: "Operasional harian" },
+  { path: "/tutup-hari", label: "Tutup hari", icon: "closing", section: "Operasional harian" },
+  { path: "/roti-kering", label: "Roti kering", icon: "drying", section: "Operasional harian" },
+  { path: "/produk", label: "Produk", icon: "dashboard", section: "Setup toko" },
+  { path: "/persediaan", label: "Persediaan", title: "Persediaan bahan baku", icon: "dashboard", section: "Setup toko" },
+  { path: "/laporan", label: "Laporan", title: "Laporan operasional", icon: "production", section: "Evaluasi" },
+  { path: "/pengaturan", label: "Pengaturan", title: "Profil bakery", icon: "dashboard", section: "Setup toko" },
 ];
+
+const desktopSections: WorkspaceMenuSection[] = [{ links: workspaceNavigation }];
+const mobileSections: WorkspaceMenuSection[] = ["Operasional harian", "Setup toko", "Evaluasi"].map((label) => ({
+  label,
+  links: workspaceNavigation.filter(({ section }) => section === label),
+}));
 
 export function getWorkspacePageTitle(pathname: string) {
   const navigationItem = workspaceNavigation.find(({ path }) => path === pathname);
@@ -21,25 +27,9 @@ export function getWorkspacePageTitle(pathname: string) {
   return "Halaman tidak ditemukan";
 }
 
-export function WorkspaceNavigation({ workspace }: { workspace: Workspace }) {
-  return (
-    <aside className="sidebar">
-      <Link to="/" className="brand" aria-label="PorsiPas, dasbor">
-        <span className="brand-mark" aria-hidden="true" />
-        <span>PorsiPas</span>
-      </Link>
-      <div className="workspace">
-        <strong>{workspace.bakeryName}</strong>
-        <span>{workspace.demo ? "Ruang kerja demo" : "Ruang kerja bakery"}</span>
-      </div>
-      <nav className="navigation" aria-label="Menu utama">
-        {workspaceNavigation.map(({ path, label, icon }) => (
-          <NavLink key={path} to={path} end={path === "/"}>
-            <span className={`nav-icon nav-icon--${icon}`} aria-hidden="true" />{label}
-          </NavLink>
-        ))}
-      </nav>
-      {workspace.demo && <p className="demo-mark">Data simulasi</p>}
-    </aside>
-  );
+export function WorkspaceNavigation({ workspace, sidebarOpen, onLogout }: {
+  workspace: Workspace; sidebarOpen: boolean; onLogout: () => void;
+}) {
+  return <WorkspaceSidebar workspace={workspace} desktopSections={desktopSections} mobileSections={mobileSections}
+    sidebarOpen={sidebarOpen} onLogout={onLogout} />;
 }

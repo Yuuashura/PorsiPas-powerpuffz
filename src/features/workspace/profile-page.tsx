@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { bakeryTimezones, type BakeryProfile, type Workspace } from "../../../shared/workspace";
+import { useConfirmAction } from "../../components/action-confirmation";
+import { LogoutButton } from "../../components/logout-button";
 import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
 import { QuantityField } from "../../components/quantity-field";
@@ -8,12 +10,19 @@ import { useApiData } from "../../lib/api";
 import { useJsonAction } from "../../lib/use-json-action";
 
 function ProfileForm({ profile, onSaved, planning }: { profile: BakeryProfile; onSaved: () => void; planning: boolean }) {
+  const confirm = useConfirmAction();
   const { send, sending, error } = useJsonAction();
   const [message, setMessage] = useState("");
   return (
     <form className="panel operation-editor" onSubmit={async (event) => {
       event.preventDefault();
       const fields = new FormData(event.currentTarget);
+      if (!await confirm({
+        title: "Simpan perubahan profil bakery?",
+        description: "Perubahan akan berlaku untuk ruang kerja bakery ini.",
+        confirmLabel: "Simpan perubahan",
+      })) return;
+      setMessage("");
       if (await send<BakeryProfile>("/api/profile", {
         name: fields.get("name"),
         timezone: fields.get("timezone"), openingTime: fields.get("opening"), closingTime: fields.get("closing"),
@@ -47,7 +56,6 @@ export function ProfilePage({ workspace, onChanged, onLogout }: {
   workspace: Workspace; onChanged: () => void; onLogout: () => void;
 }) {
   const { data: profile, error, reload } = useApiData<BakeryProfile>("/api/profile");
-  const logout = useJsonAction();
   const planning = workspace.operationMode === "planning";
   return (
     <>
@@ -64,10 +72,7 @@ export function ProfilePage({ workspace, onChanged, onLogout }: {
             <Link className="button button--outline" to={planning ? "/stok-pagi" : "/produksi"}>
               {planning ? "Periksa stok pagi" : "Buka produksi"}
             </Link>
-            {logout.error && <p className="notice notice--error" role="alert">{logout.error}</p>}
-            <button className="button button--outline" type="button" disabled={logout.sending} onClick={async () => {
-              if (await logout.send<{ signedIn: false }>("/api/session/logout")) onLogout();
-            }}>Keluar</button>
+            <LogoutButton onLogout={onLogout} />
           </section>
         </div>
       )}

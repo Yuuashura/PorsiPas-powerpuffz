@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { productionBalance, type ProductionDay, type ProductionProduct } from "../../../../shared/production";
+import { useConfirmAction } from "../../../components/action-confirmation";
 import { PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
+import { ProductPicker } from "../../../components/product-picker";
 import { useApiData } from "../../../lib/api";
 import { formatNumber } from "../../../lib/format";
 import { useMaterialStockRefresh } from "../../../lib/material-stock-change";
@@ -12,21 +14,25 @@ import { StageForm } from "./stage-form";
 function ClosePlan({ product, date, remaining, onSaved }: {
   product: ProductionProduct; date: string; remaining: number; onSaved: (message: string) => void;
 }) {
-  const [review, setReview] = useState(false);
+  const confirm = useConfirmAction();
   const { save, sending, error } = useOperationWrite(date);
-  if (!review) return <button type="button" className="button button--outline" onClick={() => setReview(true)}>Tutup rencana</button>;
+
+  async function closePlan() {
+    if (!await confirm({
+      title: `Tutup rencana ${product.name}?`,
+      description: `${formatNumber(remaining)} roti yang belum jadi akan dicatat sebagai selisih rencana.`,
+      confirmLabel: "Tutup rencana",
+    })) return;
+    if (await save("production-close", { productCode: product.code })) onSaved(`Rencana ${product.name} ditutup.`);
+  }
+
   return (
-    <div className="notice plan-close">
-      <h3>Tutup rencana {product.name}?</h3>
-      <p>{formatNumber(remaining)} roti yang belum jadi dicatat sebagai selisih rencana. Stok siap jual tetap sama.</p>
-      {error && <p role="alert">{error}</p>}
-      <div>
-        <button type="button" className="button button--outline" onClick={() => setReview(false)} disabled={sending}>Kembali</button>
-        <button type="button" className="button button--primary" disabled={sending} onClick={async () => {
-          if (await save("production-close", { productCode: product.code })) onSaved(`Rencana ${product.name} ditutup.`);
-        }}>Ya, tutup rencana</button>
-      </div>
-    </div>
+    <>
+      {error && <p className="notice notice--error" role="alert">{error}</p>}
+      <button type="button" className="button button--outline" disabled={sending} onClick={closePlan}>
+        {sending ? "Menutup rencana…" : "Tutup rencana"}
+      </button>
+    </>
   );
 }
 
@@ -89,11 +95,9 @@ function ProductionWorkspace({ day, refresh, productCode }: { day: ProductionDay
             <thead><tr><th scope="col">Produk</th><th scope="col">Rencana</th><th scope="col">Jadi</th><th scope="col">Loyang sisa</th></tr></thead>
             <tbody>
               {day.products.map((item) => (
-                <tr key={item.code} className={item.code === product.code ? "selected-product" : undefined}>
-                  <th scope="row"><button type="button" className="pick-product" aria-label={item.name}
-                    aria-pressed={item.code === product.code} onClick={() => { setSelectedCode(item.code); setMessage(""); }}>
-                    <ProductIdentity product={item} />
-                  </button></th>
+                <tr key={item.code}>
+                  <th scope="row"><ProductPicker product={item} selected={item.code === product.code}
+                    onSelect={(code) => { setSelectedCode(code); setMessage(""); }} /></th>
                   <td>{item.plan ? formatNumber(item.plan.plannedTrays * item.unitsPerTray) : "—"}</td>
                   <td>{formatNumber(item.producedUnits)}</td>
                   <td>{item.plan?.closed || day.closed ? "Ditutup" : item.plan ? formatNumber(Math.max(0, item.plan.plannedTrays - item.plan.usedTrays)) : "—"}</td>

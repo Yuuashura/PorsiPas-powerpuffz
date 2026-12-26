@@ -5,6 +5,7 @@ import {
   type CatalogData, type ProductInput,
 } from "../../../shared/catalog";
 import type { Product } from "../../../shared/contracts";
+import { useConfirmAction } from "../../components/action-confirmation";
 import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
 import { ProductPhoto } from "../../components/product-photo";
@@ -17,6 +18,7 @@ function ProductForm({ product, onSaved }: {
   product?: Product; onSaved: () => void;
 }) {
   const navigate = useNavigate();
+  const confirm = useConfirmAction();
   const { send, sending, error } = useJsonAction();
   const [kind, setKind] = useState<Product["kind"]>(product?.kind ?? "Manis");
   const [photo, setPhoto] = useState<string>();
@@ -33,9 +35,14 @@ function ProductForm({ product, onSaved }: {
         kind, photoData: photo,
       };
       const path = product ? `/api/catalog/${product.code}` : "/api/catalog";
+      if (product && !await confirm({
+        title: `Simpan perubahan ${product.name}?`,
+        description: "Nama, jenis, varian, dan foto produk akan mengikuti isian terbaru.",
+        confirmLabel: "Simpan perubahan",
+      })) return;
       if (await send<{ code: string }>(path, input, product ? "PUT" : "POST")) {
         onSaved();
-        navigate("/produk");
+        navigate("/produk", { state: { successMessage: `${input.name} ${product ? "diperbarui" : "ditambahkan"}.` } });
       }
     }}>
       <div className="product-editor">

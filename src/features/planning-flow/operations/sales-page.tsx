@@ -4,6 +4,8 @@ import type { BreadLot, SaleSources } from "../../../../shared/bread-stock";
 import { isOperationCount, MAX_OPERATION_UNITS, type DayProduct, type OperationDay } from "../../../../shared/operations";
 import { PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
+import { ProductPicker } from "../../../components/product-picker";
+import { useConfirmAction } from "../../../components/action-confirmation";
 import { useApiData } from "../../../lib/api";
 import { formatNumber } from "../../../lib/format";
 import { useOperationDay, useOperationWrite } from "./use-operation-day";
@@ -55,12 +57,19 @@ function SaleEditor({ date, product, onSaved, lots, timezone }: SaleEditorProps 
 function StockoutEditor({ date, product, onSaved }: SaleEditorProps) {
   const [quantity, setQuantity] = useState(product.unmetUnits?.toString() ?? "");
   const { save, sending, error } = useOperationWrite(date);
+  const confirm = useConfirmAction();
   const unmetUnits = quantity === "" ? null : Number(quantity);
   const valid = unmetUnits === null || isOperationCount(unmetUnits);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!valid || sending) return;
+    if (!await confirm({
+      title: `Simpan catatan stok habis ${product.name}?`,
+      description: unmetUnits === null ? "Permintaan tambahan akan dicatat sebagai belum diketahui."
+        : `Catatan akan memuat ${formatNumber(unmetUnits)} roti yang permintaannya belum terpenuhi.`,
+      confirmLabel: "Simpan catatan",
+    })) return;
     if (await save("stockout", { productCode: product.code, unmetUnits })) {
       onSaved(`Catatan stok habis ${product.name} tersimpan.`);
     }
@@ -103,11 +112,8 @@ function StockTable({ day, selectedCode, select }: {
         <thead><tr><th scope="col">Produk</th><th scope="col">Tersedia</th><th scope="col">Terjual</th></tr></thead>
         <tbody>
           {day.products.map((product) => (
-            <tr key={product.code} className={selectedCode === product.code ? "selected-product" : undefined}>
-              <th scope="row">
-                <button type="button" className="pick-product" aria-label={product.name} aria-pressed={selectedCode === product.code}
-                  onClick={() => select(product.code)}><ProductIdentity product={product} /></button>
-              </th>
+            <tr key={product.code}>
+              <th scope="row"><ProductPicker product={product} selected={selectedCode === product.code} onSelect={select} /></th>
               <td>{day.closed ? "Ditutup" : product.morningConfirmed ? (
                 <span className={`stock-badge stock-badge--${product.availableUnits ? "ready" : "empty"}`}>
                   {product.availableUnits ? `${formatNumber(product.availableUnits)} roti` : "Stok habis"}

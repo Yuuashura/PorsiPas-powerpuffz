@@ -55,7 +55,7 @@
   .production-summary dd { font-size: clamp(1.35rem, 2vw, 2rem); }
   .stock-badge--ready { background: var(--green-bg); color: var(--green); }
   .stock-badge--empty, .forecast-notice { background: #f8ebcc; color: #654808; }
-  .pick-product[aria-pressed="true"], .catalog-filters [aria-pressed="true"] { color: var(--surface); background: var(--ink); }
+  .catalog-filters [aria-pressed="true"] { color: var(--surface); background: var(--ink); }
   .setup-steps { margin: 0; padding: 0; list-style: none; }
   .setup-steps li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding: 10px 0; }
   .setup-steps li span { color: var(--muted); }
@@ -65,12 +65,11 @@
   .forecast-selector { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
   :is(.forecast-selector, .allocation-target) select { padding: 8px; border: 1px solid var(--line); min-width: 0; max-width: 100%; background: var(--surface); }
   .forecast-history, .forecast-result, .batch-choices, .production-editor, .closing-summary { display: grid; gap: 12px; }
-  .forecast-breakdown { font-size: 0.83rem; }
-  .forecast-chart { display: grid; grid-template-columns: repeat(auto-fit, minmax(34px, 1fr)); gap: 6px; margin-block: 10px; text-align: center; }
-  .forecast-chart li { display: grid; gap: 4px; align-content: start; }
-  .forecast-chart :is(time, small) { font-size: 0.7rem; }
-  .forecast-chart__track { display: flex; align-items: end; background: var(--tint); height: 84px; }
-  .forecast-chart__fill { width: 100%; background: var(--ink); }
+  .chart-breakdown, .chart-note { font-size: 0.83rem; }
+  .chart-breakdown summary { cursor: pointer; font-weight: 650; }
+  .chart-breakdown dl { margin-top: 8px; }
+  .chart-breakdown dl > div { padding: 7px 0; border-top: 1px solid var(--line); }
+  .chart-breakdown dt { font-weight: 650; }
   .forecast-estimate strong { display: block; font-size: 1.6rem; }
   .forecast-result dl div, .closing-summary dl div { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); }
   .batch-option { display: flex; gap: 10px; border: 1px solid var(--line); padding: 12px; margin-top: 8px; }
@@ -94,21 +93,22 @@
   .allocation-table input { width: 100%; min-width: 0; max-width: 6ch; min-height: 44px; padding: 5px; border: 1px solid var(--line); background: var(--soft); }
   .allocation-table small { display: block; }
   .allocation-error { color: var(--red); }
-  .closing-dialog { margin: auto; width: min(90vw, 510px); }
-  .closing-dialog::backdrop { background: rgb(32 29 23 / 58%); }
-  .report-outcomes li { margin-bottom: 10px; }
-  .report-outcomes label { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 5px 8px; }
-  .report-outcomes meter { grid-column: 1 / -1; width: 100%; accent-color: var(--ink); }
+  .allocation-targets { display: grid; grid-template-rows: 1fr; margin-block-start: 16px; }
+  .allocation-targets[data-open="false"] { grid-template-rows: 0fr; margin-block-start: 0; opacity: 0; visibility: hidden; }
+  .allocation-targets__body { min-block-size: 0; overflow: clip; overflow-clip-margin: 6px; }
+  .allocation-targets h3 { margin-block-end: 8px; font-size: 1rem; }
+  .allocation-targets__fields { display: flex; flex-wrap: wrap; gap: 12px 20px; }
+  .allocation-target { flex: 0 1 17rem; min-width: 0; }
+  .allocation-target[data-active="false"] { display: none; }
 
   @media (max-width: 780px) {
-    .workspace { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 14px; margin: 12px 0; padding-bottom: 8px; }
-    .navigation { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-    .menu-section { grid-auto-rows: min-content; }
     .operation-mobile-label, .closing-mobile-label { display: block; font-size: 0.76rem; color: var(--muted); }
     :is(.allocation-table, .morning-table, .report-table, .sales-table, .plan-product-table, .production-table) { display: block; overflow-x: auto; }
     .closing-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-width: 460px) {
+    :is(.sales-table, .plan-product-table, .production-table) :is(th, td) { padding-inline: 4px; font-size: 13px; }
+    :is(.sales-table, .plan-product-table, .production-table) thead th { font-size: 12px; overflow-wrap: normal; }
     .stage-counts { grid-template-columns: minmax(0, 1fr); }
     .production-summary > div + div { border-left: 0; }
   }

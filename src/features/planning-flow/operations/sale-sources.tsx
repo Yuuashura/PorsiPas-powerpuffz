@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { restorePortions, takeFifo, validPortions, type BreadLot, type SaleSources } from "../../../../shared/bread-stock";
+import { useConfirmAction } from "../../../components/action-confirmation";
 import { formatDate, formatLocalTime, formatNumber } from "../../../lib/format";
 import { useJsonAction } from "../../../lib/use-json-action";
 
@@ -29,6 +30,7 @@ function CorrectSale({ sale, lots, endpoint, reload, timezone }: {
 }) {
   const restored = restorePortions(lots, sale.portions).filter(({ availableUnits }) => availableUnits > 0);
   const [counts, setCounts] = useState(() => new Map(sale.portions.map(({ lotId, units }) => [lotId, units])));
+  const confirm = useConfirmAction();
   const { send, sending, error } = useJsonAction();
   const [saved, setSaved] = useState(false);
   const portions = [...counts].filter(([, units]) => units > 0).map(([lotId, units]) => ({ lotId, units }));
@@ -40,6 +42,11 @@ function CorrectSale({ sale, lots, endpoint, reload, timezone }: {
       <form className="operation-editor" onSubmit={async (event) => {
         event.preventDefault();
         if (!valid) return;
+        if (!await confirm({
+          title: "Simpan koreksi asal penjualan?",
+          description: `Asal stok untuk ${formatNumber(sale.units)} roti akan diperbarui sesuai pembagian yang kamu isi.`,
+          confirmLabel: "Simpan koreksi",
+        })) return;
         if (await send(`${endpoint}/${sale.id}`, { portions }, "PUT")) {
           setSaved(true);
           reload();

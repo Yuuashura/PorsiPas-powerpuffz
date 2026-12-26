@@ -1,0 +1,84 @@
+@keyframes page-arrive {
+  from { opacity: 0.55; transform: translateY(9px); }
+  72% { opacity: 1; transform: translateY(-2px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes card-arrive {
+  from { opacity: 0.55; translate: 0 6px; }
+  to { opacity: 1; translate: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root { --drawer-motion: 320ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+  @media (width > 780px) {
+    .app-shell { transition: grid-template-columns var(--drawer-motion); }
+    .sidebar { transition: transform var(--drawer-motion); }
+  }
+
+  .workspace-page, .access-form { animation: page-arrive 300ms cubic-bezier(0.2, 0.78, 0.3, 1); }
+
+  .workspace-page :where(.panel, .product-card, .production-summary, .state-panel, .dashboard-notes > .notice):not(dialog) {
+    animation: card-arrive 240ms ease-out var(--card-delay, 0ms) backwards;
+  }
+  :is(.product-grid, .catalog-grid) > .product-card:nth-child(4n + 2) { --card-delay: 30ms; }
+  :is(.product-grid, .catalog-grid) > .product-card:nth-child(4n + 3) { --card-delay: 60ms; }
+  :is(.product-grid, .catalog-grid) > .product-card:nth-child(4n + 4) { --card-delay: 90ms; }
+
+  :where(.button, .navigation a, .product-card) {
+    transition: background-color 140ms ease, border-color 140ms ease, translate 140ms ease-out;
+  }
+  .button:active:not(:disabled) { translate: 0 1px; }
+  @media (hover: hover) and (pointer: fine) {
+    .product-card:hover { translate: 0 -2px; }
+  }
+
+  .workspace-menu-drawer {
+    transform: translateX(-100%);
+    transition: transform var(--drawer-motion), display var(--drawer-motion) allow-discrete, overlay var(--drawer-motion) allow-discrete;
+  }
+  .workspace-menu-drawer[open] { transform: none; }
+  .workspace-menu-drawer:not([open]), .workspace-menu-drawer:not([open])::backdrop { pointer-events: none; }
+  .workspace-menu-drawer::backdrop { opacity: 0; transition: opacity var(--drawer-motion); }
+  .workspace-menu-drawer[open]::backdrop { opacity: 1; }
+
+  @starting-style {
+    .workspace-menu-drawer[open] { transform: translateX(-100%); }
+    .workspace-menu-drawer[open]::backdrop { opacity: 0; }
+  }
+
+  .action-dialog[open] { animation: card-arrive 200ms ease-out; }
+
+  .allocation-targets {
+    --allocation-motion: 300ms cubic-bezier(0.25, 0.8, 0.3, 1);
+    transition:
+      grid-template-rows var(--allocation-motion), margin-block-start var(--allocation-motion),
+      opacity var(--allocation-motion), visibility var(--allocation-motion);
+  }
+  .allocation-targets[data-open="false"] { --allocation-motion: 340ms cubic-bezier(0.4, 0, 0.2, 1); }
+  /* Keep the last field visible until the panel finishes collapsing. */
+  .allocation-targets[data-open="false"] .allocation-target { transition: display var(--allocation-motion) allow-discrete; }
+  .allocation-target[data-active="true"] { animation: card-arrive 240ms ease-out; }
+
+  @supports (interpolate-size: allow-keywords) and selector(::details-content) {
+    .animated-details::details-content {
+      interpolate-size: allow-keywords;
+      display: flow-root;
+      block-size: 0;
+      opacity: 0;
+      overflow: clip;
+      overflow-clip-margin: 6px;
+      transition:
+        block-size 260ms cubic-bezier(0.25, 0.8, 0.3, 1),
+        opacity 200ms ease,
+        content-visibility 260ms allow-discrete;
+    }
+    .animated-details[open]::details-content { block-size: auto; opacity: 1; }
+    .animated-details:not([open])::details-content { interactivity: inert; }
+  }
+
+  @supports not ((interpolate-size: allow-keywords) and selector(::details-content)) {
+    .animated-details[open] > :not(summary) { animation: card-arrive 200ms ease-out; }
+  }
+}
