@@ -8,6 +8,7 @@ import express from "express";
 import { Pool } from "pg";
 import type { InventoryData } from "../shared/inventory";
 import type { DashboardData } from "../shared/contracts";
+import type { PlanningCatalogData } from "../shared/catalog";
 import type { DemandRecord, ForecastDay } from "../shared/forecast";
 import type { OperationDay } from "../shared/operations";
 import type { SaleSources } from "../shared/bread-stock";
@@ -299,6 +300,12 @@ test("a new account signs in separately and sets up its own forecasting history"
     code: bread, name: "Roti Toko Baru", kind: "Manis", variety: "", unitsPerTray: 12,
     openingUnits: 3, openingCostIdr: 500, recipe: [{ materialCode: "TEPUNG", gramsPerTray: 400 }],
   });
+  await expectStatus(account, `/catalog/${bread}`, 200, {
+    name: "Roti Pagi", kind: "Manis", variety: "", unitsPerTray: 12, openingUnits: 0, recipe: [],
+  }, "PUT");
+  const updatedBread = (await account.get<PlanningCatalogData>("/catalog")).products.find(({ code }) => code === bread);
+  assert.equal(updatedBread?.name, "Roti Pagi");
+  assert.deepEqual(updatedBread?.recipe, []);
   const dayPath = `/operation-days/${dashboard.businessDate}`;
   const current = await account.get<OperationDay>("/operation-days/current");
   assert.equal(current.products[0].openingUnits, 3);
