@@ -39,8 +39,7 @@ export function mountPlanningFlow(api: Router, pool: Pool) {
     const selections = parseClosingSelections(request.body?.selections);
     if (!selections) return response.status(400).json({ message: "Isi jumlah untuk tiap pilihan dengan bilangan bulat mulai dari 0." });
 
-    const { status, ...result } = await saveClosing(pool, workspaceId(response), request.params.date, selections);
-    return response.status(status).json(result);
+    return sendOperationResult(response, await saveClosing(pool, workspaceId(response), request.params.date, selections));
   });
 
   api.get("/operation-days/current", async (_request, response) => {
@@ -67,8 +66,8 @@ export function mountPlanningFlow(api: Router, pool: Pool) {
     if (typeof code !== "string" || !isOperationCount(units)) {
       return response.status(400).json({ message: "Pilih produk dan masukkan perkiraan dalam bilangan bulat mulai dari 0." });
     }
-    const { status, ...result } = await saveManualForecast(pool, workspaceId(response), request.params.date, code, units);
-    return response.status(status).json(result);
+    return sendOperationResult(response,
+      await saveManualForecast(pool, workspaceId(response), request.params.date, code, units));
   });
 
   api.get("/production", async (_request, response) => {
@@ -93,15 +92,14 @@ export function mountPlanningFlow(api: Router, pool: Pool) {
       }
       selections.push({ productCode, trays, previousTrays, usedTrays });
     }
-    const { status, ...result } = await saveProductionDraft(pool, workspaceId(response), request.params.date, selections, acknowledge);
-    return response.status(status).json(result);
+    return sendOperationResult(response,
+      await saveProductionDraft(pool, workspaceId(response), request.params.date, selections, acknowledge));
   });
 
   api.post("/operation-days/:date/production-close", async (request, response) => {
     const code: unknown = request.body?.productCode;
     if (typeof code !== "string") return response.status(400).json({ message: "Pilih produk yang ingin ditutup rencananya." });
-    const { status, ...result } = await closeProductionPlan(pool, workspaceId(response), request.params.date, code);
-    return response.status(status).json(result);
+    return sendOperationResult(response, await closeProductionPlan(pool, workspaceId(response), request.params.date, code));
   });
 
   api.post("/operation-days/:date/production-stage", async (request, response) => {
@@ -116,10 +114,9 @@ export function mountPlanningFlow(api: Router, pool: Pool) {
       if (!isOperationCount(grams)) return response.status(400).json({ message: "Pemakaian bahan harus dalam gram dan minimal 0." });
       amounts.push([materialCode, grams]);
     }
-    const { status, ...result } = await confirmProductionStage(pool, workspaceId(response), request.params.date, {
+    return sendOperationResult(response, await confirmProductionStage(pool, workspaceId(response), request.params.date, {
       id, productCode, trays, units, usage: Object.fromEntries(amounts),
-    });
-    return response.status(status).json(result);
+    }));
   });
 
   api.post("/operation-days/:date/morning", async (request, response) => {
@@ -134,8 +131,7 @@ export function mountPlanningFlow(api: Router, pool: Pool) {
       }
       counts.push({ productCode, units });
     }
-    const { status, ...result } = await confirmMorning(pool, workspaceId(response), request.params.date, counts);
-    return response.status(status).json(result);
+    return sendOperationResult(response, await confirmMorning(pool, workspaceId(response), request.params.date, counts));
   });
 
   api.post("/operation-days/:date/sales", async (request, response) => {
@@ -148,8 +144,8 @@ export function mountPlanningFlow(api: Router, pool: Pool) {
     }
     const portions = request.body?.portions === undefined ? undefined : parsePortions(request.body.portions);
     if (portions === null) return response.status(400).json({ message: "Isi jumlah roti dari setiap asal stok." });
-    const { status, ...result } = await recordSale(pool, workspaceId(response), request.params.date, { id, productCode, units, portions });
-    return response.status(status).json(result);
+    return sendOperationResult(response,
+      await recordSale(pool, workspaceId(response), request.params.date, { id, productCode, units, portions }));
   });
 
   api.get("/operation-days/:date/sale-sources/:code", async (request, response) => {
@@ -158,8 +154,9 @@ export function mountPlanningFlow(api: Router, pool: Pool) {
   api.put("/operation-days/:date/sale-sources/:code/:id", async (request, response) => {
     const portions = parsePortions(request.body?.portions);
     if (!isOperationId(request.params.id) || !portions) return response.status(400).json({ message: "Isi sumber roti yang benar." });
-    const { status, ...result } = await changeSaleSources(pool, workspaceId(response), request.params.date, request.params.code, request.params.id, portions);
-    return response.status(status).json(result);
+    return sendOperationResult(response, await changeSaleSources(
+      pool, workspaceId(response), request.params.date, request.params.code, request.params.id, portions,
+    ));
   });
 
   api.post("/operation-days/:date/stockout", async (request, response) => {
@@ -168,13 +165,12 @@ export function mountPlanningFlow(api: Router, pool: Pool) {
     if (typeof productCode !== "string" || (unmetUnits !== null && !isOperationCount(unmetUnits))) {
       return response.status(400).json({ message: "Isi permintaan tambahan dalam bilangan bulat mulai dari 0 atau biarkan kosong." });
     }
-    const { status, ...result } = await recordStockout(pool, workspaceId(response), request.params.date, productCode, unmetUnits);
-    return response.status(status).json(result);
+    return sendOperationResult(response,
+      await recordStockout(pool, workspaceId(response), request.params.date, productCode, unmetUnits));
   });
 
   api.post("/operation-days/:date/next", async (request, response) => {
-    const { status, ...result } = await startNextDay(pool, workspaceId(response), request.params.date);
-    return response.status(status).json(result);
+    return sendOperationResult(response, await startNextDay(pool, workspaceId(response), request.params.date));
   });
 
   mountOlahan(api, pool);

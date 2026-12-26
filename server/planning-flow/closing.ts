@@ -1,13 +1,12 @@
 import type { Pool, PoolClient } from "pg";
 import {
-  allocatedUnits, closingActions, summarizeClosing,
-  type Allocation, type ClosingData, type ClosingItem, type ClosingSelection,
+  allocatedUnits, closingActions, isClosingAllocation, summarizeClosing,
+  type ClosingData, type ClosingItem, type ClosingSelection,
 } from "../../shared/closing";
 import { dayError, withLockedDay } from "./day-transaction";
 import { readBreadLots, settleBreadLots } from "./bread-stock";
 import { queueProcessedBatches, readProcessedProducts } from "./olahan";
 import { catalogCode } from "../../shared/catalog";
-import { isRecordedUnitCount } from "../../shared/shifts";
 
 export function parseClosingSelections(value: unknown): ClosingSelection[] | null {
   if (!Array.isArray(value) || value.length === 0) return null;
@@ -18,16 +17,10 @@ export function parseClosingSelections(value: unknown): ClosingSelection[] | nul
     const code: unknown = item?.productCode;
     const allocation: unknown = item?.allocation;
     const targetCode: unknown = item?.targetCode;
-    if (typeof code !== "string" || !code || productCodes.has(code)
-      || typeof allocation !== "object" || allocation === null) return null;
-    if (!closingActions.every(({ key }) => {
-      const units: unknown = Reflect.get(allocation, key);
-      return isRecordedUnitCount(units);
-    })) return null;
-    const parsedAllocation = allocation as Allocation;
+    if (typeof code !== "string" || !code || productCodes.has(code) || !isClosingAllocation(allocation)) return null;
     const target = typeof targetCode === "string" && catalogCode.test(targetCode) ? targetCode : null;
-    if (parsedAllocation.processed > 0 && target === null) return null;
-    selections.push({ productCode: code, allocation: parsedAllocation, targetCode: parsedAllocation.processed > 0 ? target : null });
+    if (allocation.processed > 0 && target === null) return null;
+    selections.push({ productCode: code, allocation, targetCode: allocation.processed > 0 ? target : null });
     productCodes.add(code);
   }
   return selections;

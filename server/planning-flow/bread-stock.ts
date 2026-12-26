@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from "pg";
 import { restorePortions, takeFifo, validPortions, type BreadLot, type LotPortion, type SaleSources } from "../../shared/bread-stock";
-import type { Allocation } from "../../shared/closing";
+import { emptyAllocation, type Allocation } from "../../shared/closing";
 import { isOperationCount } from "../../shared/operations";
 import { dayError, withLockedDay } from "./day-transaction";
 
@@ -133,7 +133,7 @@ export async function settleBreadLots(client: PoolClient, bakeryId: string, date
       const lot = balance.find(({ id }) => id === portion.lotId);
       if (!lot) continue;
       lot.availableUnits -= portion.units;
-      const counts = outcomes.get(lot.id) ?? { discarded: 0, redirected: 0, processed: 0, stored: 0 };
+      const counts = outcomes.get(lot.id) ?? emptyAllocation();
       counts[action] += portion.units;
       outcomes.set(lot.id, counts);
     }

@@ -1,4 +1,4 @@
-import { MAX_PLANNED_TRAYS, type ProductionDay, type ProductionProduct } from "./production";
+import { MAX_PLANNED_TRAYS, remainingPlanTrays, type ProductionDay, type ProductionProduct } from "./production";
 
 export type TraySelection = Record<string, number>;
 export type DraftSelection = { productCode: string; trays: number; previousTrays: number | null; usedTrays: number };
@@ -35,8 +35,8 @@ export function maxDraftTrays(product: ProductionProduct) {
   return Math.max(0, MAX_PLANNED_TRAYS - (product.plan?.usedTrays ?? 0));
 }
 
-export function draftTrays(product: ProductionProduct) {
-  return product.plan?.closed ? 0 : Math.max(0, (product.plan?.plannedTrays ?? 0) - (product.plan?.usedTrays ?? 0));
+export function draftTrays({ plan }: ProductionProduct) {
+  return plan && !plan.closed ? remainingPlanTrays(plan) : 0;
 }
 
 type MaterialNeed = { code: string; name: string; neededGrams: number; stockGrams: number; shortageGrams: number };
