@@ -5,6 +5,8 @@ import type { ProductionDashboard } from "../shared/shifts";
 import type { Workspace } from "../shared/workspace";
 import { PageState } from "./components/page-state";
 import { getWorkspacePageTitle, WorkspaceNavigation } from "./components/workspace-navigation";
+import { WorkspaceShell } from "./components/workspace-shell";
+import { WorkspaceAvatar } from "./components/workspace-avatar";
 import { ClosingPage } from "./features/closing/closing-page";
 import { CatalogPage } from "./features/catalog/catalog-page";
 import { ProductPage } from "./features/catalog/product-page";
@@ -19,6 +21,7 @@ import { ProfilePage } from "./features/workspace/profile-page";
 import { useApiData } from "./lib/api";
 import { formatDate } from "./lib/format";
 import "./styles.css";
+import "./motion.css";
 
 function WorkspaceApp({ workspace, onSessionChange, onLogout }: {
   workspace: Workspace; onSessionChange: () => void; onLogout: () => void;
@@ -28,54 +31,37 @@ function WorkspaceApp({ workspace, onSessionChange, onLogout }: {
   const availableDashboard = error ? undefined : dashboard;
   const dashboardPageState = <PageState error={error} retry={reloadDashboard} />;
 
-  useEffect(() => {
-    window.scrollTo(0, 0);
-    document.title = `${getWorkspacePageTitle(pathname)} · PorsiPas`;
-  }, [pathname]);
-
   return (
-    <div className="app-shell">
-      <a className="skip-link" href="#main-content">Lewati ke konten</a>
-      <WorkspaceNavigation workspace={workspace} />
-
-      <div className="app-main">
-        <header className="topbar">
-          <span>Operasional bakery</span>
-          <div className="topbar__meta">
-            {dashboard?.businessDate && <time dateTime={dashboard.businessDate}>{formatDate(dashboard.businessDate)}</time>}
-            <Link to="/pengaturan" className="avatar" aria-label="Profil bakery">
-              {workspace.bakeryName.split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase()).join("")}
-            </Link>
-          </div>
-        </header>
-
-        <main className="content" id="main-content" tabIndex={-1}>
-          <Routes>
-            <Route path="/" element={availableDashboard ? <Dashboard data={availableDashboard} /> : dashboardPageState} />
-            <Route path="/roti-kering" element={<DryingPage onSaved={reloadDashboard} />} />
-            <Route path="/persediaan" element={<InventoryPage timezone={workspace.timezone} />} />
-            <Route path="/produk" element={<CatalogPage />} />
-            <Route path="/produk/tambah" element={<ProductPage onSaved={reloadDashboard} />} />
-            <Route path="/produk/:code" element={<ProductPage onSaved={reloadDashboard} />} />
-            <Route path="/laporan" element={<ReportsPage />} />
-            <Route path="/pengaturan" element={<ProfilePage workspace={workspace} onLogout={onLogout}
-              onChanged={() => { reloadDashboard(); onSessionChange(); }} />} />
-            <Route path="/produksi" element={availableDashboard
-              ? <ProductionPage data={availableDashboard} reload={reloadDashboard} /> : dashboardPageState} />
-            <Route path="/ganti-shift" element={availableDashboard
-              ? <ClosingPage key="handover" data={availableDashboard} ending="handover" reload={reloadDashboard} /> : dashboardPageState} />
-            <Route path="/tutup-hari" element={availableDashboard
-              ? <ClosingPage key="closing" data={availableDashboard} ending="closing" reload={reloadDashboard} /> : dashboardPageState} />
-            <Route path="*" element={<div className="state-panel"><h1>Halaman tidak ditemukan</h1><Link to="/">Kembali ke dasbor</Link></div>} />
-          </Routes>
-        </main>
-      </div>
-    </div>
+    <WorkspaceShell title={getWorkspacePageTitle(pathname)}
+      renderNavigation={(sidebarOpen) => <WorkspaceNavigation workspace={workspace} sidebarOpen={sidebarOpen} onLogout={onLogout} />}
+      topbarActions={<>
+        {dashboard?.businessDate && <time dateTime={dashboard.businessDate}>{formatDate(dashboard.businessDate)}</time>}
+        <Link to="/pengaturan" aria-label="Profil bakery"><WorkspaceAvatar name={workspace.bakeryName} /></Link>
+      </>}>
+      <Routes>
+        <Route path="/" element={availableDashboard ? <Dashboard data={availableDashboard} /> : dashboardPageState} />
+        <Route path="/roti-kering" element={<DryingPage onSaved={reloadDashboard} />} />
+        <Route path="/persediaan" element={<InventoryPage timezone={workspace.timezone} />} />
+        <Route path="/produk" element={<CatalogPage />} />
+        <Route path="/produk/tambah" element={<ProductPage onSaved={reloadDashboard} />} />
+        <Route path="/produk/:code" element={<ProductPage onSaved={reloadDashboard} />} />
+        <Route path="/laporan" element={<ReportsPage />} />
+        <Route path="/pengaturan" element={<ProfilePage workspace={workspace} onLogout={onLogout}
+          onChanged={() => { reloadDashboard(); onSessionChange(); }} />} />
+        <Route path="/produksi" element={availableDashboard
+          ? <ProductionPage data={availableDashboard} reload={reloadDashboard} /> : dashboardPageState} />
+        <Route path="/ganti-shift" element={availableDashboard
+          ? <ClosingPage key="handover" data={availableDashboard} ending="handover" reload={reloadDashboard} /> : dashboardPageState} />
+        <Route path="/tutup-hari" element={availableDashboard
+          ? <ClosingPage key="closing" data={availableDashboard} ending="closing" reload={reloadDashboard} /> : dashboardPageState} />
+        <Route path="*" element={<div className="state-panel"><h1>Halaman tidak ditemukan</h1><Link to="/">Kembali ke dasbor</Link></div>} />
+      </Routes>
+    </WorkspaceShell>
   );
 }
 
 function WorkspaceGate() {
-  const { data: workspace, error, reload: reloadSession } = useApiData<Workspace | null>("/api/session");
+  const { data: workspace, error, reload: reloadSession, setData: setWorkspace } = useApiData<Workspace | null>("/api/session");
   const navigate = useNavigate();
   const location = useLocation();
   const accessRoute = location.pathname === "/masuk" || location.pathname === "/siapkan";
@@ -92,8 +78,9 @@ function WorkspaceGate() {
   if (accessRoute) return <Navigate to="/" replace />;
   const WorkspaceView = workspace.operationMode === "planning" ? PlanningWorkspace : WorkspaceApp;
   return <WorkspaceView key={workspace.bakeryId} workspace={workspace} onSessionChange={reloadSession} onLogout={() => {
+    setWorkspace(null);
     reloadSession();
-    navigate("/masuk", { replace: true });
+    navigate("/masuk", { replace: true, state: { successMessage: "Kamu sudah keluar dari PorsiPas." } });
   }} />;
 }
 

@@ -1,11 +1,36 @@
+import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { DayReport, ReportData } from "../../../../shared/reports";
 import { closingActions } from "../../../../shared/closing";
+import { OperationalChart } from "../../../components/operational-chart";
 import { PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
 import { useApiData } from "../../../lib/api";
 import { formatDate, formatMoney, formatNumber } from "../../../lib/format";
 import { MaterialUsage } from "../material-usage";
+
+function SurplusChart({ outcomes, remaining }: { outcomes: DayReport["outcomes"]; remaining: number }) {
+  const points = useMemo(() => closingActions.map(({ key, label, summary }) => ({
+    label,
+    title: summary,
+    units: outcomes[key],
+    tone: key === "discarded" ? "waste" as const : undefined,
+  })), [outcomes]);
+
+  if (remaining === 0) return <p className="notice">Tidak ada roti sisa pada hari ini.</p>;
+
+  return (
+    <>
+      <OperationalChart label="Grafik pembagian sisa roti" points={points} orientation="horizontal" maximum={remaining} />
+      <details className="chart-breakdown">
+        <summary>Rincian pemilahan</summary>
+        <dl>{points.map(({ title, units }) => (
+          <div key={title}><dt>{title}</dt><dd>{formatNumber(units)} roti</dd></div>
+        ))}</dl>
+      </details>
+    </>
+  );
+}
 
 function DayResults({ report }: { report: DayReport }) {
   const { day, planned, outcomes, wasteCostIdr, processedBatches, processedExits } = report;
@@ -37,15 +62,8 @@ function DayResults({ report }: { report: DayReport }) {
         </section>
         <section className="panel operation-editor">
           <h2>Ke mana sisa roti?</h2>
-          {day.closed ? (
-            <ul className="report-outcomes">
-              {closingActions.map(({ key, summary }) => <li key={key} data-outcome={key}>
-                <label><span>{summary}</span><strong>{formatNumber(outcomes[key])} roti</strong>
-                  <meter min={0} max={Math.max(remaining, 1)} value={outcomes[key]} />
-                </label>
-              </li>)}
-            </ul>
-          ) : <p className="notice">Hari masih berjalan. Pemilahan muncul setelah tutup hari.</p>}
+          {day.closed ? <SurplusChart outcomes={outcomes} remaining={remaining} />
+            : <p className="notice">Hari masih berjalan. Pemilahan muncul setelah tutup hari.</p>}
         </section>
       </div>
       <MaterialUsage items={day.materialUsage} />

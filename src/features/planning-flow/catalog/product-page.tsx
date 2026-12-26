@@ -5,6 +5,7 @@ import {
   type PlanningCatalogData, type CatalogProduct, type PlanningProductInput, type RecipeLine,
 } from "../../../../shared/catalog";
 import type { Product } from "../../../../shared/contracts";
+import { useConfirmAction } from "../../../components/action-confirmation";
 import { PageState } from "../../../components/page-state";
 import { PageHeading } from "../../../components/page-heading";
 import { ProductPhoto } from "../../../components/product-photo";
@@ -21,6 +22,7 @@ function ProductForm({ product, materials, onSaved }: {
   product?: CatalogProduct; materials: PlanningCatalogData["materials"]; onSaved: () => void;
 }) {
   const navigate = useNavigate();
+  const confirm = useConfirmAction();
   const { send, sending, error } = useJsonAction();
   const [kind, setKind] = useState<Product["kind"]>(product?.kind ?? "Manis");
   const [units, setUnits] = useState(String(product?.unitsPerTray ?? 12));
@@ -48,9 +50,16 @@ function ProductForm({ product, materials, onSaved }: {
         stockUnit: processedStockUnits.find((unit) => unit === fields.get("stockUnit")) ?? null,
       };
       const path = product ? `/api/catalog/${product.code}` : "/api/catalog";
+      if (product && !await confirm({
+        title: `Simpan perubahan ${product.name}?`,
+        description: baked ? "Identitas produk dan resep akan mengikuti isian terbaru." : "Detail produk olahan akan mengikuti isian terbaru.",
+        confirmLabel: "Simpan perubahan",
+      })) return;
       if (await send<{ code: string }>(path, input, product ? "PUT" : "POST")) {
         onSaved();
-        navigate(product ? "/produk" : `/produk/${code}`);
+        navigate(product ? "/produk" : `/produk/${code}`, {
+          state: { successMessage: `${input.name} ${product ? "diperbarui" : "ditambahkan"}.` },
+        });
       }
     }}>
       <div className="two-column-layout">

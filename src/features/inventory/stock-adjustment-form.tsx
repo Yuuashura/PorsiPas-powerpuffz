@@ -3,12 +3,14 @@ import {
   isStockGrams, MAX_STOCK_GRAMS, MAX_STOCK_NOTE_LENGTH, stockAfterAdjustment,
   type AdjustmentKind, type MaterialStock, type StockAdjustment,
 } from "../../../shared/inventory";
+import { useConfirmAction } from "../../components/action-confirmation";
 import { formatNumber } from "../../lib/format";
 import { useJsonAction } from "../../lib/use-json-action";
 
 export function StockAdjustmentForm({ material, onSaved, reload }: {
   material: MaterialStock; onSaved: (message: string) => void; reload: () => void;
 }) {
+  const confirm = useConfirmAction();
   const { send, sending, error, clearError } = useJsonAction();
   const [adjustmentKind, setAdjustmentKind] = useState<AdjustmentKind>("receipt");
   const [quantityInput, setQuantityInput] = useState("");
@@ -40,6 +42,11 @@ export function StockAdjustmentForm({ material, onSaved, reload }: {
     const adjustment: StockAdjustment = isCorrection
       ? { ...adjustmentFields, kind: adjustmentKind, expectedGrams: material.stockGrams }
       : { ...adjustmentFields, kind: adjustmentKind };
+    if (isCorrection && !await confirm({
+      title: `Simpan koreksi stok ${material.name}?`,
+      description: `Stok tercatat berubah dari ${formatNumber(material.stockGrams)} g menjadi ${formatNumber(resultingStockGrams)} g.`,
+      confirmLabel: "Simpan koreksi",
+    })) return;
     if (!await send("/api/inventory/adjustments", adjustment)) return;
     resetFields();
     onSaved(`${isCorrection ? "Koreksi stok" : "Bahan masuk"} untuk ${material.name} tersimpan.`);

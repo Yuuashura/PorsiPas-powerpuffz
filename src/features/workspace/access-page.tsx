@@ -1,5 +1,6 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ProductPhoto } from "../../components/product-photo";
+import { RouteSuccess } from "../../components/route-success";
 import { useJsonAction } from "../../lib/use-json-action";
 
 export function AccessPage({ onSignedIn }: { onSignedIn: () => void }) {
@@ -25,6 +26,7 @@ export function AccessPage({ onSignedIn }: { onSignedIn: () => void }) {
         <div className="access-form">
           <h1>{creating ? "Siapkan bakery" : "Masuk ke PorsiPas"}</h1>
           <p className="muted">{creating ? "Buat ruang kerja untuk mengatur produk, persediaan, dan produksi." : "Buka ruang kerja bakery dan lihat rencana hari ini."}</p>
+          <RouteSuccess />
           {!creating && registeredEmail && <p className="notice notice--success" role="status">
             Akun bakery berhasil dibuat. Silakan masuk dengan email dan kata sandimu.
           </p>}

@@ -1,6 +1,8 @@
 import { normalizeCatalogCode } from "../../../shared/catalog";
 import { MAX_STOCK_GRAMS, type MaterialStock } from "../../../shared/inventory";
+import { useConfirmAction } from "../../components/action-confirmation";
 import { QuantityField } from "../../components/quantity-field";
+import { formatMoney } from "../../lib/format";
 import { useJsonAction } from "../../lib/use-json-action";
 
 export function NewMaterialForm({ onSaved, planning, defaultOpen }: {
@@ -38,11 +40,17 @@ export function NewMaterialForm({ onSaved, planning, defaultOpen }: {
 }
 
 export function MaterialPriceForm({ material, onSaved }: { material: MaterialStock; onSaved: (message: string) => void }) {
+  const confirm = useConfirmAction();
   const { send, sending, error } = useJsonAction();
   return (
     <form className="panel operation-editor" onSubmit={async (event) => {
       event.preventDefault();
       const costPerKgIdr = Number(new FormData(event.currentTarget).get("price"));
+      if (!await confirm({
+        title: `Perbarui harga ${material.name}?`,
+        description: `Harga ${formatMoney(costPerKgIdr)} per kg akan dipakai untuk perhitungan biaya berikutnya.`,
+        confirmLabel: "Perbarui harga",
+      })) return;
       if (await send(`/api/inventory/materials/${encodeURIComponent(material.code)}/price`, { costPerKgIdr }, "PUT")) {
         onSaved(`Harga ${material.name} diperbarui.`);
       }

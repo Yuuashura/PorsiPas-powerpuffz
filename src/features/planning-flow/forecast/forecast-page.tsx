@@ -1,7 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { FORECAST_HISTORY_DAYS, type DemandForecast, type ForecastDay } from "../../../../shared/forecast";
 import { isOperationCount, MAX_OPERATION_UNITS } from "../../../../shared/operations";
+import { useConfirmAction } from "../../../components/action-confirmation";
+import { OperationalChart } from "../../../components/operational-chart";
 import { PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
 import { useApiData } from "../../../lib/api";
@@ -14,37 +16,46 @@ const average = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 2 });
 
 function DemandHistory({ product }: { product: DemandForecast }) {
   const { history, wma } = product;
-  const max = Math.max(1, ...history.map(({ demandUnits }) => demandUnits));
+  const points = useMemo(() => history.map(({ businessDate, soldUnits, demandUnits, stockout, unmetUnits, incomplete, weight }) => {
+    const [day, month] = shortDate.format(new Date(businessDate)).split(" ");
+    return {
+      label: [day, incomplete ? `${month}*` : month],
+      title: formatDate(businessDate),
+      units: demandUnits,
+      tone: incomplete ? "muted" as const : undefined,
+      notes: [
+        ...(incomplete ? ["Tambahan belum diketahui"] : []),
+        ...(stockout && unmetUnits !== null ? [`${formatNumber(soldUnits)} terjual`, `${formatNumber(unmetUnits)} belum terpenuhi`] : []),
+        ...(wma === null ? [] : [`Bobot WMA ${weight}`]),
+      ],
+    };
+  }), [history, wma]);
   return (
     <section className="panel forecast-history" aria-labelledby="forecast-history-title">
       <ProductIdentity product={product} />
       <h2 id="forecast-history-title">Riwayat permintaan</h2>
       {history.length ? (
         <>
-          <ul className="forecast-chart" aria-label="Grafik permintaan dalam roti">
-            {history.map(({ businessDate, demandUnits, weight, incomplete }) => (
-              <li key={businessDate}>
-                <strong>{formatNumber(demandUnits)}<span className="sr-only"> roti{incomplete ? ", batas bawah" : ""}</span></strong>
-                <span className="forecast-chart__track" aria-hidden="true">
-                  <span className="forecast-chart__fill" style={{ height: `${demandUnits / max * 100}%` }} />
-                </span>
-                <time dateTime={businessDate}>{shortDate.format(new Date(businessDate))}</time>
-                {wma !== null && <small>Bobot {weight}</small>}
-              </li>
-            ))}
-          </ul>
-          <details className="forecast-breakdown">
+          <OperationalChart label={`Grafik riwayat permintaan ${product.name} dalam jumlah roti`} points={points} />
+          {history.some(({ incomplete }) => incomplete) && <p className="muted chart-note">
+            Tanda * berarti permintaan tambahan belum diketahui. Angka yang terlihat adalah jumlah terjual.
+          </p>}
+          <details className="chart-breakdown animated-details">
             <summary>Rincian penjualan dan permintaan</summary>
-            <ul>
-              {history.map(({ businessDate, soldUnits, stockout, unmetUnits, incomplete }) => (
-                <li key={businessDate}>
-                  <time dateTime={businessDate}>{formatDate(businessDate)}</time>
-                  <span>{formatNumber(soldUnits)} terjual{incomplete
+            <dl>
+              {history.map(({ businessDate, soldUnits, demandUnits, stockout, unmetUnits, incomplete, weight }) => (
+                <div key={businessDate}>
+                  <dt><time dateTime={businessDate}>{formatDate(businessDate)}</time></dt>
+                  <dd>
+                    <strong>{incomplete ? "Minimal " : ""}{formatNumber(demandUnits)} roti permintaan</strong>
+                    {wma !== null && <span className="muted"> · Bobot WMA {weight}</span>}
+                  </dd>
+                  <dd className="muted">{formatNumber(soldUnits)} terjual{incomplete
                     ? " · Permintaan tambahan belum diketahui"
-                    : stockout ? ` · ${formatNumber(unmetUnits ?? 0)} belum terpenuhi` : ""}</span>
-                </li>
+                    : stockout ? ` · ${formatNumber(unmetUnits ?? 0)} belum terpenuhi` : ""}</dd>
+                </div>
               ))}
-            </ul>
+            </dl>
           </details>
         </>
       ) : <p className="notice">Belum ada riwayat operasional untuk produk ini.</p>}
@@ -56,11 +67,17 @@ function ManualForecast({ day, product, onSaved }: { day: ForecastDay; product: 
   const [units, setUnits] = useState(product.manualUnits?.toString() ?? "");
   const [message, setMessage] = useState("");
   const { save, sending, error } = useOperationWrite(day.businessDate);
+  const confirm = useConfirmAction();
   const ready = units !== "" && isOperationCount(Number(units));
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!ready || sending || day.closed) return;
+    if (product.manualUnits !== null && product.manualUnits !== Number(units) && !await confirm({
+      title: `Perbarui perkiraan ${product.name}?`,
+      description: `Rencana produksi akan memakai perkiraan ${formatNumber(Number(units))} roti.`,
+      confirmLabel: "Perbarui perkiraan",
+    })) return;
     if (await save("forecast", { productCode: product.code, units: Number(units) })) {
       setMessage("Perkiraan manual tersimpan.");
       onSaved();
@@ -95,7 +112,7 @@ function ManualForecast({ day, product, onSaved }: { day: ForecastDay; product: 
 }
 
 function ForecastResult({ day, product, onSaved }: { day: ForecastDay; product: DemandForecast; onSaved: () => void }) {
-  const { wma, sma, estimateUnits, history } = product;
+  const { wma, sma, estimateUnits } = product;
   const automatic = wma !== null && sma !== null && estimateUnits !== null;
   return (
     <aside className="panel forecast-result" aria-labelledby="forecast-result-title">
@@ -111,9 +128,6 @@ function ForecastResult({ day, product, onSaved }: { day: ForecastDay; product: 
             <div><dt>SMA pembanding</dt><dd>{average.format(sma)} roti</dd></div>
           </dl>
           <p className="muted">WMA memberi bobot 1–7 dari catatan terlama ke terbaru.</p>
-          {history.some(({ incomplete }) => incomplete) && (
-            <p className="notice forecast-notice">Sebagian angka memakai penjualan sebagai batas bawah karena permintaan tambahan belum diketahui.</p>
-          )}
         </>
       ) : <ManualForecast day={day} product={product} onSaved={onSaved} />}
     </aside>

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import type { InventoryData, MaterialStock, StockMovement } from "../../../shared/inventory";
 import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
+import { SelectionButton } from "../../components/selection-button";
 import { useApiData } from "../../lib/api";
 import { formatLocalTime, formatMoney, formatNumber } from "../../lib/format";
 import { notifyMaterialStockChange } from "../../lib/material-stock-change";
@@ -19,9 +20,12 @@ function MaterialList({ materials, selected, choose, planning }: {
         <thead><tr><th scope="col">Bahan</th><th scope="col">Stok tersedia</th>{planning && <th scope="col">Harga / kg</th>}</tr></thead>
         <tbody>
           {materials.map((material) => (
-            <tr key={material.code} className={selected === material.code ? "selected-product" : undefined}>
-              <th scope="row"><button type="button" className="pick-product material-pick"
-                aria-pressed={selected === material.code} onClick={() => choose(material.code)}>{material.name}</button></th>
+            <tr key={material.code}>
+              <th scope="row">
+                <SelectionButton selected={selected === material.code} onSelect={() => choose(material.code)}>
+                  {material.name}
+                </SelectionButton>
+              </th>
               <td>{material.stockGrams ? `${formatNumber(material.stockGrams)} g` : <span className="stock-badge stock-badge--empty">Habis</span>}</td>
               {planning && <td>{material.costPerKgIdr == null ? "Belum diisi" : formatMoney(material.costPerKgIdr)}</td>}
             </tr>

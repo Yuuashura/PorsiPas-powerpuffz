@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { MAX_RECORDED_UNIT_COUNT, type DryingBatch } from "../../../shared/shifts";
+import { useConfirmAction } from "../../components/action-confirmation";
 import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
 import { QuantityField } from "../../components/quantity-field";
@@ -8,12 +9,18 @@ import { formatDate, formatDryingResult, formatNumber } from "../../lib/format";
 import { useJsonAction } from "../../lib/use-json-action";
 
 function DryingForm({ batchId, onSaved }: { batchId: string; onSaved: () => void }) {
+  const confirm = useConfirmAction();
   const { send, sending, error } = useJsonAction();
   return (
     <form className="operation-editor" onSubmit={async (event) => {
       event.preventDefault();
       const formFields = new FormData(event.currentTarget);
       const outputPackages = Number(formFields.get("packages"));
+      if (!await confirm({
+        title: "Simpan hasil roti kering?",
+        description: `Laporan akan mencatat hasil sebanyak ${formatNumber(outputPackages)} bungkus.`,
+        confirmLabel: "Simpan hasil",
+      })) return;
       if (await send(`/api/drying/${batchId}/confirm`, { outputPackages })) onSaved();
     }}>
       <QuantityField label="Hasil roti kering (bungkus)" name="packages" max={MAX_RECORDED_UNIT_COUNT} />

@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
-import { Link, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { useState } from "react";
+import { Link, Route, Routes, useLocation } from "react-router-dom";
 import type { DashboardData } from "../../../shared/contracts";
 import type { Workspace } from "../../../shared/workspace";
 import { PageState } from "../../components/page-state";
+import { WorkspaceSidebar } from "../../components/workspace-sidebar";
+import { WorkspaceShell } from "../../components/workspace-shell";
 import { InventoryPage } from "../inventory/inventory-page";
 import { ProfilePage } from "../workspace/profile-page";
 import { useApiData } from "../../lib/api";
@@ -32,28 +34,17 @@ const menuSections = [
   { label: "Evaluasi", links: [["/laporan", "Laporan harian"]] },
 ];
 
-function PlanningNavigation({ workspace, dashboard }: { workspace: Workspace; dashboard?: DashboardData }) {
+function PlanningNavigation({ workspace, dashboard, sidebarOpen, onLogout }: {
+  workspace: Workspace; dashboard?: DashboardData; sidebarOpen: boolean; onLogout: () => void;
+}) {
+  const [setup, operations, evaluation] = menuSections.map(({ label, links }) => ({
+    label,
+    links: links.map(([path, name]) => ({ path, label: name, completed: path === "/stok-pagi" && dashboard?.morningConfirmed })),
+  }));
+
   return (
-    <aside className="sidebar planning-sidebar">
-      <Link to="/" className="brand" aria-label="PorsiPas, dasbor">
-        <span className="brand-mark" aria-hidden="true" />PorsiPas
-      </Link>
-      <div className="workspace">
-        <strong>{workspace.bakeryName}</strong>
-        <span>{workspace.demo ? "Data simulasi" : "Ruang kerja bakery"}</span>
-      </div>
-      <nav className="navigation" aria-label="Menu utama">
-        {menuSections.map(({ label, links }) => <div className="menu-section" key={label}>
-          <h2>{label}</h2>
-          {links.map(([path, name]) => {
-            const completed = path === "/stok-pagi" && dashboard?.morningConfirmed;
-            return <NavLink key={path} to={path} end={path === "/"}>
-              {name}{completed && <span className="menu-complete" aria-label="selesai">✓</span>}
-            </NavLink>;
-          })}
-        </div>)}
-      </nav>
-    </aside>
+    <WorkspaceSidebar workspace={workspace} sidebarOpen={sidebarOpen} desktopSections={[setup, operations, evaluation]}
+      mobileSections={[operations, setup, evaluation]} onLogout={onLogout} />
   );
 }
 
@@ -64,45 +55,34 @@ export function PlanningWorkspace({ workspace, onSessionChange, onLogout }: {
   const [pendingPlan, setPendingPlan] = useState<PendingPlan | null>(null);
   const { pathname } = useLocation();
 
-  useEffect(() => {
-    const menuItem = menuSections.flatMap(({ links }) => links).find(([path]) => path === pathname);
-    const title = menuItem?.[1] ?? (pathname.startsWith("/produk/") ? "Detail produk" : "PorsiPas");
-    document.title = `${title} · PorsiPas`;
-    window.scrollTo(0, 0);
-  }, [pathname]);
+  const menuItem = menuSections.flatMap(({ links }) => links).find(([path]) => path === pathname);
+  const title = menuItem?.[1] ?? (pathname.startsWith("/produk/") ? "Detail produk" : "PorsiPas");
 
   return (
-    <div className="app-shell planning-theme">
-      <a className="skip-link" href="#main-content">Lewati ke konten</a>
-      <PlanningNavigation workspace={workspace} dashboard={dashboard} />
-      <div className="app-main">
-        <header className="topbar">
-          <span>Operasional bakery</span>
-          {dashboard?.businessDate && <time dateTime={dashboard.businessDate}>{formatDate(dashboard.businessDate)}</time>}
-        </header>
-        <main className="content" id="main-content" tabIndex={-1}>
-          <Routes>
-            <Route path="/" element={dashboard && !error
-              ? <Dashboard data={dashboard} /> : <PageState error={error} retry={reload} />} />
-            <Route path="/pengaturan" element={<ProfilePage workspace={workspace} onLogout={onLogout}
-              onChanged={() => { reload(); onSessionChange(); }} />} />
-            <Route path="/persediaan" element={<InventoryPage timezone={workspace.timezone} planning />} />
-            <Route path="/produk" element={<CatalogPage />} />
-            <Route path="/produk/tambah" element={<ProductPage onSaved={reload} />} />
-            <Route path="/produk/:code" element={<ProductPage onSaved={reload} />} />
-            <Route path="/stok-pagi" element={<MorningPage onSaved={reload} />} />
-            <Route path="/perkiraan" element={<ForecastPage onSaved={reload} />} />
-            <Route path="/rencana-produksi" element={<PlanningPage onSaved={reload} pending={pendingPlan}
-              onInventoryVisit={setPendingPlan} clearPending={() => setPendingPlan(null)} />} />
-            <Route path="/produksi" element={<ProductionPage onSaved={reload} />} />
-            <Route path="/penjualan" element={<SalesPage onSaved={reload} timezone={workspace.timezone} />} />
-            <Route path="/tutup-hari" element={<ClosingPage onNextDay={reload} />} />
-            <Route path="/roti-kering" element={<ProcessedStockPage onSaved={reload} />} />
-            <Route path="/laporan" element={<ReportsPage />} />
-            <Route path="*" element={<div className="state-panel"><h1>Halaman tidak ditemukan</h1><Link to="/">Kembali ke dasbor</Link></div>} />
-          </Routes>
-        </main>
-      </div>
-    </div>
+    <WorkspaceShell title={title} theme="planning-theme"
+      renderNavigation={(sidebarOpen) => <PlanningNavigation workspace={workspace} dashboard={dashboard}
+        sidebarOpen={sidebarOpen} onLogout={onLogout} />}
+      topbarActions={dashboard?.businessDate && <time dateTime={dashboard.businessDate}>{formatDate(dashboard.businessDate)}</time>}>
+      <Routes>
+        <Route path="/" element={dashboard && !error
+          ? <Dashboard data={dashboard} /> : <PageState error={error} retry={reload} />} />
+        <Route path="/pengaturan" element={<ProfilePage workspace={workspace} onLogout={onLogout}
+          onChanged={() => { reload(); onSessionChange(); }} />} />
+        <Route path="/persediaan" element={<InventoryPage timezone={workspace.timezone} planning />} />
+        <Route path="/produk" element={<CatalogPage />} />
+        <Route path="/produk/tambah" element={<ProductPage onSaved={reload} />} />
+        <Route path="/produk/:code" element={<ProductPage onSaved={reload} />} />
+        <Route path="/stok-pagi" element={<MorningPage onSaved={reload} />} />
+        <Route path="/perkiraan" element={<ForecastPage onSaved={reload} />} />
+        <Route path="/rencana-produksi" element={<PlanningPage onSaved={reload} pending={pendingPlan}
+          onInventoryVisit={setPendingPlan} clearPending={() => setPendingPlan(null)} />} />
+        <Route path="/produksi" element={<ProductionPage onSaved={reload} />} />
+        <Route path="/penjualan" element={<SalesPage onSaved={reload} timezone={workspace.timezone} />} />
+        <Route path="/tutup-hari" element={<ClosingPage onNextDay={reload} />} />
+        <Route path="/roti-kering" element={<ProcessedStockPage onSaved={reload} />} />
+        <Route path="/laporan" element={<ReportsPage />} />
+        <Route path="*" element={<div className="state-panel"><h1>Halaman tidak ditemukan</h1><Link to="/">Kembali ke dasbor</Link></div>} />
+      </Routes>
+    </WorkspaceShell>
   );
 }

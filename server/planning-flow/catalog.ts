@@ -60,6 +60,7 @@ function parseProduct(input: Partial<PlanningProductInput>, routeCode?: string):
 function saveProduct(pool: Pool, bakeryId: string, product: PlanningProductInput, creating: boolean) {
   return withBakeryTransaction(pool, bakeryId, async (client) => {
     const { code, name, variety, kind, unitsPerTray, photoData, recipe, openingUnits, openingCostIdr, stockUnit } = product;
+    const productValues = [bakeryId, code, name, kind, variety, unitsPerTray, photoData ?? null, stockUnit];
     const day = await client.query<{ date: string; closed: boolean }>(
       `SELECT business_date::text AS date, closed_at IS NOT NULL AS closed FROM production_days
        WHERE bakery_id = $1 ORDER BY business_date DESC LIMIT 1 FOR UPDATE`, [bakeryId],
@@ -76,7 +77,7 @@ function saveProduct(pool: Pool, bakeryId: string, product: PlanningProductInput
       const saved = await client.query(
         `INSERT INTO products (bakery_id, code, name, kind, variety, units_per_tray, photo_data, stock_unit)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING`,
-        [bakeryId, code, name, kind, variety, unitsPerTray, photoData ?? null, stockUnit],
+        productValues,
       );
       if (!saved.rowCount) return dayError(409, "Kode produk sudah dipakai.");
       if (kind !== "Olahan" && currentDay && !currentDay.closed) {
@@ -92,7 +93,7 @@ function saveProduct(pool: Pool, bakeryId: string, product: PlanningProductInput
            AND (stock_unit IS NOT DISTINCT FROM $8 OR NOT EXISTS (
              SELECT 1 FROM drying_batches WHERE bakery_id = $1 AND product_code = $2 AND output_unit IS NOT NULL
            ))`,
-        [bakeryId, code, name, kind, variety, unitsPerTray, photoData ?? null],
+        productValues,
       );
       if (!saved.rowCount) return dayError(409, "Produk tidak ditemukan atau kategori atau satuan yang sudah dipakai tidak dapat diubah.");
     }

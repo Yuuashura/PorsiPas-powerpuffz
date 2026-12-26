@@ -5,8 +5,9 @@ import {
   type TraySelection,
 } from "../../../../shared/planning";
 import type { ProductionDay, ProductionProduct } from "../../../../shared/production";
+import { useConfirmAction } from "../../../components/action-confirmation";
 import { PageState } from "../../../components/page-state";
-import { ProductIdentity } from "../../../components/product-identity";
+import { ProductPicker } from "../../../components/product-picker";
 import { useApiData } from "../../../lib/api";
 import { formatNumber } from "../../../lib/format";
 import { useMaterialStockRefresh } from "../../../lib/material-stock-change";
@@ -70,11 +71,8 @@ function PlanProducts({ day, selection, activeCode, choose }: {
         <thead><tr><th scope="col">Produk</th><th scope="col">Perkiraan</th><th scope="col">Stok</th><th scope="col">Loyang tambahan</th></tr></thead>
         <tbody>
           {day.products.map((product) => (
-            <tr key={product.code} className={activeCode === product.code ? "selected-product" : undefined}>
-              <th scope="row"><button type="button" className="pick-product" aria-label={product.name}
-                aria-pressed={activeCode === product.code} onClick={() => choose(product.code)}>
-                <ProductIdentity product={product} />
-              </button></th>
+            <tr key={product.code}>
+              <th scope="row"><ProductPicker product={product} selected={activeCode === product.code} onSelect={choose} /></th>
               <td>{product.forecastUnits === null ? "—" : formatNumber(product.forecastUnits)}</td>
               <td>{formatNumber(product.availableUnits)}</td>
               <td>{product.plan?.closed ? "Ditutup" : formatNumber(selection[product.code] ?? draftTrays(product))}</td>
@@ -103,6 +101,7 @@ function PlanEditor({ day, productCode, pending, onInventoryVisit, clearPending,
   const [message, setMessage] = useState("");
   const [acknowledgedWarning, setAcknowledgedWarning] = useState<string | null>(null);
   const { save, sending, error } = useOperationWrite(day.businessDate);
+  const confirm = useConfirmAction();
   const product = day.products.find(({ code }) => code === activeCode) ?? day.products[0];
   const editable = day.products.filter(canEditPlan);
   const summary = summarizePlan(day, selection);
@@ -128,6 +127,13 @@ function PlanEditor({ day, productCode, pending, onInventoryVisit, clearPending,
       productCode: item.code, trays: selection[item.code] ?? draftTrays(item),
       previousTrays: item.plan?.plannedTrays ?? null, usedTrays: item.plan?.usedTrays ?? 0,
     }));
+    const changesSavedPlan = selections.some(({ previousTrays, usedTrays, trays }) =>
+      previousTrays !== null && previousTrays !== usedTrays + trays);
+    if (changesSavedPlan && !await confirm({
+      title: "Perbarui draf produksi?",
+      description: `Draf akan memakai ${formatNumber(summary.pendingTrays)} loyang tambahan sesuai pilihan terbaru.`,
+      confirmLabel: "Perbarui draf",
+    })) return;
     if (await save("production-draft", { selections, acknowledgeShortage: acknowledge })) {
       clearPending();
       setMessage(shortage ? "Draf tersimpan dengan peringatan bahan." : "Draf produksi tersimpan.");

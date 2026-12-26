@@ -18,7 +18,9 @@ export function useApiData<T>(url: string) {
   useEffect(() => {
     const controller = new AbortController();
     apiRequest<T>(url, { signal: controller.signal })
-      .then(setData)
+      .then((result) => {
+        if (!controller.signal.aborted) setData(result);
+      })
       .catch((error: Error) => {
         if (!controller.signal.aborted) setError(error.message);
       });
@@ -30,5 +32,5 @@ export function useApiData<T>(url: string) {
     setVersion((previous) => previous + 1);
   }, []);
 
-  return { data, error, reload };
+  return { data, setData, error, reload };
 }
