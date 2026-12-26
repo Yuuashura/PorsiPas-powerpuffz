@@ -4,6 +4,7 @@ import {
   type AdjustmentKind, type MaterialStock, type StockAdjustment,
 } from "../../../shared/inventory";
 import { useConfirmAction } from "../../components/action-confirmation";
+import { QuantityInput } from "../../components/quantity-field";
 import { formatNumber } from "../../lib/format";
 import { useJsonAction } from "../../lib/use-json-action";
 
@@ -64,8 +65,8 @@ export function StockAdjustmentForm({ material, onSaved, reload }: {
         </fieldset>
         <label htmlFor="stock-quantity">{isCorrection ? "Jumlah stok fisik (gram)" : "Jumlah bahan masuk (gram)"}</label>
         <div className="quantity-input">
-          <input id="stock-quantity" type="number" inputMode="numeric" min={isCorrection ? 0 : 1}
-            max={isCorrection ? MAX_STOCK_GRAMS : MAX_STOCK_GRAMS - material.stockGrams} step={1}
+          <QuantityInput id="stock-quantity" min={isCorrection ? 0 : 1}
+            max={isCorrection ? MAX_STOCK_GRAMS : MAX_STOCK_GRAMS - material.stockGrams}
             required disabled={sending} value={quantityInput} onChange={(event) => setQuantityInput(event.target.value)} />
           <span aria-hidden="true">g</span>
         </div>

@@ -10,6 +10,10 @@
   --blue-dark: #201d17;
   --tint: #eee9db;
   --nav-text: #595449;
+  --nav-hover: var(--tint);
+  --nav-current: #e7deca;
+  --sidebar-current-text: var(--ink);
+  --sidebar-highlight-radius: 0px;
   --green: #24472a;
   --green-bg: #e6ecdd;
   --red: #851f21;
@@ -79,7 +83,10 @@
   .check-field input, .plan-acknowledge input, .batch-option input { accent-color: var(--ink); width: 17px; min-height: 17px; }
   .history-row { margin-block: 8px; padding: 10px; border: 1px solid var(--line); }
   .recipe-line, .stage-material { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px 0; }
-  .recipe-line input, .stage-material input { width: 100%; min-height: 44px; padding: 6px; border: 1px solid var(--line); background: var(--soft); }
+  .recipe-line .quantity-input { margin-top: 0; }
+  .recipe-line .quantity-input input { appearance: textfield; text-align: end; padding-inline-end: 4px; }
+  .recipe-line .quantity-input input::-webkit-inner-spin-button { appearance: none; }
+  .stage-material input { width: 100%; min-height: 44px; padding: 6px; border: 1px solid var(--line); background: var(--soft); }
   .stage-material input { grid-column: 1 / -1; }
   .plan-alternative-list, .stage-history { padding-left: 22px; }
   .closing-form { display: grid; gap: 14px; }
@@ -109,6 +116,7 @@
   @media (max-width: 460px) {
     :is(.sales-table, .plan-product-table, .production-table) :is(th, td) { padding-inline: 4px; font-size: 13px; }
     :is(.sales-table, .plan-product-table, .production-table) thead th { font-size: 12px; overflow-wrap: normal; }
+    .recipe-line > :is(.stacked-field, small) { grid-column: 1 / -1; }
     .stage-counts { grid-template-columns: minmax(0, 1fr); }
     .production-summary > div + div { border-left: 0; }
   }

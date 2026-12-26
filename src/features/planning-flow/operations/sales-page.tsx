@@ -5,6 +5,7 @@ import { isOperationCount, MAX_OPERATION_UNITS, type DayProduct, type OperationD
 import { PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
 import { ProductPicker } from "../../../components/product-picker";
+import { QuantityInput } from "../../../components/quantity-field";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { useApiData } from "../../../lib/api";
 import { formatNumber } from "../../../lib/format";
@@ -36,7 +37,7 @@ function SaleEditor({ date, product, onSaved, lots, timezone }: SaleEditorProps 
       <ProductIdentity product={product} />
       <label htmlFor="sale-quantity">Jumlah terjual</label>
       <div className="quantity-input">
-        <input id="sale-quantity" type="number" inputMode="numeric" min={1} step={1}
+        <QuantityInput id="sale-quantity" min={1}
           max={Math.min(product.availableUnits, MAX_OPERATION_UNITS)} required disabled={sending}
           value={quantity} onChange={(event) => setQuantity(event.target.value)} aria-describedby="sale-stock" />
         <span aria-hidden="true">roti</span>
@@ -81,7 +82,7 @@ function StockoutEditor({ date, product, onSaved }: SaleEditorProps) {
       <ProductIdentity product={product} />
       <label htmlFor="unmet-quantity">Permintaan yang belum terpenuhi</label>
       <div className="quantity-input">
-        <input id="unmet-quantity" type="number" inputMode="numeric" min={0} max={MAX_OPERATION_UNITS} step={1}
+        <QuantityInput id="unmet-quantity" max={MAX_OPERATION_UNITS}
           value={quantity} disabled={sending} placeholder="Belum diketahui" aria-describedby="unmet-help"
           onChange={(event) => setQuantity(event.target.value)} />
         <span aria-hidden="true">roti</span>

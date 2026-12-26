@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { isOperationCount, MAX_OPERATION_UNITS } from "../../../../shared/operations";
 import { estimateStageCost, type ProductionProduct } from "../../../../shared/production";
+import { QuantityInput } from "../../../components/quantity-field";
 import { formatMoney, formatNumber } from "../../../lib/format";
 import { notifyMaterialStockChange } from "../../../lib/material-stock-change";
 import { useOperationWrite } from "../operations/use-operation-day";
@@ -50,11 +51,11 @@ export function StageForm({ product, date, remainingTrays, onSaved }: {
       <fieldset disabled={sending}>
         <div className="stage-counts">
           <label>Loyang tahap ini
-            <input type="number" min={1} max={remainingTrays} step={1} inputMode="numeric" required
+            <QuantityInput min={1} max={remainingTrays} required
               value={trays} onChange={(event) => setTrays(event.target.value)} />
           </label>
           <label>Tambahan roti jadi
-            <input type="number" min={0} max={Math.min(capacity, MAX_OPERATION_UNITS)} step={1} inputMode="numeric" required
+            <QuantityInput max={Math.min(capacity, MAX_OPERATION_UNITS)} required
               placeholder={String(capacity)} value={units} onChange={(event) => setUnits(event.target.value)} />
           </label>
         </div>
@@ -65,8 +66,7 @@ export function StageForm({ product, date, remainingTrays, onSaved }: {
               <div key={code} className="stage-material">
                 <label htmlFor={`usage-${code}`}>{name}</label>
                 <small id={`stock-${code}`}>{formatNumber(stockGrams)} g tersedia</small>
-                <input id={`usage-${code}`} type="number" inputMode="numeric" min={0}
-                  max={Math.min(stockGrams, MAX_OPERATION_UNITS)} step={1} required aria-describedby={`stock-${code}`}
+                <QuantityInput id={`usage-${code}`} max={Math.min(stockGrams, MAX_OPERATION_UNITS)} required aria-describedby={`stock-${code}`}
                   value={value} onChange={(event) => setEditedGrams({ ...editedGrams, [code]: event.target.value })} />
               </div>
             ))}

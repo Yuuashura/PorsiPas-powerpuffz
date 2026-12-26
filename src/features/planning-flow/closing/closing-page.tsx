@@ -4,9 +4,11 @@ import {
   allocatedUnits, closingActions, summarizeClosing,
   type Allocation, type ClosingAction, type ClosingData, type ClosingItem,
 } from "../../../../shared/closing";
+import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
+import { QuantityInput } from "../../../components/quantity-field";
 import { useApiData } from "../../../lib/api";
 import { formatMoney, formatNumber } from "../../../lib/format";
 import { useJsonAction } from "../../../lib/use-json-action";
@@ -77,9 +79,9 @@ function AllocationRow({ item, allocation, closed, onChange }: {
           ) : (
             <label>
               <span className="closing-mobile-label">{label}</span>
-              <input
+              <QuantityInput
                 aria-label={`${label} ${product.name}`} aria-describedby={helpId}
-                type="number" inputMode="numeric" min={0} max={remainingUnits} step={1}
+                max={Math.min(remainingUnits, MAX_OPERATION_UNITS)}
                 value={allocation[key] || ""} placeholder="0"
                 onChange={(event) => onChange(product.code, key, event.target.valueAsNumber || 0)}
               />

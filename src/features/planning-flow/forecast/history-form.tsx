@@ -2,6 +2,7 @@ import { useState } from "react";
 import { FORECAST_HISTORY_DAYS, type DemandRecord } from "../../../../shared/forecast";
 import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
 import { useConfirmAction } from "../../../components/action-confirmation";
+import { QuantityField, QuantityInput } from "../../../components/quantity-field";
 import { useJsonAction } from "../../../lib/use-json-action";
 
 function HistoryFields({ rowId, beforeDate }: { rowId: number; beforeDate: string }) {
@@ -13,12 +14,11 @@ function HistoryFields({ rowId, beforeDate }: { rowId: number; beforeDate: strin
         onChange={(event) => event.currentTarget.setCustomValidity(
           event.currentTarget.value >= beforeDate ? "Pilih tanggal sebelum hari ini." : "",
         )} /></label>
-      <label className="stacked-field">Terjual (roti)<input name={`sold-${rowId}`} type="number" inputMode="numeric"
-        step={1} min={0} max={MAX_OPERATION_UNITS} required /></label>
+      <QuantityField label="Terjual (roti)" name={`sold-${rowId}`} max={MAX_OPERATION_UNITS} />
       <label className="check-field"><input type="checkbox" name={`stockout-${rowId}`} checked={stockout}
         onChange={(event) => setStockout(event.target.checked)} />Stok habis</label>
       {stockout && <label className="stacked-field">Permintaan tambahan (opsional)
-        <input name={`unmet-${rowId}`} type="number" inputMode="numeric" step={1} min={0} max={MAX_OPERATION_UNITS}
+        <QuantityInput name={`unmet-${rowId}`} max={MAX_OPERATION_UNITS}
           placeholder="Kosong jika belum diketahui" />
       </label>}
     </fieldset>
