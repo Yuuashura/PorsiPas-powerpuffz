@@ -1,5 +1,6 @@
 import type { PricedMaterial } from "./inventory";
 import type { Product } from "./contracts";
+import { isRecordedUnitCount } from "./shifts";
 
 export const productKinds = ["Manis", "Gurih", "Olahan"] as const;
 export const catalogCode = /^[A-Z0-9][A-Z0-9\x2d]{0,19}$/;
@@ -18,8 +19,12 @@ export type ProcessedStockUnit = (typeof processedStockUnits)[number];
 
 export type RecipeLine = { materialCode: string; gramsPerTray: number };
 
+export function isRecipeGramsPerTray(value: unknown): value is number {
+  return isRecordedUnitCount(value) && value > 0;
+}
+
 export function estimateRecipeCostIdr(recipe: RecipeLine[], materials: PricedMaterial[]) {
-  if (!recipe.length || recipe.some((line) => !line.materialCode || line.gramsPerTray <= 0)) return null;
+  if (!recipe.length || recipe.some((line) => !line.materialCode || !isRecipeGramsPerTray(line.gramsPerTray))) return null;
   const prices = new Map(materials.map(({ code, costPerKgIdr }) => [code, costPerKgIdr]));
   if (recipe.some(({ materialCode }) => !prices.has(materialCode))) return null;
   return recipe.reduce((total, { materialCode, gramsPerTray }) => total + gramsPerTray * (prices.get(materialCode) ?? 0) / 1000, 0);

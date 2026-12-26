@@ -1,8 +1,21 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { estimateRecipeCostIdr } from "../shared/catalog";
 import { forecastDemand } from "../shared/forecast";
+import { MAX_OPERATION_UNITS } from "../shared/operations";
 import { batchChoices, productionNeed, recommendAlternative, summarizePlan } from "../shared/planning";
 import type { ProductionDay, ProductionProduct } from "../shared/production";
+
+test("recipe estimates only use valid grams per tray", () => {
+  const materials = [{ code: "ADONAN", name: "Adonan", stockGrams: 600, costPerKgIdr: 25_000 }];
+  const estimate = (gramsPerTray: number) => estimateRecipeCostIdr([{ materialCode: "ADONAN", gramsPerTray }], materials);
+
+  assert.equal(estimate(600), 15_000);
+  assert.equal(estimate(MAX_OPERATION_UNITS), 25_000_000);
+  for (const grams of [0, -1, 600.5, MAX_OPERATION_UNITS + 1, 1e100, Infinity, NaN]) {
+    assert.equal(estimate(grams), null);
+  }
+});
 
 function product(code: string, unitsPerTray: number, forecastUnits: number, gramsPerTray: number): ProductionProduct {
   return {

@@ -10,7 +10,7 @@ export function NewMaterialForm({ onSaved, planning, defaultOpen }: {
 }) {
   const { send, sending, error } = useJsonAction();
   return (
-    <details className="panel material-setup" open={defaultOpen || undefined}>
+    <details className="panel material-setup animated-details" open={defaultOpen || undefined}>
       <summary>Daftarkan bahan baku</summary>
       <form className="operation-editor" onSubmit={async (event) => {
         event.preventDefault();

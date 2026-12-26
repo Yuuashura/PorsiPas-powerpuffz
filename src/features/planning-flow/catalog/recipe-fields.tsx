@@ -1,7 +1,9 @@
 import { estimateRecipeCostIdr, type RecipeLine } from "../../../../shared/catalog";
 import type { PricedMaterial } from "../../../../shared/inventory";
+import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
 import { useState } from "react";
 import { useConfirmAction } from "../../../components/action-confirmation";
+import { QuantityInput } from "../../../components/quantity-field";
 import { formatMoney, formatNumber } from "../../../lib/format";
 import { Link } from "react-router-dom";
 
@@ -38,13 +40,17 @@ export function RecipeFields({ recipe, materials, unitsPerTray, change }: {
                 position === index ? { ...item, materialCode: event.target.value } : item))}>
                 <option value="" disabled>Pilih bahan</option>
                 {materials.filter(({ code }) => code === line.materialCode || available.some((item) => item.code === code))
-                  .map(({ code, name, stockGrams }) => <option value={code} key={code}>{name} · {formatNumber(stockGrams)} g</option>)}
+                  .map(({ code, name, stockGrams }) => <option value={code} key={code}>{name} · {formatNumber(stockGrams)}{"\u00a0"}g</option>)}
               </select>
             </label>
-            <label className="stacked-field"><span className="sr-only">Takaran bahan {index + 1} dalam gram</span>
-              <input type="number" min={1} max={1_000_000} step={1} required value={line.gramsPerTray || ""}
-                onChange={(event) => change(recipe.map((item, position) =>
-                  position === index ? { ...item, gramsPerTray: Number(event.target.value) } : item))} />
+            <label>
+              <span className="sr-only">Takaran bahan {index + 1} dalam gram per loyang</span>
+              <span className="quantity-input">
+                <QuantityInput min={1} max={MAX_OPERATION_UNITS} required value={line.gramsPerTray || ""}
+                  onChange={(event) => change(recipe.map((item, position) =>
+                    position === index ? { ...item, gramsPerTray: Number(event.target.value) } : item))} />
+                <span aria-hidden="true">g</span>
+              </span>
             </label>
             {line.materialCode === "" && <small className="muted">Pilih bahan dulu.</small>}
             <button className="button button--outline" type="button" aria-label={`Hapus bahan ${index + 1}`}

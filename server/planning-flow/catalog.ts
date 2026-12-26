@@ -1,6 +1,6 @@
 import type { Router } from "express";
 import type { Pool } from "pg";
-import { catalogCode, normalizeCatalogCode, processedStockUnits, MAX_UNITS_PER_TRAY, type PlanningCatalogData, type CatalogProduct, type PlanningProductInput, type RecipeLine } from "../../shared/catalog";
+import { catalogCode, isRecipeGramsPerTray, normalizeCatalogCode, processedStockUnits, MAX_UNITS_PER_TRAY, type PlanningCatalogData, type CatalogProduct, type PlanningProductInput, type RecipeLine } from "../../shared/catalog";
 import { isStockGrams, type PricedMaterial } from "../../shared/inventory";
 import { isOperationCount } from "../../shared/operations";
 import { withBakeryTransaction } from "../database";
@@ -34,7 +34,7 @@ function parseRecipe(input: unknown): RecipeLine[] | null {
     const materialCode: unknown = row?.materialCode;
     const gramsPerTray: unknown = row?.gramsPerTray;
     if (typeof materialCode !== "string" || !catalogCode.test(materialCode)
-      || !isOperationCount(gramsPerTray) || gramsPerTray < 1 || codes.has(materialCode)) return null;
+      || !isRecipeGramsPerTray(gramsPerTray) || codes.has(materialCode)) return null;
     codes.add(materialCode);
     recipe.push({ materialCode, gramsPerTray });
   }

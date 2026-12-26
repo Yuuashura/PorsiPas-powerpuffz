@@ -6,6 +6,7 @@ import { useConfirmAction } from "../../../components/action-confirmation";
 import { OperationalChart } from "../../../components/operational-chart";
 import { PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
+import { QuantityInput } from "../../../components/quantity-field";
 import { useApiData } from "../../../lib/api";
 import { formatDate, formatNumber } from "../../../lib/format";
 import { useOperationWrite } from "../operations/use-operation-day";
@@ -96,7 +97,7 @@ function ManualForecast({ day, product, onSaved }: { day: ForecastDay; product: 
         <>
           <label htmlFor="forecast-units">Perkiraan permintaan</label>
           <div className="quantity-input">
-            <input id="forecast-units" type="number" inputMode="numeric" min={0} max={MAX_OPERATION_UNITS} step={1}
+            <QuantityInput id="forecast-units" max={MAX_OPERATION_UNITS}
               value={units} onChange={(event) => { setUnits(event.target.value); setMessage(""); }} required disabled={sending} />
             <span aria-hidden="true">roti</span>
           </div>

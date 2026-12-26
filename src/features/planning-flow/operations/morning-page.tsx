@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { isOperationCount, type OperationDay } from "../../../../shared/operations";
+import { isOperationCount, MAX_OPERATION_UNITS, type OperationDay } from "../../../../shared/operations";
 import { PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
+import { QuantityInput } from "../../../components/quantity-field";
 import { formatNumber } from "../../../lib/format";
 import { useOperationDay, useOperationWrite } from "./use-operation-day";
 
@@ -44,7 +45,7 @@ function MorningForm({ day, onSaved }: { day: OperationDay; onSaved: () => void 
                 <td role="cell">
                   <span className="operation-mobile-label">Layak jual</span>
                   {product.morningConfirmed || day.closed ? `${formatNumber(product.morningUnits)} roti` : (
-                    <input type="number" inputMode="numeric" min={0} max={product.openingUnits} step={1}
+                    <QuantityInput max={Math.min(product.openingUnits, MAX_OPERATION_UNITS)}
                       aria-label={`Jumlah layak jual ${product.name}`} required disabled={sending}
                       value={values[product.code]}
                       onChange={(event) => setValues({ ...values, [product.code]: event.target.value })} />

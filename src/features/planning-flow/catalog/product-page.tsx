@@ -5,11 +5,12 @@ import {
   type PlanningCatalogData, type CatalogProduct, type PlanningProductInput, type RecipeLine,
 } from "../../../../shared/catalog";
 import type { Product } from "../../../../shared/contracts";
+import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { PageState } from "../../../components/page-state";
 import { PageHeading } from "../../../components/page-heading";
 import { ProductPhoto } from "../../../components/product-photo";
-import { QuantityField } from "../../../components/quantity-field";
+import { QuantityField, QuantityInput } from "../../../components/quantity-field";
 import { MAX_STOCK_GRAMS } from "../../../../shared/inventory";
 import { useApiData } from "../../../lib/api";
 import { useMaterialStockRefresh } from "../../../lib/material-stock-change";
@@ -97,7 +98,7 @@ function ProductForm({ product, materials, onSaved }: {
               pattern={catalogCode.source} maxLength={20} defaultValue={product?.code} placeholder="UNY-PDN" /></label>
           </div>
           {baked ? <label className="stacked-field">Hasil per loyang (roti)
-            <input type="number" min={1} max={MAX_UNITS_PER_TRAY} step={1} value={units} required onChange={(event) => setUnits(event.target.value)} />
+            <QuantityInput min={1} max={MAX_UNITS_PER_TRAY} value={units} required onChange={(event) => setUnits(event.target.value)} />
           </label> : <label className="stacked-field">Satuan stok olahan
             <select name="stockUnit" required defaultValue={product?.stockUnit ?? ""}>
               <option value="" disabled>Pilih satuan</option>
@@ -105,10 +106,10 @@ function ProductForm({ product, materials, onSaved }: {
             </select>
           </label>}
           {!product && baked && <>
-            <QuantityField label="Stok awal untuk diperiksa (roti)" name="openingUnits" max={1_000_000}
+            <QuantityField label="Stok awal untuk diperiksa (roti)" name="openingUnits" max={MAX_OPERATION_UNITS}
               value={openingUnits} onChange={(event) => setOpeningUnits(event.target.value)} />
             {Number(openingUnits) > 0 && <label className="stacked-field">Perkiraan biaya bahan per roti (Rp)
-              <input name="openingCost" type="number" min={0} max={MAX_STOCK_GRAMS} step={1}
+              <QuantityInput name="openingCost" max={MAX_STOCK_GRAMS}
                 value={openingCost ?? estimatedCostPerBread ?? ""} onChange={(event) => setOpeningCost(event.target.value)} />
             </label>}
           </>}

@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { restorePortions, takeFifo, validPortions, type BreadLot, type SaleSources } from "../../../../shared/bread-stock";
+import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
 import { useConfirmAction } from "../../../components/action-confirmation";
+import { QuantityInput } from "../../../components/quantity-field";
 import { formatDate, formatLocalTime, formatNumber } from "../../../lib/format";
 import { useJsonAction } from "../../../lib/use-json-action";
 
@@ -55,7 +57,7 @@ function CorrectSale({ sale, lots, endpoint, reload, timezone }: {
         {restored.map((lot) => (
           <label className="stacked-field" key={lot.id}>
             {sourceName(lot, timezone)} · {formatNumber(lot.availableUnits)} roti
-            <input type="number" inputMode="numeric" min={0} max={lot.availableUnits} step={1}
+            <QuantityInput max={Math.min(lot.availableUnits, sale.units, MAX_OPERATION_UNITS)}
               value={counts.get(lot.id) ?? 0} onChange={(event) => {
                 setSaved(false);
                 setCounts(new Map(counts).set(lot.id, Number(event.target.value)));
