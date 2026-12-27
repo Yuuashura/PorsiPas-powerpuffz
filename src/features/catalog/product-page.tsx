@@ -6,6 +6,7 @@ import {
 } from "../../../shared/catalog";
 import type { Product } from "../../../shared/contracts";
 import { useConfirmAction } from "../../components/action-confirmation";
+import { useToast } from "../../components/action-toast";
 import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
 import { ProductPhoto } from "../../components/product-photo";
@@ -19,10 +20,10 @@ function ProductForm({ product, onSaved }: {
 }) {
   const navigate = useNavigate();
   const confirm = useConfirmAction();
-  const { send, sending, error } = useJsonAction();
+  const { send, sending } = useJsonAction();
+  const showToast = useToast();
   const [kind, setKind] = useState<Product["kind"]>(product?.kind ?? "Manis");
   const [photo, setPhoto] = useState<string>();
-  const [photoError, setPhotoError] = useState("");
   const [processingPhoto, setProcessingPhoto] = useState(false);
   return (
     <form className="operation-flow" onSubmit={async (event) => {
@@ -42,7 +43,8 @@ function ProductForm({ product, onSaved }: {
       })) return;
       if (await send<{ code: string }>(path, input, product ? "PUT" : "POST")) {
         onSaved();
-        navigate("/produk", { state: { successMessage: `${input.name} ${product ? "diperbarui" : "ditambahkan"}.` } });
+        showToast("success", `${input.name} ${product ? "diperbarui" : "ditambahkan"}.`);
+        navigate("/produk");
       }
     }}>
       <div className="product-editor">
@@ -56,14 +58,12 @@ function ProductForm({ product, onSaved }: {
             <input type="file" accept="image/jpeg,image/png" disabled={processingPhoto} onChange={async (event) => {
               const file = event.target.files?.[0];
               if (!file) return;
-              setPhotoError("");
               setProcessingPhoto(true);
               try { setPhoto(await preparePhoto(file)); } catch (failure) {
-                setPhotoError(failure instanceof Error ? failure.message : "Foto belum dapat dibaca.");
+                showToast("error", failure instanceof Error ? failure.message : "Foto belum dapat dibaca.");
               } finally { setProcessingPhoto(false); }
             }} />
           </label>
-          {photoError && <p className="notice notice--error" role="alert">{photoError}</p>}
           <label className="stacked-field">Nama produk<input name="name" required maxLength={80} defaultValue={product?.name} /></label>
           <label className="stacked-field">Varian<input name="variety" maxLength={100} defaultValue={product?.variety} /></label>
           <div className="stage-counts">
@@ -81,7 +81,6 @@ function ProductForm({ product, onSaved }: {
           </div>
         </section>
       </div>
-      {error && <p className="notice notice--error" role="alert">{error}</p>}
       <div className="closing-footer operation-footer">
         <Link className="button button--outline" to="/produk">Kembali ke katalog</Link>
         <button className="button button--primary" type="submit" disabled={sending || processingPhoto}>

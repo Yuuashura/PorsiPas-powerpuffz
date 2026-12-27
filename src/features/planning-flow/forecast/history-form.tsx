@@ -2,6 +2,7 @@ import { useState } from "react";
 import { FORECAST_HISTORY_DAYS, type DemandRecord } from "../../../../shared/forecast";
 import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
 import { useConfirmAction } from "../../../components/action-confirmation";
+import { useToast } from "../../../components/action-toast";
 import { QuantityField, QuantityInput } from "../../../components/quantity-field";
 import { useJsonAction } from "../../../lib/use-json-action";
 
@@ -39,10 +40,10 @@ function readHistory(fields: FormData, rowIds: number[]): DemandRecord[] {
 
 export function HistoryForm({ date, productCode, onSaved }: { date: string; productCode: string; onSaved: () => void }) {
   const confirm = useConfirmAction();
-  const { send, sending, error } = useJsonAction();
+  const { send, sending } = useJsonAction();
+  const showToast = useToast();
   const [rowCount, setRowCount] = useState(1);
   const [revision, setRevision] = useState(0);
-  const [message, setMessage] = useState("");
   const rowIds = Array.from({ length: rowCount }, (_, index) => index);
 
   async function removeLastEntry() {
@@ -53,7 +54,7 @@ export function HistoryForm({ date, productCode, onSaved }: { date: string; prod
       destructive: true,
     })) return;
     setRowCount((count) => count - 1);
-    setMessage("Catatan terakhir dihapus dari formulir.");
+    showToast("info", "Catatan terakhir dihapus dari formulir.");
   }
 
   return (
@@ -67,9 +68,8 @@ export function HistoryForm({ date, productCode, onSaved }: { date: string; prod
           description: "Entri riwayat awal pada tanggal yang sama akan diperbarui. Aplikasi akan menghitung ulang perkiraan.",
           confirmLabel: "Simpan riwayat",
         })) return;
-        setMessage("");
         if (await send(`/api/operation-days/${date}/history`, { productCode, history })) {
-          setMessage("Riwayat tersimpan. Perkiraan sudah diperbarui.");
+          showToast("success", "Riwayat tersimpan. Perkiraan sudah diperbarui.");
           setRowCount(1);
           setRevision((previous) => previous + 1);
           onSaved();
@@ -77,8 +77,6 @@ export function HistoryForm({ date, productCode, onSaved }: { date: string; prod
       }}>
         <p>Isi penjualan pada hari sebelumnya. Hari operasional boleh tidak berurutan.</p>
         {rowIds.map((rowId) => <HistoryFields key={rowId} rowId={rowId} beforeDate={date} />)}
-        {error && <p className="notice notice--error" role="alert">{error}</p>}
-        {message && <p className="notice notice--success" role="status">{message}</p>}
         <div className="closing-footer">
           {rowCount > 1 && <button className="button button--outline" type="button" disabled={sending}
             onClick={removeLastEntry}>Hapus catatan terakhir</button>}

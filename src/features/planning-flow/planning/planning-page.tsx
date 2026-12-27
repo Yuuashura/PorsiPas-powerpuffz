@@ -6,6 +6,7 @@ import {
 } from "../../../../shared/planning";
 import type { ProductionDay, ProductionProduct } from "../../../../shared/production";
 import { useConfirmAction } from "../../../components/action-confirmation";
+import { useToast } from "../../../components/action-toast";
 import { PageState } from "../../../components/page-state";
 import { ProductPicker } from "../../../components/product-picker";
 import { formatNumber } from "../../../lib/format";
@@ -97,9 +98,9 @@ function PlanEditor({ day, productCode, pending, onInventoryVisit, clearPending,
 }) {
   const [activeCode, setActiveCode] = useState(productCode ?? pending?.activeCode ?? day.products[0].code);
   const [selection, setSelection] = useState<TraySelection>(() => ({ ...startSelection(day), ...pending?.selection }));
-  const [message, setMessage] = useState("");
   const [acknowledgedWarning, setAcknowledgedWarning] = useState<string | null>(null);
-  const { save, sending, error } = useOperationWrite(day.businessDate);
+  const { save, sending } = useOperationWrite(day.businessDate);
+  const showToast = useToast();
   const confirm = useConfirmAction();
   const product = day.products.find(({ code }) => code === activeCode) ?? day.products[0];
   const editable = day.products.filter(canEditPlan);
@@ -115,7 +116,6 @@ function PlanEditor({ day, productCode, pending, onInventoryVisit, clearPending,
 
   function update(trays: TraySelection) {
     setSelection(trays);
-    setMessage("");
     setAcknowledgedWarning(null);
   }
 
@@ -135,7 +135,8 @@ function PlanEditor({ day, productCode, pending, onInventoryVisit, clearPending,
     })) return;
     if (await save("production-draft", { selections, acknowledgeShortage: acknowledge })) {
       clearPending();
-      setMessage(shortage ? "Draf tersimpan dengan peringatan bahan." : "Draf produksi tersimpan.");
+      showToast(shortage ? "warning" : "success",
+        shortage ? "Draf tersimpan. Periksa stok dan resep sebelum produksi." : "Draf produksi tersimpan.");
       refresh();
     }
   }
@@ -170,8 +171,6 @@ function PlanEditor({ day, productCode, pending, onInventoryVisit, clearPending,
           <span>Simpan sebagai draf meski bahan belum cukup atau resep belum lengkap.</span>
         </label>
       )}
-      {message && <p className="notice notice--success" role="status">{message}</p>}
-      {error && <p className="notice notice--error" role="alert">{error}</p>}
       <div className="closing-footer operation-footer">
         <Link className="button button--outline" to="/persediaan" onClick={() =>
           onInventoryVisit({ businessDate: day.businessDate, activeCode: product.code, selection })}>
@@ -192,8 +191,8 @@ export function PlanningPage({ onSaved, pending, onInventoryVisit, clearPending 
   const productCode = search.get("produk");
   return (
     <>
-      <header className="page-heading"><div><h1>Rencana produksi</h1>
-        <p>Bandingkan jumlah loyang dan dampaknya terhadap pemenuhan permintaan.</p>
+      <header className="page-heading"><div><h1>Rencana produksi hari ini</h1>
+        <p>Pilih jumlah loyang tambahan berdasarkan perkiraan permintaan, stok siap jual, dan bahan yang tersedia.</p>
       </div></header>
       {error || data === undefined ? <PageState error={error} retry={reload} /> : data?.products.length ? (
         <PlanEditor key={`${data.businessDate}-${productCode}`} day={data} productCode={productCode}

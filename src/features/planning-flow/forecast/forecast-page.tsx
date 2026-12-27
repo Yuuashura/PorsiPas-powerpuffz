@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { FORECAST_HISTORY_DAYS, type DemandForecast, type ForecastDay } from "../../../../shared/forecast";
 import { isOperationCount, MAX_OPERATION_UNITS } from "../../../../shared/operations";
 import { useConfirmAction } from "../../../components/action-confirmation";
+import { useToast } from "../../../components/action-toast";
 import { OperationalChart } from "../../../components/operational-chart";
 import { PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
@@ -66,8 +67,8 @@ function DemandHistory({ product }: { product: DemandForecast }) {
 
 function ManualForecast({ day, product, onSaved }: { day: ForecastDay; product: DemandForecast; onSaved: () => void }) {
   const [units, setUnits] = useState(product.manualUnits?.toString() ?? "");
-  const [message, setMessage] = useState("");
-  const { save, sending, error } = useOperationWrite(day.businessDate);
+  const { save, sending } = useOperationWrite(day.businessDate);
+  const showToast = useToast();
   const confirm = useConfirmAction();
   const ready = units !== "" && isOperationCount(Number(units));
 
@@ -80,7 +81,7 @@ function ManualForecast({ day, product, onSaved }: { day: ForecastDay; product: 
       confirmLabel: "Perbarui perkiraan",
     })) return;
     if (await save("forecast", { productCode: product.code, units: Number(units) })) {
-      setMessage("Perkiraan manual tersimpan.");
+      showToast("success", "Perkiraan manual tersimpan.");
       onSaved();
     }
   }
@@ -98,11 +99,9 @@ function ManualForecast({ day, product, onSaved }: { day: ForecastDay; product: 
           <label htmlFor="forecast-units">Perkiraan permintaan</label>
           <div className="quantity-input">
             <QuantityInput id="forecast-units" max={MAX_OPERATION_UNITS}
-              value={units} onChange={(event) => { setUnits(event.target.value); setMessage(""); }} required disabled={sending} />
+              value={units} onChange={(event) => setUnits(event.target.value)} required disabled={sending} />
             <span aria-hidden="true">roti</span>
           </div>
-          {error && <p className="notice notice--error" role="alert">{error}</p>}
-          {message && <p className="notice notice--success" role="status">{message}</p>}
           <button type="submit" className="button button--primary" disabled={!ready || sending}>
             {sending ? "Menyimpan…" : "Simpan perkiraan"}
           </button>
@@ -142,7 +141,7 @@ export function ForecastPage({ onSaved }: { onSaved: () => void }) {
   return (
     <>
       <header className="page-heading">
-        <div><h1>Perkiraan permintaan</h1><p>Gunakan tujuh catatan operasional terbaru untuk setiap produk.</p></div>
+        <div><h1>Perkiraan permintaan</h1><p>Taksir jumlah roti yang diminta pelanggan hari ini dari tujuh catatan operasional terbaru.</p></div>
       </header>
       {error || data === undefined ? <PageState error={error} retry={reload} /> : data && product ? (
         <div className="operation-flow">

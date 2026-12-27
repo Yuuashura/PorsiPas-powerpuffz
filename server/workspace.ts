@@ -120,11 +120,6 @@ export function mountWorkspaceAccess(api: Router, pool: Pool) {
           [email, bakeryId, `${salt}:${accountPasswordHash.toString("hex")}`],
         );
         await client.query(
-          `INSERT INTO products (bakery_id, code, name, kind, variety, photo_index, units_per_tray, stock_unit)
-           VALUES ($1, 'OLH-KRG', 'Roti Kering', 'Olahan', 'Hasil pengolahan sisa', 5, 1, 'bungkus')`,
-          [bakeryId],
-        );
-        await client.query(
           "INSERT INTO production_days (bakery_id, business_date) VALUES ($1, (now() AT TIME ZONE 'Asia/Jakarta')::date)",
           [bakeryId],
         );

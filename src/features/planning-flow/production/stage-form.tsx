@@ -13,7 +13,7 @@ export function StageForm({ product, date, remainingTrays, onSaved }: {
   remainingTrays: number;
   onSaved: (message: string) => void;
 }) {
-  const { save, sending, error } = useOperationWrite(date);
+  const { save, sending } = useOperationWrite(date);
   const [id, setId] = useState(() => crypto.randomUUID());
   const [trays, setTrays] = useState("1");
   const [units, setUnits] = useState("");
@@ -85,7 +85,6 @@ export function StageForm({ product, date, remainingTrays, onSaved }: {
           {eligible && <p>Stok siap jual menjadi {formatNumber(product.availableUnits + Number(units))} roti setelah konfirmasi.</p>}
         </div>
       )}
-      {error && <p className="notice notice--error" role="alert">{error}</p>}
       <button className="button button--primary" type="submit" disabled={!eligible || sending}>
         {sending ? "Menyimpan…" : eligible ? `Konfirmasi ${formatNumber(Number(units))} roti` : "Konfirmasi tahap"}
       </button>

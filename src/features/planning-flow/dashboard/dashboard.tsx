@@ -1,19 +1,18 @@
 import { Link } from "react-router-dom";
 import type { DashboardData } from "../../../../shared/contracts";
+import { DashboardHeading } from "../../../components/dashboard-heading";
 import { ProductCard } from "../../../components/product-card";
 import { formatDate, formatNumber } from "../../../lib/format";
+import { DailyFlowGuide } from "../daily-flow-guide";
+import { bakerySetupSteps, nextDailyAction } from "../daily-steps";
 
 function SetupGuide({ setup }: { setup: DashboardData["setup"] }) {
-  const steps = [
-    { title: "Atur kapasitas oven", path: "/pengaturan", done: setup.trayCapacity !== null },
-    { title: "Daftarkan bahan dan harga", path: "/persediaan", done: setup.hasMaterials },
-    { title: "Daftarkan produk dan resep", path: "/produk", done: setup.hasRecipes },
-  ];
+  const steps = bakerySetupSteps(setup);
   if (steps.every(({ done }) => done)) return null;
   return <section className="panel operation-editor">
     <h2>Siapkan bakery</h2>
-    <ol className="setup-steps">{steps.map(({ title, path, done }) =>
-      <li key={path}><Link to={path}>{title}</Link><span>{done ? "Selesai" : "Perlu diisi"}</span></li>)}</ol>
+    <ol className="setup-steps">{steps.map(({ label, path, done }) =>
+      <li key={path}><Link to={path}>{label}</Link><span>{done ? "Selesai" : "Perlu diisi"}</span></li>)}</ol>
   </section>;
 }
 
@@ -21,20 +20,14 @@ export function Dashboard({ data }: { data: DashboardData }) {
   const scheduled = data.products.filter((product) => product.plannedTrays > 0);
   const totalRoti = scheduled.reduce((sum, product) => sum + product.plannedUnits, 0);
   const totalLoyang = scheduled.reduce((sum, product) => sum + product.plannedTrays, 0);
-  const [nextPath, nextLabel] = data.closed ? ["/tutup-hari", "Lihat tutup hari"]
-    : !data.morningConfirmed ? ["/stok-pagi", "Periksa stok pagi"]
-      : scheduled.length ? ["/produksi", "Buka produksi"] : ["/perkiraan", "Buka perkiraan"];
+  const next = nextDailyAction(data);
 
   return (
     <>
-      <header className="page-heading">
-        <div>
-          <h1>Produksi hari ini</h1>
-          <p>{data.businessDate ? formatDate(data.businessDate) : "Belum ada hari operasional"} · {scheduled.length} produk masuk rencana</p>
-        </div>
-        <Link className="button button--primary" to={nextPath}>{nextLabel}</Link>
-      </header>
-      <SetupGuide setup={data.setup} />
+      <DashboardHeading nextAction={next}
+        description={`${data.businessDate ? formatDate(data.businessDate) : "Belum ada hari operasional"} · ${scheduled.length} produk masuk rencana`} />
+      {!data.closed && <SetupGuide setup={data.setup} />}
+      <DailyFlowGuide nextPath={next.path} closed={data.closed} />
 
       <dl className="production-summary" aria-label="Ringkasan rencana produksi">
         <div><dt>Rencana produksi</dt><dd>{formatNumber(totalRoti)} roti</dd></div>

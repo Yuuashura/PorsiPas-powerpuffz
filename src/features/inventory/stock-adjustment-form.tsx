@@ -12,7 +12,7 @@ export function StockAdjustmentForm({ material, onSaved, reload }: {
   material: MaterialStock; onSaved: (message: string) => void; reload: () => void;
 }) {
   const confirm = useConfirmAction();
-  const { send, sending, error, clearError } = useJsonAction();
+  const { send, sending, failed, clearFailure } = useJsonAction();
   const [adjustmentKind, setAdjustmentKind] = useState<AdjustmentKind>("receipt");
   const [quantityInput, setQuantityInput] = useState("");
   const [note, setNote] = useState("");
@@ -33,7 +33,7 @@ export function StockAdjustmentForm({ material, onSaved, reload }: {
   function chooseAdjustment(nextAdjustment: AdjustmentKind) {
     setAdjustmentKind(nextAdjustment);
     resetFields();
-    clearError();
+    clearFailure();
   }
 
   async function submitAdjustment(event: FormEvent<HTMLFormElement>) {
@@ -60,7 +60,7 @@ export function StockAdjustmentForm({ material, onSaved, reload }: {
       <form className="operation-editor" onSubmit={submitAdjustment} aria-busy={sending}>
         <fieldset className="stock-editor__actions" disabled={sending}>
           <legend className="sr-only">Jenis perubahan stok</legend>
-          <label><input type="radio" name="stock-action" checked={!isCorrection} onChange={() => chooseAdjustment("receipt")} />Terima dari gudang pusat</label>
+          <label><input type="radio" name="stock-action" checked={!isCorrection} onChange={() => chooseAdjustment("receipt")} />Catat bahan masuk</label>
           <label><input type="radio" name="stock-action" checked={isCorrection} onChange={() => chooseAdjustment("correction")} />Koreksi stok</label>
         </fieldset>
         <label htmlFor="stock-quantity">{isCorrection ? "Jumlah stok fisik (gram)" : "Jumlah bahan masuk (gram)"}</label>
@@ -72,17 +72,15 @@ export function StockAdjustmentForm({ material, onSaved, reload }: {
         </div>
         <label htmlFor="stock-note">{isCorrection ? "Alasan koreksi" : "Catatan (opsional)"}</label>
         <input id="stock-note" className="stock-note-input" required={isCorrection} disabled={sending}
+          placeholder={isCorrection ? undefined : "Misalnya dibeli di Pasar Pagi"}
           maxLength={MAX_STOCK_NOTE_LENGTH} value={note} onChange={(event) => setNote(event.target.value)} />
         <div className="notice" role="status">
           {hasValidQuantity ? <p><strong>Stok setelah disimpan {formatNumber(resultingStockGrams)} g.</strong></p>
             : <p>{isCorrection ? "Masukkan jumlah yang dihitung secara fisik. Isi 0 jika bahan habis."
               : "Jumlah yang diterima akan ditambahkan ke stok tercatat."}</p>}
         </div>
-        {error && (
-          <div className="notice notice--error" role="alert">
-            <p>{error}</p>
-            <button className="text-action" type="button" onClick={() => { clearError(); reload(); }}>Muat ulang stok</button>
-          </div>
+        {failed && (
+          <button className="text-action" type="button" onClick={() => { clearFailure(); reload(); }}>Muat ulang stok</button>
         )}
         <button className="button button--primary" type="submit" disabled={!canSave || sending}>
           {sending ? "Menyimpan…" : isCorrection ? "Simpan koreksi" : "Simpan bahan masuk"}

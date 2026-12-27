@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { MAX_STOCK_GRAMS, type MaterialStock } from "../../../shared/inventory";
 import type { ProductionDashboard, ShiftEnding, ShiftInfo, ShiftSubmission } from "../../../shared/shifts";
 import { useConfirmAction } from "../../components/action-confirmation";
+import { useToast } from "../../components/action-toast";
 import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
 import { QuantityField } from "../../components/quantity-field";
@@ -33,7 +34,8 @@ function ShiftForm({ dashboard, shift, ending, materials, reload }: {
   dashboard: ProductionDashboard; shift: ShiftInfo; ending: ShiftEnding; materials: MaterialStock[]; reload: () => void;
 }) {
   const confirm = useConfirmAction();
-  const { send, sending, error } = useJsonAction();
+  const { send, sending, failed, clearFailure } = useJsonAction();
+  const showToast = useToast();
   const requestId = useRef<string>(null);
   const navigate = useNavigate();
   const isDayClosing = ending === "closing";
@@ -60,9 +62,8 @@ function ShiftForm({ dashboard, shift, ending, materials, reload }: {
     })) return;
     if (await send(`/api/shifts/${dashboard.businessDate}/${shift.shiftNumber}/end`, submission)) {
       reload();
-      navigate(isDayClosing ? `/laporan?date=${dashboard.businessDate}` : "/", {
-        state: { successMessage: isDayClosing ? "Hari produksi berhasil ditutup." : "Serah terima shift tersimpan." },
-      });
+      showToast("success", isDayClosing ? "Hari produksi ditutup." : "Serah terima shift tersimpan.");
+      navigate(isDayClosing ? `/laporan?date=${dashboard.businessDate}` : "/");
     }
   }
 
@@ -75,10 +76,9 @@ function ShiftForm({ dashboard, shift, ending, materials, reload }: {
           : <p className="muted">Belum ada jenis roti yang terdaftar.</p>}
       </section>
       {isDayClosing && <UsageFields materials={materials} />}
-      {error && <div className="notice notice--error" role="alert">
-        <p>{error}</p>
-        <button className="text-action" type="button" onClick={reload}>Muat ulang data</button>
-      </div>}
+      {failed && <div><button className="text-action" type="button" onClick={() => { clearFailure(); reload(); }}>
+        Muat ulang data
+      </button></div>}
       <div className="closing-footer operation-footer">
         <Link className="button button--outline" to="/">Kembali ke dasbor</Link>
         <button className="button button--primary" type="submit" disabled={sending}>

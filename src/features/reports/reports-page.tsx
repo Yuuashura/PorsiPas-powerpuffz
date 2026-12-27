@@ -42,7 +42,7 @@ function DayDetails({ day }: { day: NonNullable<ProductionReport["day"]> }) {
         <section className="panel">
           <h2>Bahan baku (gram)</h2>
           {day.materials.length ? <table className="operation-table shift-report-table">
-            <thead><tr><th scope="col">Bahan</th><th scope="col">Dari gudang</th><th scope="col">Dipakai</th></tr></thead>
+            <thead><tr><th scope="col">Bahan</th><th scope="col">Masuk</th><th scope="col">Dipakai</th></tr></thead>
             <tbody>{day.materials.map((item) => <tr key={item.materialCode}>
               <th scope="row">{item.name}</th><td>{formatNumber(item.receivedGrams)}</td>
               <td>{item.usedGrams === null ? "—" : formatNumber(item.usedGrams)}</td>

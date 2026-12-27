@@ -11,7 +11,8 @@ if (process.argv.includes("--production")) {
   const dist = fileURLToPath(new URL("../dist", import.meta.url));
   app.use(express.static(dist));
   app.get(["/", "/ganti-shift", "/stok-pagi", "/perkiraan", "/rencana-produksi", "/produksi", "/penjualan", "/tutup-hari", "/roti-kering",
-    "/persediaan", "/masuk", "/siapkan", "/produk", "/produk/tambah", "/produk/:code", "/laporan", "/pengaturan"], (_request, response) => {
+    "/persediaan", "/persediaan/tambah", "/masuk", "/siapkan", "/produk", "/produk/tambah", "/produk/:code", "/laporan", "/pengaturan",
+    "/panduan"], (_request, response) => {
     response.sendFile("index.html", { root: dist });
   });
 } else {

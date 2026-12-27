@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { MAX_RECORDED_UNIT_COUNT, type ProductionDashboard, type ProductionProduct } from "../../../shared/shifts";
+import { useToast } from "../../components/action-toast";
 import { PageHeading } from "../../components/page-heading";
 import { ProductIdentity } from "../../components/product-identity";
 import { QuantityField } from "../../components/quantity-field";
@@ -8,9 +9,10 @@ import { formatNumber } from "../../lib/format";
 import { useJsonAction } from "../../lib/use-json-action";
 
 function ProductionForm({ businessDate, shiftNumber, products, onSaved }: {
-  businessDate: string; shiftNumber: number; products: ProductionProduct[]; onSaved: (message: string) => void;
+  businessDate: string; shiftNumber: number; products: ProductionProduct[]; onSaved: () => void;
 }) {
-  const { send, sending, error } = useJsonAction();
+  const { send, sending } = useJsonAction();
+  const showToast = useToast();
   const [productionEntryId, setProductionEntryId] = useState(() => crypto.randomUUID());
   return (
     <form className="panel operation-editor" onSubmit={async (event) => {
@@ -22,7 +24,8 @@ function ProductionForm({ businessDate, shiftNumber, products, onSaved }: {
       if (await send(path, { id: productionEntryId, productCode: formFields.get("product"), producedUnits })) {
         form.reset();
         setProductionEntryId(crypto.randomUUID());
-        onSaved("Hasil produksi tersimpan.");
+        showToast("success", "Hasil produksi tersimpan.");
+        onSaved();
       }
     }}>
       <h2>Catat roti yang selesai dibuat</h2>
@@ -33,7 +36,6 @@ function ProductionForm({ businessDate, shiftNumber, products, onSaved }: {
         </select>
       </label>
       <QuantityField label="Jumlah roti jadi (buah)" name="units" min={1} max={MAX_RECORDED_UNIT_COUNT} />
-      {error && <p className="notice notice--error" role="alert">{error}</p>}
       <button className="button button--primary" type="submit" disabled={sending}>
         {sending ? "Menyimpan…" : "Simpan hasil produksi"}
       </button>
@@ -42,8 +44,8 @@ function ProductionForm({ businessDate, shiftNumber, products, onSaved }: {
 }
 
 export function ProductionPage({ data: dashboard, reload }: { data: ProductionDashboard; reload: () => void }) {
-  const { send, sending, error } = useJsonAction();
-  const [message, setMessage] = useState("");
+  const { send, sending } = useJsonAction();
+  const showToast = useToast();
   const { shift, products, businessDate } = dashboard;
   const shiftDescription = shift?.endedAt ? "Hari produksi sudah ditutup."
     : shift ? `Shift ${shift.shiftNumber} sedang berjalan.` : "Buka shift pertama untuk mencatat hasil produksi.";
@@ -51,10 +53,11 @@ export function ProductionPage({ data: dashboard, reload }: { data: ProductionDa
     <>
       <PageHeading title="Produksi" description={shiftDescription}
         actions={shift?.endedAt && <Link className="button button--outline" to="/laporan">Lihat laporan</Link>} />
-      {error && <p className="notice notice--error" role="alert">{error}</p>}
-      {message && <p className="notice notice--success" role="status">{message}</p>}
       {!shift && <button className="button button--primary" type="button" disabled={sending} onClick={async () => {
-        if (await send("/api/shifts/start")) reload();
+        if (await send("/api/shifts/start")) {
+          showToast("success", "Hari produksi sudah dimulai.");
+          reload();
+        }
       }}>{sending ? "Membuka…" : "Mulai hari produksi"}</button>}
       {shift && <div className="two-column-layout">
         <section className="panel">
@@ -67,7 +70,7 @@ export function ProductionPage({ data: dashboard, reload }: { data: ProductionDa
         </section>
         {!shift.endedAt && products.length > 0 && <ProductionForm key={`${businessDate}/${shift.shiftNumber}`}
           businessDate={businessDate} shiftNumber={shift.shiftNumber} products={products}
-          onSaved={(message) => { setMessage(message); reload(); }} />}
+          onSaved={reload} />}
       </div>}
     </>
   );

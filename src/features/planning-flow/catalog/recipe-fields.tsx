@@ -1,19 +1,19 @@
-import { estimateRecipeCostIdr, type RecipeLine } from "../../../../shared/catalog";
+import type { RecipeLine } from "../../../../shared/catalog";
 import type { PricedMaterial } from "../../../../shared/inventory";
 import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
-import { useState } from "react";
 import { useConfirmAction } from "../../../components/action-confirmation";
+import { useToast } from "../../../components/action-toast";
 import { QuantityInput } from "../../../components/quantity-field";
 import { formatMoney, formatNumber } from "../../../lib/format";
 import { Link } from "react-router-dom";
 
-export function RecipeFields({ recipe, materials, unitsPerTray, change }: {
-  recipe: RecipeLine[]; materials: PricedMaterial[]; unitsPerTray: number; change: (recipe: RecipeLine[]) => void;
+export function RecipeFields({ recipe, materials, costPerTrayIdr, costPerBreadIdr, change }: {
+  recipe: RecipeLine[]; materials: PricedMaterial[]; costPerTrayIdr: number | null; costPerBreadIdr: number | null;
+  change: (recipe: RecipeLine[]) => void;
 }) {
   const confirm = useConfirmAction();
-  const [message, setMessage] = useState("");
+  const showToast = useToast();
   const available = materials.filter(({ code }) => !recipe.some((line) => line.materialCode === code));
-  const total = estimateRecipeCostIdr(recipe, materials);
 
   async function removeIngredient(index: number) {
     const material = materials.find(({ code }) => code === recipe[index].materialCode);
@@ -24,13 +24,13 @@ export function RecipeFields({ recipe, materials, unitsPerTray, change }: {
       destructive: true,
     })) return;
     change(recipe.filter((_item, position) => index !== position));
-    setMessage("Baris bahan dihapus dari formulir. Simpan produk untuk menerapkan perubahan.");
+    showToast("info", "Baris bahan dihapus dari formulir. Pilih Simpan produk untuk menyimpan perubahan.");
   }
 
   return (
-    <section className="panel operation-editor">
-      <h2>Resep per loyang</h2>
-      <p className="muted">Satu loyang menghasilkan {formatNumber(unitsPerTray)} roti. Isi takaran tiap bahan dalam gram.</p>
+    <>
+      <p className="muted">Pilih bahan dari persediaan dan isi gram yang dipakai untuk satu loyang.
+        PorsiPas mengalikan takaran ini dengan jumlah loyang untuk mengecek kebutuhan bahan.</p>
       {materials.length === 0 && <p className="notice">Belum ada bahan baku. Daftarkan bahan di Persediaan sebelum menyusun resep.</p>}
       {recipe.length > 0 && <ul className="recipe-lines">
         {recipe.map((line, index) => (
@@ -58,17 +58,17 @@ export function RecipeFields({ recipe, materials, unitsPerTray, change }: {
           </li>
         ))}
       </ul>}
-      {message && <p className="notice notice--success" role="status">{message}</p>}
       <div className="catalog-filters">
         <button className="button button--outline" type="button"
           disabled={!available.length || recipe.some(({ materialCode }) => !materialCode) || recipe.length >= 40}
           onClick={() => change([...recipe, { materialCode: "", gramsPerTray: 0 }])}>Tambah baris bahan</button>
         <Link className="button button--outline" to="/persediaan">Buka persediaan</Link>
       </div>
-      {total !== null && <div className="notice">
-        <h3>Perkiraan biaya {formatMoney(Math.round(total))} per loyang</h3>
-        <p>{unitsPerTray > 0 ? `${formatMoney(Math.round(total / unitsPerTray))} per roti. ` : ""}Biaya dicatat dengan harga saat produksi dikonfirmasi.</p>
+      {costPerTrayIdr !== null && <div className="notice">
+        <h3>Perkiraan biaya bahan {formatMoney(Math.round(costPerTrayIdr))} per loyang</h3>
+        {costPerBreadIdr !== null && <p>{formatMoney(costPerBreadIdr)} per roti</p>}
+        <p>Biaya aktual dihitung dari pemakaian dan harga bahan saat produksi dikonfirmasi.</p>
       </div>}
-    </section>
+    </>
   );
 }

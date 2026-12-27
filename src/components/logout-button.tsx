@@ -1,11 +1,11 @@
 import { useJsonAction } from "../lib/use-json-action";
 import { useConfirmAction } from "./action-confirmation";
 
-export function LogoutButton({ onLogout, className = "button button--outline" }: {
-  onLogout: () => void; className?: string;
+export function LogoutButton({ onLogout, onLogoutConfirmed, className = "button button--outline" }: {
+  onLogout: () => void; onLogoutConfirmed?: () => void; className?: string;
 }) {
   const confirm = useConfirmAction();
-  const { send, sending, error } = useJsonAction();
+  const { send, sending } = useJsonAction();
 
   async function logout() {
     if (!await confirm({
@@ -13,15 +13,13 @@ export function LogoutButton({ onLogout, className = "button button--outline" }:
       description: "Setelah keluar, kamu akan kembali ke halaman Masuk.",
       confirmLabel: "Ya, keluar",
     })) return;
+    onLogoutConfirmed?.();
     if (await send<{ signedIn: false }>("/api/session/logout")) onLogout();
   }
 
   return (
-    <>
-      <button className={className} type="button" disabled={sending} onClick={logout}>
-        {sending ? "Keluar…" : "Keluar"}
-      </button>
-      {error && <p className="notice notice--error" role="alert">Belum berhasil keluar. {error}</p>}
-    </>
+    <button className={className} type="button" disabled={sending} onClick={logout}>
+      {sending ? "Keluar…" : "Keluar"}
+    </button>
   );
 }

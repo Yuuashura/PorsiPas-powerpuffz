@@ -8,6 +8,7 @@ import express from "express";
 import { Pool } from "pg";
 import type { InventoryData } from "../shared/inventory";
 import type { DashboardData } from "../shared/contracts";
+import { nextDailyAction } from "../src/features/planning-flow/daily-steps";
 import type { PlanningCatalogData } from "../shared/catalog";
 import type { DemandRecord, ForecastDay } from "../shared/forecast";
 import type { OperationDay } from "../shared/operations";
@@ -279,7 +280,7 @@ test("schema upgrade preserves confirmed historical pieces and keeps them out of
   assert.equal(report?.batches[0].outputPieces, 6);
 }));
 
-test("a new account signs in separately and sets up its own forecasting history", () => withBakery(async ({ base }) => {
+test("a new account starts with an empty catalog and sets up its own forecasting history", () => withBakery(async ({ base }) => {
   const anonymous = apiClient(base, "");
   const credentials = { email: "new@example.test", password: randomUUID() };
   const registration = await expectStatus(anonymous, "/session/register", 201, { ...credentials, name: "Bakery Baru" });
@@ -288,8 +289,10 @@ test("a new account signs in separately and sets up its own forecasting history"
   await expectStatus(anonymous, "/forecast", 401);
   const login = await expectStatus(anonymous, "/session/login", 200, credentials);
   const account = apiClient(base, login.headers.getSetCookie()[0].split(";")[0]);
+  assert.deepEqual((await account.get<PlanningCatalogData>("/catalog")).products, []);
   const dashboard = await account.get<DashboardData>("/dashboard");
   assert.deepEqual(dashboard.setup, { trayCapacity: null, hasMaterials: false, hasRecipes: false });
+  assert.equal(nextDailyAction(dashboard).path, "/pengaturan");
   assert.ok(dashboard.businessDate);
   await expectStatus(account, "/shifts/start", 404, {});
   await expectStatus(account, "/profile", 200, {
@@ -309,6 +312,8 @@ test("a new account signs in separately and sets up its own forecasting history"
   const dayPath = `/operation-days/${dashboard.businessDate}`;
   const current = await account.get<OperationDay>("/operation-days/current");
   assert.equal(current.products[0].openingUnits, 3);
+  await expectStatus(account, `${dayPath}/morning`, 200, { counts: [{ productCode: bread, units: 3 }] });
+  assert.equal(nextDailyAction(await account.get<DashboardData>("/dashboard")).path, "/perkiraan");
   const history: DemandRecord[] = [71, 74, 77, 80, 83, 86, 89].map((soldUnits, index) => ({
     businessDate: `2024-11-${String(index * 2 + 1).padStart(2, "0")}`, soldUnits, stockout: false, unmetUnits: null,
   }));
@@ -326,6 +331,7 @@ test("a new account signs in separately and sets up its own forecasting history"
   const [forecast] = (await account.get<ForecastDay>("/forecast")).products;
   assert.equal(forecast.wma, 83);
   assert.equal(forecast.sma, 80);
+  assert.equal(nextDailyAction(await account.get<DashboardData>("/dashboard")).path, "/rencana-produksi");
   assert.deepEqual(forecast.history.slice(0, 3).map(({ incomplete, unmetUnits }) => [incomplete, unmetUnits]),
     [[true, null], [false, 4], [false, 0]]);
 }));
@@ -333,6 +339,7 @@ test("a new account signs in separately and sets up its own forecasting history"
 test("demo completes staged production, FIFO sales, four closing allocations, and stocked outputs", () => withBakery(async ({ api }) => {
   const demo = await api.get<DashboardData>("/dashboard");
   assert.ok(demo.businessDate);
+  assert.equal(nextDailyAction(demo).path, "/stok-pagi");
   const { businessDate } = demo;
   const dayPath = `/operation-days/${businessDate}`;
   const cheese = "UNY-KJU";
@@ -351,6 +358,7 @@ test("demo completes staged production, FIFO sales, four closing allocations, an
   await expectStatus(api, `${dayPath}/production-draft`, 409, { selections: [{ ...plan, trays: 13 }], acknowledgeShortage: true });
   await expectStatus(api, `${dayPath}/production-draft`, 409, { selections: [plan], acknowledgeShortage: false });
   await expectStatus(api, `${dayPath}/production-draft`, 200, { selections: [plan], acknowledgeShortage: true });
+  assert.equal(nextDailyAction(await api.get<DashboardData>("/dashboard")).path, "/produksi");
   const stage = { id: randomUUID(), productCode: bread, trays: 1, units: 12, usage: { ADONAN: 100, COKELAT: 20 } };
   await expectStatus(api, `${dayPath}/production-stage`, 409, { ...stage, usage: { ADONAN: 100, COKELAT: 3501 } });
   assert.equal((await api.get<InventoryData>("/inventory")).materials.find(({ code }) => code === "ADONAN")?.stockGrams, 600);
@@ -359,6 +367,7 @@ test("demo completes staged production, FIFO sales, four closing allocations, an
   await expectStatus(api, "/inventory/materials/ADONAN/price", 200, { costPerKgIdr: 30000 }, "PUT");
   const stageTwo = { ...stage, id: randomUUID() };
   await expectStatus(api, `${dayPath}/production-stage`, 200, stageTwo);
+  assert.equal((await api.get<DashboardData>("/dashboard")).workflow.remainingTrays, 0);
   await expectStatus(api, `${dayPath}/sales`, 200, sale);
   const sourcePath = `${dayPath}/sale-sources/${bread}`;
   const sources = await api.get<SaleSources>(sourcePath);
@@ -378,6 +387,7 @@ test("demo completes staged production, FIFO sales, four closing allocations, an
   await expectStatus(api, `/closing/${businessDate}`, 400, { selections: [{ ...allocations[0], targetCode: bread }, allocations[1]] });
   await expectStatus(api, `/closing/${businessDate}`, 200, { selections: allocations });
   await expectStatus(api, `/closing/${businessDate}`, 200, { selections: allocations });
+  assert.equal(nextDailyAction(await api.get<DashboardData>("/dashboard")).path, "/laporan");
   const processed = await api.get<ProcessedStockData>("/drying");
   assert.deepEqual(processed.batches.map(({ unit, outputUnits }) => [unit, outputUnits]), [["porsi", null], ["bungkus", null]]);
   const dryBatch = processed.batches.find(({ unit }) => unit === "bungkus");
@@ -401,5 +411,6 @@ test("demo completes staged production, FIFO sales, four closing allocations, an
   const tomorrow = await api.get<OperationDay>("/operation-days/current");
   assert.equal(tomorrow.products[0].openingUnits, 5);
   assert.equal(tomorrow.products[0].morningConfirmed, false);
+  assert.equal(nextDailyAction(await api.get<DashboardData>("/dashboard")).path, "/stok-pagi");
   assert.equal((await api.get<ProductionDay>("/production")).products[0].plan, null);
 }, true));

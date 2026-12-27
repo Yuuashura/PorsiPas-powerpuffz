@@ -4,7 +4,7 @@ Staf bakery mencatat jumlah roti yang selesai dibuat, menghitung stok fisik saat
 
 ```mermaid
 flowchart TD
-  A[Daftarkan roti dan terima bahan dari gudang pusat] --> B[Mulai hari produksi]
+  A[Daftarkan roti dan catat bahan masuk] --> B[Mulai hari produksi]
   B --> C[Catat hasil roti yang selesai per jenis]
   C --> D{Waktu menghitung stok fisik}
   D -->|Ganti shift| E[Pilih jumlah roti untuk diolah]
@@ -23,7 +23,7 @@ flowchart TD
 
 - Produksi dicatat dalam buah per jenis dan bisa ditambahkan beberapa kali pada shift aktif. Dasbor menunjukkan produksi aktual satu hari serta stok setelah pemilahan terakhir.
 - Staf memasukkan stok fisik setiap kali berganti shift atau menutup hari. Angka ganti shift adalah hasil hitung pada saat itu. Pada ganti shift, stok yang diteruskan adalah hitungan fisik dikurangi jumlah masuk olahan. Pada closing, semua stok fisik masuk olahan.
-- Penerimaan dari gudang pusat menambah saldo bahan. Pemakaian dicatat satu kali saat closing, dalam gram per bahan. Jika saldo kurang, closing tetap terbuka dan staf dapat memperbaiki catatan.
+- Bahan masuk dari pembelian atau kiriman menambah saldo bahan. Pemakaian dicatat satu kali saat closing, dalam gram per bahan. Jika saldo kurang, closing tetap terbuka dan staf dapat memperbaiki catatan.
 - Setiap penutupan shift dengan input olahan positif membuat satu antrean. Antrean tetap **Menunggu hasil** hingga jumlah bungkus dikonfirmasi. Laporan mengaitkan hasil dengan tanggal dan shift sumber. Riwayat olahan versi sebelumnya tetap memakai satuan keping.
 - Laporan menjumlahkan produksi dan jumlah yang masuk olahan. Untuk stok, laporan menampilkan hasil hitung terakhir dan rincian tiap shift.
 

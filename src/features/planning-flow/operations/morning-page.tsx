@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { isOperationCount, MAX_OPERATION_UNITS, type OperationDay } from "../../../../shared/operations";
+import { useToast } from "../../../components/action-toast";
 import { PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
 import { QuantityInput } from "../../../components/quantity-field";
@@ -9,7 +10,8 @@ import { useOperationDay, useOperationWrite } from "./use-operation-day";
 
 function MorningForm({ day, onSaved }: { day: OperationDay; onSaved: () => void }) {
   const navigate = useNavigate();
-  const { save, error, sending } = useOperationWrite(day.businessDate);
+  const { save, sending } = useOperationWrite(day.businessDate);
+  const showToast = useToast();
   const [values, setValues] = useState(() => Object.fromEntries(day.products.map((product) =>
     [product.code, String(product.morningConfirmed ? product.morningUnits : product.openingUnits)])));
   const confirmed = day.products.every((product) => product.morningConfirmed);
@@ -23,6 +25,7 @@ function MorningForm({ day, onSaved }: { day: OperationDay; onSaved: () => void 
     const counts = day.products.map(({ code }) => ({ productCode: code, units: Number(values[code]) }));
     if (await save("morning", { counts })) {
       onSaved();
+      showToast("success", `Stok pagi terkonfirmasi, ${formatNumber(total)} roti layak jual.`);
       navigate("/perkiraan");
     }
   }
@@ -65,7 +68,6 @@ function MorningForm({ day, onSaved }: { day: OperationDay; onSaved: () => void 
         <h2>Total {formatNumber(total)} roti layak jual</h2>
         <p>{confirmed ? "Stok pagi sudah dikonfirmasi." : ready ? "Stok bisa dijual setelah konfirmasi." : "Isi setiap jumlah sesuai stok yang disimpan."}</p>
       </div>
-      {error && <p className="notice notice--error" role="alert">{error}</p>}
       <div className="closing-footer operation-footer">
         <Link className="button button--outline" to="/">Kembali ke dasbor</Link>
         {day.closed ? <Link className="button button--primary" to="/tutup-hari">Buka tutup hari</Link>
