@@ -122,16 +122,19 @@
   .stage-material input { width: 100%; min-height: 44px; padding: 6px; border: 1px solid var(--line); background: var(--soft); }
   .stage-material input { grid-column: 1 / -1; }
   .plan-alternative-list, .stage-history { padding-left: 22px; }
-  .closing-form { display: grid; gap: 14px; }
+  .closing-form { display: grid; gap: 14px; overflow-wrap: anywhere; }
+  .closing-summary dd { flex-shrink: 0; max-width: 55%; text-align: end; }
+  .allocation-table .photo-placeholder { width: 8.5ch; font-size: 0.75rem; line-height: 1.25; }
   .closing-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-block: 14px; }
   .closing-counts dd { margin: 4px 0 0; font-size: 1.2rem; font-weight: 700; }
   .closing-counts dd.muted { font-size: 0.8rem; font-weight: 400; }
   .closing-layout { display: grid; gap: 16px; }
-  .closing-layout fieldset { margin-block: 12px; min-width: 0; }
+  .closing-layout fieldset { margin: 12px 0; padding: 0; min-width: 0; border: 0; }
   .allocation-table { width: 100%; border-collapse: collapse; }
   .allocation-table :is(th, td) { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--line); }
-  .allocation-table input { width: 100%; min-width: 0; max-width: 6ch; min-height: 44px; padding: 5px; border: 1px solid var(--line); background: var(--soft); }
-  .allocation-table small { display: block; }
+  .allocation-table input { width: 100%; min-width: 0; max-width: 11ch; min-height: 44px; padding: 5px; border: 1px solid var(--line); background: var(--soft); }
+  .closing-remaining { min-width: 10rem; }
+  .closing-remaining small { display: block; margin-top: 4px; }
   .allocation-error { color: var(--red); }
   .allocation-targets { display: grid; grid-template-rows: 1fr; margin-block-start: 16px; }
   .allocation-targets[data-open="false"] { grid-template-rows: 0fr; margin-block-start: 0; opacity: 0; visibility: hidden; }
@@ -143,8 +146,24 @@
 
   @media (max-width: 780px) {
     .operation-mobile-label, .closing-mobile-label { display: block; font-size: 0.76rem; color: var(--muted); }
-    :is(.allocation-table, .morning-table, .report-table, .sales-table, .plan-product-table, .production-table) { display: block; overflow-x: auto; }
-    .closing-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    :is(.morning-table, .report-table, .sales-table, .plan-product-table, .production-table) { display: block; overflow-x: auto; }
+    .closing-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-wrap: anywhere; }
+    .closing-counts dt { font-size: 0.875rem; }
+    .allocation-table, .allocation-table :is(tbody, tfoot) { display: block; }
+    .allocation-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .allocation-table tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 14px;
+      padding-block: 14px;
+      border-top: 1px solid var(--line);
+    }
+    .allocation-table :is(th, td) { padding: 0; border: 0; }
+    .allocation-table input { max-width: none; margin-top: 4px; }
+    .allocation-table tbody :is(th, .closing-remaining) { grid-column: 1 / -1; }
+    .closing-remaining .closing-mobile-label { display: inline; }
+    .allocation-table tfoot { font-weight: 650; }
+    .allocation-table tfoot th { align-self: center; }
   }
   @media (max-width: 460px) {
     :is(.sales-table, .plan-product-table, .production-table) :is(th, td) { padding-inline: 4px; font-size: 13px; }

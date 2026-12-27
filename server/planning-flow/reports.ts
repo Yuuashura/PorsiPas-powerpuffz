@@ -1,6 +1,6 @@
 import type { Router } from "express";
 import type { Pool } from "pg";
-import { type Allocation } from "../../shared/closing";
+import { totalAllocations } from "../../shared/closing";
 import type { ReportData } from "../../shared/reports";
 import { readClosing } from "./closing";
 import { workspaceId } from "../workspace";
@@ -28,17 +28,9 @@ async function readReport(pool: Pool, bakeryId: string, date?: string): Promise<
     readProcessedBatches(pool, bakeryId, selected),
     readProcessedExits(pool, bakeryId, selected),
   ]);
-  const outcomes: Allocation = { stored: 0, processed: 0, redirected: 0, discarded: 0 };
-  for (const { allocation } of day.items) {
-    if (!allocation) continue;
-    outcomes.stored += allocation.stored;
-    outcomes.processed += allocation.processed;
-    outcomes.redirected += allocation.redirected;
-    outcomes.discarded += allocation.discarded;
-  }
   return {
     dates, report: { day, planned: Object.fromEntries(plans.rows.map(({ code, units }) => [code, units])),
-      outcomes, wasteCostIdr: day.closed ? day.wasteCostIdr ?? null : null, processedBatches, processedExits },
+      outcomes: totalAllocations(day.items), wasteCostIdr: day.closed ? day.wasteCostIdr ?? null : null, processedBatches, processedExits },
   };
 }
 
