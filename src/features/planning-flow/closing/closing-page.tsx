@@ -71,6 +71,20 @@ function ClosingStatus({ draft, day }: { draft: ClosingDraft; day: ClosingData }
   );
 }
 
+function ClosingFeedback({ reloading, reloadError, failed, retry }: {
+  reloading: boolean; reloadError: string; failed: boolean; retry: () => void;
+}) {
+  return <>
+    {reloading && <p role="status">Memuat ulang data…</p>}
+    {reloadError && <div role="alert" className="notice notice--error">
+      Data belum diperbarui. Isian tetap tersedia. Muat ulang sebelum menyimpan.
+    </div>}
+    {(failed || reloadError) && <div>
+      <button className="text-action" type="button" onClick={retry}>Muat ulang data</button>
+    </div>}
+  </>;
+}
+
 function ClosingForm({ day, reloadError, reloading, reload, onSaved }: {
   day: ClosingData;
   reloadError: string;
@@ -121,13 +135,8 @@ function ClosingForm({ day, reloadError, reloading, reload, onSaved }: {
           <ClosingSummary units={draft.units} wasteCostIdr={draft.wasteCostIdr} />
         </div>
         <MaterialUsage items={day.materialUsage} />
-        {reloading && <p role="status">Memuat ulang data…</p>}
-        {reloadError && <div role="alert" className="notice notice--error">
-          Data belum diperbarui. Isian tetap tersedia. Muat ulang sebelum menyimpan.
-        </div>}
-        {(failed || reloadError) && <div>
-          <button className="text-action" type="button" onClick={() => { clearFailure(); reload(); }}>Muat ulang data</button>
-        </div>}
+        <ClosingFeedback reloading={reloading} reloadError={reloadError} failed={failed}
+          retry={() => { clearFailure(); reload(); }} />
         <div className="closing-footer">
           {day.closed ? (
             <>
@@ -168,6 +177,16 @@ function NextDayButton({ date, onNextDay }: { date: string; onNextDay: () => voi
   );
 }
 
+function ClosingHeading({ day }: { day?: ClosingData | null }) {
+  return (
+    <PageHeading title="Tutup hari" description={day?.closed ? "Hari sudah ditutup. Hasil pemilahan sudah tersimpan."
+      : "Hitung roti yang tersisa di toko. Cocokkan hasil hitung fisik dengan sisa tercatat untuk tiap produk, lalu pilah rotinya."}
+      actions={day?.closed && <Link className="button button--primary" to={`/laporan?tanggal=${day.businessDate}`}>
+        Lihat laporan hari ini
+      </Link>} />
+  );
+}
+
 export function ClosingPage({ onSaved }: { onSaved: () => void }) {
   const { data, error, reload, reloading } = useApiData<ClosingData | null>("/api/closing");
   let content;
@@ -188,11 +207,7 @@ export function ClosingPage({ onSaved }: { onSaved: () => void }) {
   }
   return (
     <>
-      <PageHeading title="Tutup hari" description={data?.closed ? "Hari sudah ditutup. Hasil pemilahan sudah tersimpan."
-        : "Hitung roti yang tersisa di toko. Cocokkan hasil hitung fisik dengan sisa tercatat untuk tiap produk, lalu pilah rotinya."}
-        actions={data?.closed && <Link className="button button--primary" to={`/laporan?tanggal=${data.businessDate}`}>
-          Lihat laporan hari ini
-        </Link>} />
+      <ClosingHeading day={data} />
       {content}
     </>
   );

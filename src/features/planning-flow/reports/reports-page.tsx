@@ -8,6 +8,7 @@ import { ProductIdentity } from "../../../components/product-identity";
 import { useApiData } from "../../../lib/api";
 import { formatDate, formatMoney, formatNumber } from "../../../lib/format";
 import { MaterialUsage } from "../material-usage";
+import { QuantityCell } from "../quantity-cell";
 
 function SurplusChart({ outcomes, remaining }: { outcomes: DayReport["outcomes"]; remaining: number }) {
   const points = useMemo(() => closingActions.map(({ key, label, summary }) => ({
@@ -50,12 +51,15 @@ function DayResults({ report }: { report: DayReport }) {
       <div className="two-column-layout">
         <section className="panel" aria-labelledby="report-products">
           <h2 id="report-products">Rencana dan realisasi</h2>
-          <table className="operation-table report-table" aria-labelledby="report-products">
+          <table className="operation-table report-table" role="table" aria-labelledby="report-products">
             <thead><tr><th scope="col">Produk</th><th scope="col">Rencana</th><th scope="col">Jadi</th><th scope="col">Terjual</th><th scope="col">Sisa</th></tr></thead>
-            <tbody>{day.items.map(({ product, producedUnits, soldUnits, remainingUnits }) => (
-              <tr key={product.code}><th scope="row"><ProductIdentity product={product} /></th>
-                <td>{planned[product.code] === undefined ? "—" : formatNumber(planned[product.code])}</td>
-                <td>{formatNumber(producedUnits)}</td><td>{formatNumber(soldUnits)}</td><td>{formatNumber(remainingUnits)}</td>
+            <tbody role="rowgroup">{day.items.map(({ product, producedUnits, soldUnits, remainingUnits }) => (
+              <tr role="row" key={product.code}>
+                <th scope="row" role="rowheader"><ProductIdentity product={product} /></th>
+                <QuantityCell label="Rencana" value={planned[product.code]} />
+                <QuantityCell label="Jadi" value={producedUnits} />
+                <QuantityCell label="Terjual" value={soldUnits} />
+                <QuantityCell label="Sisa" value={remainingUnits} />
               </tr>
             ))}</tbody>
           </table>

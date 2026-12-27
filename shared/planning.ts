@@ -8,7 +8,7 @@ export function productionNeed(product: Pick<ProductionProduct, "forecastUnits" 
     ? null : Math.max(0, product.forecastUnits - product.soldUnits - product.availableUnits);
 }
 
-export function batchOutcome(product: ProductionProduct, trays: number) {
+function batchOutcome(product: ProductionProduct, trays: number) {
   const produced = trays * product.unitsPerTray;
   const available = product.availableUnits + produced;
   const demandLeft = Math.max(0, (product.forecastUnits ?? 0) - product.soldUnits);
@@ -41,6 +41,21 @@ export function draftTrays({ plan }: ProductionProduct) {
 
 type MaterialNeed = { code: string; name: string; neededGrams: number; stockGrams: number; shortageGrams: number };
 
+function addMaterialDemand(materials: Map<string, MaterialNeed>, product: ProductionProduct, trays: number) {
+  for (const material of product.materials) {
+    const neededGrams = (materials.get(material.code)?.neededGrams ?? 0) + trays * material.gramsPerTray;
+    materials.set(material.code, {
+      code: material.code, name: material.name, neededGrams, stockGrams: material.stockGrams,
+      shortageGrams: Math.max(0, neededGrams - material.stockGrams),
+    });
+  }
+}
+
+function additionalTrays(day: ProductionDay, product: ProductionProduct, selection: TraySelection) {
+  if (day.closed || product.plan?.closed) return 0;
+  return selection[product.code] ?? draftTrays(product);
+}
+
 export function summarizePlan(day: ProductionDay, selection: TraySelection) {
   const materials = new Map<string, MaterialNeed>();
   const missingRecipe: string[] = [];
@@ -50,7 +65,7 @@ export function summarizePlan(day: ProductionDay, selection: TraySelection) {
   let usedTrays = 0;
   let pendingTrays = 0;
   for (const product of day.products) {
-    const trays = day.closed || product.plan?.closed ? 0 : selection[product.code] ?? draftTrays(product);
+    const trays = additionalTrays(day, product, selection);
     usedTrays += product.plan?.usedTrays ?? 0;
     pendingTrays += trays;
     if (product.forecastUnits !== null) {
@@ -61,16 +76,12 @@ export function summarizePlan(day: ProductionDay, selection: TraySelection) {
     }
     if (!trays) continue;
     if (!product.materials.length) missingRecipe.push(product.name);
-    for (const material of product.materials) {
-      const neededGrams = (materials.get(material.code)?.neededGrams ?? 0) + trays * material.gramsPerTray;
-      materials.set(material.code, {
-        code: material.code, name: material.name, neededGrams, stockGrams: material.stockGrams,
-        shortageGrams: Math.max(0, neededGrams - material.stockGrams),
-      });
-    }
+    addMaterialDemand(materials, product, trays);
   }
+  const requirements = [...materials.values()];
+  const shortages = requirements.filter(material => material.shortageGrams > 0);
   return {
-    materials: [...materials.values()],
+    materials: requirements, shortages, hasShortage: shortages.length > 0 || missingRecipe.length > 0,
     missingRecipe,
     expectedDemand, fulfilled, surplus, usedTrays, pendingTrays,
     capacityExceeded: day.trayCapacity !== null && usedTrays + pendingTrays > day.trayCapacity,
@@ -106,7 +117,7 @@ export function recommendAlternative(day: ProductionDay) {
   if (!adjustable.length) return null;
   const selection: TraySelection = Object.fromEntries(adjustable.map(({ code }) => [code, 0]));
   const fixed = summarizePlan(day, selection);
-  if (fixed.capacityExceeded || fixed.missingRecipe.length || fixed.materials.some(({ shortageGrams }) => shortageGrams > 0)) return null;
+  if (fixed.capacityExceeded || fixed.hasShortage) return null;
 
   const products = alternativeProducts(day);
   const stock = new Map(day.products.flatMap(({ materials }) => materials.map(({ code, stockGrams }) => [code, stockGrams])));

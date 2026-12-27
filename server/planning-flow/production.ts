@@ -1,11 +1,23 @@
 import type { Pool } from "pg";
 import type { DashboardData, PlannedProduct } from "../../shared/contracts";
 import { productionNeed } from "../../shared/planning";
+import type { OperationDay } from "../../shared/operations";
 import { remainingPlanTrays } from "../../shared/production";
 import { readProcessedProducts } from "./olahan";
 import { readForecasts } from "./forecast";
 import { readOperationDay } from "./operations";
 import { readProductionPlans } from "./production-stages";
+
+function dailyTotals(day: OperationDay | null) {
+  const products = day?.products ?? [];
+  return {
+    closed: day?.closed ?? false,
+    morningUnits: products.reduce((total, product) => total + product.morningUnits, 0),
+    soldUnits: products.reduce((total, product) => total + product.soldUnits, 0),
+    availableUnits: products.reduce((total, product) => total + product.availableUnits, 0),
+    morningConfirmed: products.length > 0 && products.every(product => product.morningConfirmed),
+  };
+}
 
 export async function readDashboard(pool: Pool, bakeryId: string): Promise<DashboardData> {
   const bakery = await pool.query<{ bakeryName: string; businessDate: string | null; setup: DashboardData["setup"] }>(
@@ -57,10 +69,6 @@ export async function readDashboard(pool: Pool, bakeryId: string): Promise<Dashb
       }),
       remainingTrays: productionPlans.reduce((total, item) => total + (item.closed ? 0 : remainingPlanTrays(item)), 0),
     },
-    processedProducts, closed: day?.closed ?? false,
-    morningUnits: products.reduce((total, product) => total + product.morningUnits, 0),
-    soldUnits: products.reduce((total, product) => total + product.soldUnits, 0),
-    availableUnits: products.reduce((total, product) => total + product.availableUnits, 0),
-    morningConfirmed: products.length > 0 && products.every((product) => product.morningConfirmed),
+    processedProducts, ...dailyTotals(day),
   };
 }

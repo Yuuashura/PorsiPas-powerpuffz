@@ -12,6 +12,20 @@ const sessionDays = 7;
 const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const validTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
+function bakeryName(value: unknown) {
+  if (typeof value !== "string") return null;
+  const name = value.trim();
+  return name && name.length <= 100 ? name : null;
+}
+
+function registrationFields(input: { name?: unknown; email?: unknown; password?: unknown }) {
+  const email = normalizeAccountEmail(input.email);
+  const name = bakeryName(input.name);
+  const { password } = input;
+  if (!email || !name || typeof password !== "string" || password.length < 8 || password.length > 128) return null;
+  return { email, name, password };
+}
+
 function normalizeAccountEmail(value: unknown) {
   const email = typeof value === "string" ? value.trim().toLowerCase() : "";
   return email.length <= 254 && validEmail.test(email) ? email : null;
@@ -102,13 +116,11 @@ export function mountWorkspaceAccess(api: Router, pool: Pool) {
     return beginSession(pool, request, response, account.bakery_id);
   });
   api.post("/session/register", async (request, response) => {
-    const email = normalizeAccountEmail(request.body?.email);
-    const name = typeof request.body?.name === "string" ? request.body.name.trim() : "";
-    const password: unknown = request.body?.password;
-    if (!email || !name || name.length > 100
-      || typeof password !== "string" || password.length < 8 || password.length > 128) {
+    const fields = registrationFields(request.body ?? {});
+    if (!fields) {
       return response.status(400).json({ message: "Isi nama bakery, email valid, dan kata sandi 8–128 karakter." });
     }
+    const { email, name, password } = fields;
     const bakeryId = randomUUID();
     const salt = randomBytes(16).toString("hex");
     const accountPasswordHash = await passwordHash(password, salt);
@@ -146,15 +158,19 @@ export function mountWorkspaceAccess(api: Router, pool: Pool) {
   });
 }
 
+function isClockTime(value: unknown): value is string {
+  return typeof value === "string" && validTime.test(value);
+}
+
 function parseProfile(input: Partial<BakeryProfile> | null): BakeryProfile | null {
   if (!input) return null;
-  const { name, timezone, openingTime, closingTime, trayCapacity = null } = input;
-  if (typeof name !== "string" || !name.trim() || name.trim().length > 100
-    || typeof timezone !== "string" || !bakeryTimezones.some(({ id }) => id === timezone)
-    || typeof openingTime !== "string" || typeof closingTime !== "string"
-    || !validTime.test(openingTime) || !validTime.test(closingTime) || openingTime >= closingTime
-    || (trayCapacity !== null && !isIntegerInRange(trayCapacity, 1, 10_000))) return null;
-  return { name: name.trim(), timezone, openingTime, closingTime, trayCapacity };
+  const name = bakeryName(input.name);
+  const timezone = bakeryTimezones.find(zone => zone.id === input.timezone);
+  const { openingTime, closingTime, trayCapacity = null } = input;
+  if (!name || !timezone) return null;
+  if (!isClockTime(openingTime) || !isClockTime(closingTime) || openingTime >= closingTime) return null;
+  if (trayCapacity !== null && !isIntegerInRange(trayCapacity, 1, 10_000)) return null;
+  return { name, timezone: timezone.id, openingTime, closingTime, trayCapacity };
 }
 
 export function mountBakeryProfile(api: Router, pool: Pool) {

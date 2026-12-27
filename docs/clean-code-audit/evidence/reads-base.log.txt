@@ -1,0 +1,4 @@
+Chrome 153.0.8010.53
+before morning 1
+after morning 1
+Forecast chart stable widths OK

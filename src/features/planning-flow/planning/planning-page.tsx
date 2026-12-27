@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  batchChoices, canEditPlan, draftTrays, maxDraftTrays, productionNeed, recommendAlternative, summarizePlan,
+  batchChoices, canEditPlan, draftTrays, maxDraftTrays, productionNeed, recommendAlternative,
   type TraySelection,
 } from "../../../../shared/planning";
 import type { ProductionDay, ProductionProduct } from "../../../../shared/production";
@@ -12,6 +12,7 @@ import { ProductPicker } from "../../../components/product-picker";
 import { formatNumber } from "../../../lib/format";
 import { useOperationWrite } from "../operations/use-operation-day";
 import { useProductionDay } from "../production/use-production-day";
+import { assessPlan, startPlan, type PendingPlan } from "./plan-draft";
 import { PlanAlternative, PlanMaterials } from "./plan-materials";
 
 function ProductChoices({ product, trays, disabled, choose }: {
@@ -84,90 +85,72 @@ function PlanProducts({ day, selection, activeCode, choose }: {
   );
 }
 
-function startSelection(day: ProductionDay) {
-  return Object.fromEntries(day.products.filter(canEditPlan).map((product) => [
-    product.code, product.plan ? draftTrays(product) : Math.min(maxDraftTrays(product), batchChoices(product)[0]?.trays ?? 0),
-  ]));
+function PlanStatus({ summary, trayCapacity }: {
+  summary: ReturnType<typeof assessPlan>["summary"]; trayCapacity: number | null;
+}) {
+  return (
+    <div className={`notice${summary.capacityExceeded ? " notice--error" : ""}`} role="status">
+      <h2>Terpenuhi {formatNumber(summary.fulfilled)} dari {formatNumber(summary.expectedDemand)} roti</h2>
+      <p>
+        {formatNumber(summary.pendingTrays)} loyang tambahan · {formatNumber(summary.usedTrays)} telah dipakai
+        {trayCapacity === null ? "" : ` · Kapasitas harian ${formatNumber(trayCapacity)} loyang`}
+        {summary.capacityExceeded ? " · Jumlah melampaui kapasitas" : ""}
+      </p>
+    </div>
+  );
 }
-
-export type PendingPlan = { businessDate: string; activeCode: string; selection: TraySelection };
 
 function PlanEditor({ day, productCode, pending, onInventoryVisit, clearPending, refresh }: {
   day: ProductionDay; productCode: string | null; pending: PendingPlan | null;
   onInventoryVisit: (plan: PendingPlan) => void; clearPending: () => void; refresh: () => void;
 }) {
-  const [activeCode, setActiveCode] = useState(productCode ?? pending?.activeCode ?? day.products[0].code);
-  const [selection, setSelection] = useState<TraySelection>(() => ({ ...startSelection(day), ...pending?.selection }));
-  const [acknowledgedWarning, setAcknowledgedWarning] = useState<string | null>(null);
+  const [draft, setDraft] = useState(() => startPlan(day, productCode, pending));
+  const { activeCode, selection, acknowledgedWarning } = draft;
   const { save, sending } = useOperationWrite(day.businessDate);
   const showToast = useToast();
   const confirm = useConfirmAction();
   const product = day.products.find(({ code }) => code === activeCode) ?? day.products[0];
-  const editable = day.products.filter(canEditPlan);
-  const summary = summarizePlan(day, selection);
-  const shortages = summary.materials.filter(({ shortageGrams }) => shortageGrams > 0);
-  const shortage = summary.missingRecipe.length > 0 || shortages.length > 0;
-  const warning = shortage ? JSON.stringify([summary.missingRecipe, shortages]) : null;
-  const acknowledge = warning !== null && warning === acknowledgedWarning;
-  const requiresAlternative = shortage || summary.capacityExceeded;
+  const { summary, warning, ready, changesSavedPlan, payload } = assessPlan(day, selection, acknowledgedWarning);
+  const requiresAlternative = summary.hasShortage || summary.capacityExceeded;
   const alternative = useMemo(() => requiresAlternative ? recommendAlternative(day) : null, [day, requiresAlternative]);
-  const ready = !sending && !day.closed && editable.length > 0 && !summary.capacityExceeded
-    && (!shortage || acknowledge);
-
   function update(trays: TraySelection) {
-    setSelection(trays);
-    setAcknowledgedWarning(null);
+    setDraft({ ...draft, selection: trays, acknowledgedWarning: null });
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!ready) return;
-    const selections = editable.map((item) => ({
-      productCode: item.code, trays: selection[item.code] ?? draftTrays(item),
-      previousTrays: item.plan?.plannedTrays ?? null, usedTrays: item.plan?.usedTrays ?? 0,
-    }));
-    const changesSavedPlan = selections.some(({ previousTrays, usedTrays, trays }) =>
-      previousTrays !== null && previousTrays !== usedTrays + trays);
+    if (!ready || sending) return;
     if (changesSavedPlan && !await confirm({
       title: "Perbarui draf produksi?",
       description: `Draf akan memakai ${formatNumber(summary.pendingTrays)} loyang tambahan sesuai pilihan terbaru.`,
       confirmLabel: "Perbarui draf",
     })) return;
-    if (await save("production-draft", { selections, acknowledgeShortage: acknowledge })) {
+    if (await save("production-draft", payload)) {
       clearPending();
-      showToast(shortage ? "warning" : "success",
-        shortage ? "Draf tersimpan. Periksa stok dan resep sebelum produksi." : "Draf produksi tersimpan.");
+      showToast(summary.hasShortage ? "warning" : "success",
+        summary.hasShortage ? "Draf tersimpan. Periksa stok dan resep sebelum produksi." : "Draf produksi tersimpan.");
       refresh();
     }
   }
 
-  if (day.closed) return <div className="state-panel"><h2>Hari sudah ditutup</h2><Link className="button button--outline" to="/tutup-hari">Buka tutup hari</Link></div>;
-
   return (
     <form className="operation-flow" onSubmit={submit} aria-busy={sending}>
       <div className="two-column-layout">
-        <PlanProducts day={day} selection={selection} activeCode={product.code} choose={setActiveCode} />
+        <PlanProducts day={day} selection={selection} activeCode={product.code} choose={code => setDraft({ ...draft, activeCode: code })} />
         <ProductChoices product={product} trays={selection[product.code] ?? draftTrays(product)}
           disabled={sending || !canEditPlan(product)}
           choose={(trays) => update({ ...selection, [product.code]: trays })} />
       </div>
-      <div className={`notice${summary.capacityExceeded ? " notice--error" : ""}`} role="status">
-        <h2>Terpenuhi {formatNumber(summary.fulfilled)} dari {formatNumber(summary.expectedDemand)} roti</h2>
-        <p>
-          {formatNumber(summary.pendingTrays)} loyang tambahan · {formatNumber(summary.usedTrays)} telah dipakai
-          {day.trayCapacity === null ? "" : ` · Kapasitas harian ${formatNumber(day.trayCapacity)} loyang`}
-          {summary.capacityExceeded ? " · Jumlah melampaui kapasitas" : ""}
-        </p>
-      </div>
+      <PlanStatus summary={summary} trayCapacity={day.trayCapacity} />
       <div className="two-column-layout">
         <PlanMaterials summary={summary} />
         {requiresAlternative && <PlanAlternative day={day} selected={selection} alternative={alternative}
           apply={() => { if (alternative) update(alternative.selection); }} />}
       </div>
-      {shortage && (
+      {warning && (
         <label className="notice forecast-notice plan-acknowledge">
-          <input type="checkbox" checked={acknowledge} disabled={sending}
-            onChange={(event) => setAcknowledgedWarning(event.target.checked ? warning : null)} />
+          <input type="checkbox" checked={payload.acknowledgeShortage} disabled={sending}
+            onChange={(event) => setDraft({ ...draft, acknowledgedWarning: event.target.checked ? warning : null })} />
           <span>Simpan sebagai draf meski bahan belum cukup atau resep belum lengkap.</span>
         </label>
       )}
@@ -177,7 +160,7 @@ function PlanEditor({ day, productCode, pending, onInventoryVisit, clearPending,
           Perbarui stok bahan
         </Link>
         <Link className="button button--outline" to="/produksi">Buka konfirmasi produksi</Link>
-        <button type="submit" className="button button--primary" disabled={!ready}>{sending ? "Menyimpan…" : "Simpan draf"}</button>
+        <button type="submit" className="button button--primary" disabled={sending || !ready}>{sending ? "Menyimpan…" : "Simpan draf"}</button>
       </div>
     </form>
   );
@@ -189,18 +172,28 @@ export function PlanningPage({ onSaved, pending, onInventoryVisit, clearPending 
   const { data, error, reload } = useProductionDay();
   const [search] = useSearchParams();
   const productCode = search.get("produk");
+  let content;
+  if (error || data === undefined) {
+    content = <PageState error={error} retry={reload} />;
+  } else if (!data?.products.length) {
+    content = <div className="state-panel operation-editor">
+      <p>Tambahkan produk roti sebelum membuat rencana.</p><Link to="/produk/tambah">Daftarkan produk</Link>
+    </div>;
+  } else if (data.closed) {
+    content = <div className="state-panel">
+      <h2>Hari sudah ditutup</h2><Link className="button button--outline" to="/tutup-hari">Buka tutup hari</Link>
+    </div>;
+  } else {
+    content = <PlanEditor key={`${data.businessDate}-${productCode}`} day={data} productCode={productCode}
+      pending={pending} onInventoryVisit={onInventoryVisit} clearPending={clearPending}
+      refresh={() => { reload(); onSaved(); }} />;
+  }
   return (
     <>
       <header className="page-heading"><div><h1>Rencana produksi hari ini</h1>
         <p>Pilih jumlah loyang tambahan berdasarkan perkiraan permintaan, stok siap jual, dan bahan yang tersedia.</p>
       </div></header>
-      {error || data === undefined ? <PageState error={error} retry={reload} /> : data?.products.length ? (
-        <PlanEditor key={`${data.businessDate}-${productCode}`} day={data} productCode={productCode}
-          pending={pending?.businessDate === data.businessDate ? pending : null} onInventoryVisit={onInventoryVisit}
-          clearPending={clearPending} refresh={() => { reload(); onSaved(); }} />
-      ) : <div className="state-panel operation-editor">
-        <p>Tambahkan produk roti sebelum membuat rencana.</p><Link to="/produk/tambah">Daftarkan produk</Link>
-      </div>}
+      {content}
     </>
   );
 }

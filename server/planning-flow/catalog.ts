@@ -1,14 +1,19 @@
 import type { Router } from "express";
-import type { Pool } from "pg";
-import { catalogCode, isRecipeGramsPerTray, normalizeCatalogCode, processedStockUnits, MAX_UNITS_PER_TRAY, type PlanningCatalogData, type CatalogProduct, type PlanningProductInput, type RecipeLine } from "../../shared/catalog";
+import type { Pool, PoolClient } from "pg";
+import {
+  isCatalogCode, isRecipeGramsPerTray, MAX_RECIPE_LINES, MAX_UNITS_PER_TRAY,
+  type PlanningCatalogData, type CatalogProduct, type PlanningProductInput, type RecipeLine,
+} from "../../shared/catalog";
+import { processedStockUnit } from "../../shared/processed-stock";
+import { isIntegerInRange } from "../../shared/counts";
 import { isStockGrams, type PricedMaterial } from "../../shared/inventory";
 import { isOperationCount } from "../../shared/operations";
 import { withBakeryTransaction } from "../database";
-import { productFields, validPhoto } from "../catalog";
+import { parseProductIdentity, productFields } from "../catalog";
 import { dayError } from "./day-transaction";
 import { workspaceId } from "../workspace";
 
-export async function readCatalog(pool: Pool, bakeryId: string): Promise<PlanningCatalogData> {
+async function readCatalog(pool: Pool, bakeryId: string): Promise<PlanningCatalogData> {
   const [products, materials] = await Promise.all([
     pool.query<CatalogProduct>(
       `SELECT ${productFields}, p.stock_unit AS "stockUnit",
@@ -27,13 +32,13 @@ export async function readCatalog(pool: Pool, bakeryId: string): Promise<Plannin
 }
 
 function parseRecipe(input: unknown): RecipeLine[] | null {
-  if (!Array.isArray(input) || input.length > 40) return null;
+  if (!Array.isArray(input) || input.length > MAX_RECIPE_LINES) return null;
   const codes = new Set<string>();
   const recipe: RecipeLine[] = [];
   for (const row of input) {
     const materialCode: unknown = row?.materialCode;
     const gramsPerTray: unknown = row?.gramsPerTray;
-    if (typeof materialCode !== "string" || !catalogCode.test(materialCode)
+    if (!isCatalogCode(materialCode)
       || !isRecipeGramsPerTray(gramsPerTray) || codes.has(materialCode)) return null;
     codes.add(materialCode);
     recipe.push({ materialCode, gramsPerTray });
@@ -41,27 +46,66 @@ function parseRecipe(input: unknown): RecipeLine[] | null {
   return recipe;
 }
 
+function parseOpeningStock({ openingUnits, openingCostIdr = null }: Partial<PlanningProductInput>) {
+  if (!isOperationCount(openingUnits)) return null;
+  if (openingCostIdr !== null && !isStockGrams(openingCostIdr)) return null;
+  return { openingUnits, openingCostIdr };
+}
+
 function parseProduct(input: Partial<PlanningProductInput>, routeCode?: string): PlanningProductInput | null {
-  const { kind, photoData, unitsPerTray, openingUnits, openingCostIdr = null } = input;
-  const stockUnit = processedStockUnits.find((unit) => unit === input.stockUnit) ?? null;
-  const code = routeCode ?? normalizeCatalogCode(input.code);
-  const name = typeof input.name === "string" ? input.name.trim() : "";
-  const variety = typeof input.variety === "string" ? input.variety.trim() : "";
-  if (!catalogCode.test(code) || !name || name.length > 80 || variety.length > 100
-    || (kind !== "Manis" && kind !== "Gurih" && kind !== "Olahan")
-    || !isOperationCount(unitsPerTray) || unitsPerTray < 1 || unitsPerTray > MAX_UNITS_PER_TRAY
-    || (photoData !== undefined && !validPhoto(photoData)) || !isOperationCount(openingUnits)) return null;
+  const identity = parseProductIdentity(input, routeCode);
+  const { unitsPerTray } = input;
+  if (!identity || !isIntegerInRange(unitsPerTray, 1, MAX_UNITS_PER_TRAY)) return null;
+  const opening = parseOpeningStock(input);
+  if (!opening) return null;
+  const { openingUnits, openingCostIdr } = opening;
   const recipe = parseRecipe(input.recipe);
-  if (!recipe || (kind === "Olahan" && (!stockUnit || recipe.length || openingUnits))
-    || (openingCostIdr !== null && !isStockGrams(openingCostIdr))) return null;
-  return { code, name, variety, kind, unitsPerTray: kind === "Olahan" ? 1 : unitsPerTray, photoData, recipe, openingUnits, openingCostIdr, stockUnit: kind === "Olahan" ? stockUnit : null };
+  if (!recipe) return null;
+  if (identity.kind === "Olahan") {
+    const stockUnit = processedStockUnit(input.stockUnit);
+    if (!stockUnit || recipe.length || openingUnits) return null;
+    return { ...identity, unitsPerTray: 1, recipe, openingUnits, openingCostIdr, stockUnit };
+  }
+  return { ...identity, unitsPerTray, recipe, openingUnits, openingCostIdr, stockUnit: null };
+}
+
+type CatalogDay = { date: string; closed: boolean };
+
+async function writeCatalogEntry(
+  client: PoolClient, bakeryId: string, product: PlanningProductInput, creating: boolean, currentDay?: CatalogDay,
+) {
+  const { code, name, variety, kind, unitsPerTray, photoData, stockUnit, openingUnits, openingCostIdr } = product;
+  const productValues = [bakeryId, code, name, kind, variety, unitsPerTray, photoData ?? null, stockUnit];
+  if (creating) {
+    const saved = await client.query(
+      `INSERT INTO products (bakery_id, code, name, kind, variety, units_per_tray, photo_data, stock_unit)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING`,
+      productValues,
+    );
+    if (!saved.rowCount) return dayError(409, "Kode produk sudah dipakai.");
+    if (kind !== "Olahan" && currentDay && !currentDay.closed) {
+      await client.query(
+        `INSERT INTO daily_product_results (bakery_id, business_date, product_code, opening_units, morning_units, produced_units, sold_units, unit_cost_idr)
+         VALUES ($1, $2, $3, $4, 0, 0, 0, $5)`, [bakeryId, currentDay.date, code, openingUnits, openingUnits ? openingCostIdr : null],
+      );
+    }
+  } else {
+    const saved = await client.query(
+      `UPDATE products SET name = $3, kind = $4, variety = $5, units_per_tray = $6, photo_data = COALESCE($7, photo_data), stock_unit = $8
+       WHERE bakery_id = $1 AND code = $2 AND (kind = 'Olahan') = ($4 = 'Olahan')
+         AND (stock_unit IS NOT DISTINCT FROM $8 OR NOT EXISTS (
+           SELECT 1 FROM drying_batches WHERE bakery_id = $1 AND product_code = $2 AND output_unit IS NOT NULL
+         ))`,
+      productValues,
+    );
+    if (!saved.rowCount) return dayError(409, "Produk tidak ditemukan atau kategori atau satuan yang sudah dipakai tidak dapat diubah.");
+  }
 }
 
 function saveProduct(pool: Pool, bakeryId: string, product: PlanningProductInput, creating: boolean) {
   return withBakeryTransaction(pool, bakeryId, async (client) => {
-    const { code, name, variety, kind, unitsPerTray, photoData, recipe, openingUnits, openingCostIdr, stockUnit } = product;
-    const productValues = [bakeryId, code, name, kind, variety, unitsPerTray, photoData ?? null, stockUnit];
-    const day = await client.query<{ date: string; closed: boolean }>(
+    const { code, recipe, openingUnits } = product;
+    const day = await client.query<CatalogDay>(
       `SELECT business_date::text AS date, closed_at IS NOT NULL AS closed FROM production_days
        WHERE bakery_id = $1 ORDER BY business_date DESC LIMIT 1 FOR UPDATE`, [bakeryId],
     );
@@ -73,30 +117,8 @@ function saveProduct(pool: Pool, bakeryId: string, product: PlanningProductInput
       [bakeryId, recipe.map(({ materialCode }) => materialCode)],
     );
     if (known.rowCount !== recipe.length) return dayError(400, "Pilih bahan dari persediaan bakery ini.");
-    if (creating) {
-      const saved = await client.query(
-        `INSERT INTO products (bakery_id, code, name, kind, variety, units_per_tray, photo_data, stock_unit)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING`,
-        productValues,
-      );
-      if (!saved.rowCount) return dayError(409, "Kode produk sudah dipakai.");
-      if (kind !== "Olahan" && currentDay && !currentDay.closed) {
-        await client.query(
-          `INSERT INTO daily_product_results (bakery_id, business_date, product_code, opening_units, morning_units, produced_units, sold_units, unit_cost_idr)
-           VALUES ($1, $2, $3, $4, 0, 0, 0, $5)`, [bakeryId, currentDay.date, code, openingUnits, openingUnits ? openingCostIdr : null],
-        );
-      }
-    } else {
-      const saved = await client.query(
-        `UPDATE products SET name = $3, kind = $4, variety = $5, units_per_tray = $6, photo_data = COALESCE($7, photo_data), stock_unit = $8
-         WHERE bakery_id = $1 AND code = $2 AND (kind = 'Olahan') = ($4 = 'Olahan')
-           AND (stock_unit IS NOT DISTINCT FROM $8 OR NOT EXISTS (
-             SELECT 1 FROM drying_batches WHERE bakery_id = $1 AND product_code = $2 AND output_unit IS NOT NULL
-           ))`,
-        productValues,
-      );
-      if (!saved.rowCount) return dayError(409, "Produk tidak ditemukan atau kategori atau satuan yang sudah dipakai tidak dapat diubah.");
-    }
+    const failure = await writeCatalogEntry(client, bakeryId, product, creating, currentDay);
+    if (failure) return failure;
     await client.query("DELETE FROM recipe_materials WHERE bakery_id = $1 AND product_code = $2", [bakeryId, code]);
     await client.query(
       `INSERT INTO recipe_materials (bakery_id, product_code, material_code, grams_per_tray)

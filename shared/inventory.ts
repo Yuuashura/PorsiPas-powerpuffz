@@ -40,3 +40,15 @@ export function isStockGrams(value: unknown): value is number {
 export function stockAfterAdjustment(stockGrams: number, kind: AdjustmentKind, grams: number) {
   return kind === "receipt" ? stockGrams + grams : grams;
 }
+
+export function buildStockAdjustment(
+  input: AdjustmentInput, kind: unknown, expectedGrams: unknown,
+): StockAdjustment | null {
+  const note = input.note.trim();
+  if (!isStockGrams(input.grams) || note.length > MAX_STOCK_NOTE_LENGTH) return null;
+  if (kind === "receipt" && input.grams > 0) return { ...input, note, kind };
+  if (kind === "correction" && isStockGrams(expectedGrams) && note) {
+    return { ...input, note, kind, expectedGrams };
+  }
+  return null;
+}

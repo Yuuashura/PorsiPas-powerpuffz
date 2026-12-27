@@ -1,7 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import {
-  estimateStageCost, remainingPlanTrays,
-  type MaterialAmounts, type ProductionDay, type ProductionPlan, type RecipeMaterial,
+  assessStageUsage, remainingPlanTrays,
+  type ProductionStage, type ProductionDay, type ProductionPlan, type RecipeMaterial,
 } from "../../shared/production";
 import { dayError, withLockedDay } from "./day-transaction";
 import { ensureLegacyLot, readBreadLots } from "./bread-stock";
@@ -79,7 +79,6 @@ export function closeProductionPlan(pool: Pool, bakeryId: string, date: string, 
   });
 }
 
-export type ProductionStage = { id: string; productCode: string; trays: number; units: number; usage: MaterialAmounts };
 type MaterialSnapshot = { code: string; name: string; grams: number };
 
 async function findSavedStage(client: PoolClient, bakeryId: string, date: string, id: string) {
@@ -129,52 +128,56 @@ async function storeStage(
   );
 }
 
+function matchesStage(previous: Awaited<ReturnType<typeof findSavedStage>>, stage: ProductionStage) {
+  return previous.productCode === stage.productCode && previous.trays === stage.trays
+    && previous.units === stage.units && previous.materials.length === Object.keys(stage.usage).length
+    && previous.materials.every(({ code, grams }) => stage.usage[code] === grams);
+}
+
+async function validateStageCapacity(client: PoolClient, bakeryId: string, date: string, stage: ProductionStage) {
+  const day = await readOperationDay(client, bakeryId, date);
+  const product = day?.products.find(({ code }) => code === stage.productCode);
+  const plans = await readProductionPlans(client, bakeryId, date);
+  const plan = plans.find(({ productCode }) => productCode === stage.productCode);
+  if (!product || !plan) return dayError(404, "Rencana produksi tidak ditemukan.");
+  if (!product.morningConfirmed) return dayError(409, "Konfirmasi stok pagi sebelum mencatat produksi.");
+  const remainingTrays = remainingPlanTrays(plan);
+  if (plan.closed || stage.trays > remainingTrays) {
+    return dayError(409, "Loyang tahap ini melebihi sisa rencana atau rencana sudah ditutup.");
+  }
+  const { rows: capacity } = await client.query<{ daily_tray_capacity: number | null }>(
+    "SELECT daily_tray_capacity FROM bakeries WHERE id = $1", [bakeryId],
+  );
+  const usedTrays = plans.reduce((total, item) => total + item.usedTrays, 0);
+  if (capacity[0].daily_tray_capacity !== null && usedTrays + stage.trays > capacity[0].daily_tray_capacity) {
+    return dayError(409, "Jumlah loyang melebihi kapasitas oven harian.");
+  }
+  if (stage.units > stage.trays * product.unitsPerTray) {
+    return dayError(400, "Jumlah roti jadi melebihi kapasitas loyang tahap ini.");
+  }
+}
+
 export function confirmProductionStage(pool: Pool, bakeryId: string, date: string, stage: ProductionStage) {
   return withLockedDay(pool, bakeryId, date, async (client, closed) => {
     const previous = await findSavedStage(client, bakeryId, date, stage.id);
     if (previous) {
-      const same = previous.productCode === stage.productCode && previous.trays === stage.trays
-        && previous.units === stage.units && previous.materials.length === Object.keys(stage.usage).length
-        && previous.materials.every(({ code, grams }) => stage.usage[code] === grams);
-      return same ? saved : dayError(409, "Tahap ini sudah dikonfirmasi dengan data berbeda. Muat ulang untuk melihat hasilnya.");
+      return matchesStage(previous, stage) ? saved : dayError(409, "Tahap ini sudah dikonfirmasi dengan data berbeda. Muat ulang untuk melihat hasilnya.");
     }
     if (closed) return dayClosed();
 
-    const day = await readOperationDay(client, bakeryId, date);
-    const product = day?.products.find(({ code }) => code === stage.productCode);
-    const plans = await readProductionPlans(client, bakeryId, date);
-    const plan = plans.find(({ productCode }) => productCode === stage.productCode);
-    if (!product || !plan) return dayError(404, "Rencana produksi tidak ditemukan.");
-    if (!product.morningConfirmed) return dayError(409, "Konfirmasi stok pagi sebelum mencatat produksi.");
-    const remainingTrays = remainingPlanTrays(plan);
-    if (plan.closed || stage.trays > remainingTrays) {
-      return dayError(409, "Loyang tahap ini melebihi sisa rencana atau rencana sudah ditutup.");
-    }
-    const { rows: capacity } = await client.query<{ daily_tray_capacity: number | null }>(
-      "SELECT daily_tray_capacity FROM bakeries WHERE id = $1", [bakeryId],
-    );
-    const usedTrays = plans.reduce((total, item) => total + item.usedTrays, 0);
-    if (capacity[0].daily_tray_capacity !== null && usedTrays + stage.trays > capacity[0].daily_tray_capacity) {
-      return dayError(409, "Jumlah loyang melebihi kapasitas oven harian.");
-    }
-    if (stage.units > stage.trays * product.unitsPerTray) {
-      return dayError(400, "Jumlah roti jadi melebihi kapasitas loyang tahap ini.");
-    }
+    const failure = await validateStageCapacity(client, bakeryId, date, stage);
+    if (failure) return failure;
 
     const { rows: materials } = await client.query<RecipeMaterial>(
       `${recipeSelection} AND r.product_code = $2 ORDER BY m.code FOR UPDATE OF m`,
       [bakeryId, stage.productCode],
     );
-    const complete = materials.length > 0 && materials.length === Object.keys(stage.usage).length
-      && materials.every(({ code }) => Object.hasOwn(stage.usage, code))
-      && Object.values(stage.usage).some((grams) => grams > 0);
+    const { complete, shortages, costIdr } = assessStageUsage(materials, stage.usage);
     if (!complete) return dayError(400, "Isi pemakaian aktual untuk semua bahan resep.");
-    const shortage = materials.find(({ code, stockGrams }) => stage.usage[code] > stockGrams);
-    if (shortage) return dayError(409, `Stok ${shortage.name} kurang ${stage.usage[shortage.code] - shortage.stockGrams} g.`);
-
-    const materialCostIdr = estimateStageCost(materials, stage.usage);
-    if (materialCostIdr === null) return dayError(409, "Lengkapi harga bahan di persediaan sebelum mengonfirmasi produksi.");
-    await storeStage(client, bakeryId, date, stage, materials, materialCostIdr);
+    const [shortage] = shortages;
+    if (shortage) return dayError(409, `Stok ${shortage.name} kurang ${shortage.missingGrams} g.`);
+    if (costIdr === null) return dayError(409, "Lengkapi harga bahan di persediaan sebelum mengonfirmasi produksi.");
+    await storeStage(client, bakeryId, date, stage, materials, costIdr);
     return saved;
   });
 }

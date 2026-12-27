@@ -1,154 +1,83 @@
 import { useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
-import {
-  catalogCode, estimateRecipeCostIdr, MAX_UNITS_PER_TRAY, normalizeCatalogCode, processedStockUnits, productKinds,
-  type PlanningCatalogData, type CatalogProduct, type PlanningProductInput, type RecipeLine,
-} from "../../../../shared/catalog";
+import { Link, useParams } from "react-router-dom";
+import { MAX_UNITS_PER_TRAY, type PlanningCatalogData, type CatalogProduct } from "../../../../shared/catalog";
 import type { Product } from "../../../../shared/contracts";
 import { MAX_STOCK_GRAMS } from "../../../../shared/inventory";
 import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
-import { useConfirmAction } from "../../../components/action-confirmation";
-import { useToast } from "../../../components/action-toast";
+import { processedStockUnits } from "../../../../shared/processed-stock";
 import { PageState } from "../../../components/page-state";
 import { PageHeading } from "../../../components/page-heading";
-import { ProductPhoto } from "../../../components/product-photo";
 import { QuantityField, QuantityInput } from "../../../components/quantity-field";
 import { useApiData } from "../../../lib/api";
 import { useMaterialStockRefresh } from "../../../lib/material-stock-change";
-import { preparePhoto } from "../../../lib/prepare-photo";
-import { useJsonAction } from "../../../lib/use-json-action";
+import { ProductEditor } from "../../catalog/product-editor";
+import { assessRecipe, initialRecipe, planningProductInput } from "./product-draft";
 import { RecipeFields } from "./recipe-fields";
+
+function ProcessedStockFields({ product }: { product?: CatalogProduct }) {
+  return (
+    <section className="panel operation-editor">
+      <h2>Stok olahan</h2>
+      <label className="stacked-field">Satuan stok olahan
+        <select name="stockUnit" required defaultValue={product?.stockUnit ?? ""}>
+          <option value="" disabled>Pilih satuan</option>
+          {processedStockUnits.map((unit) => <option key={unit}>{unit}</option>)}
+        </select>
+      </label>
+      <p className="muted">Stok bertambah saat hasil pengolahan dikonfirmasi.</p>
+      <Link className="button button--outline" to="/roti-kering">Buka pengolahan</Link>
+    </section>
+  );
+}
+
+type OpeningStock = { units: string; costIdr: string | null };
+
+function OpeningStockFields({ stock, change, costPerBreadIdr }: {
+  stock: OpeningStock; change: (stock: OpeningStock) => void; costPerBreadIdr: number | null;
+}) {
+  return (
+    <section className="panel operation-editor">
+      <h2>Stok awal</h2>
+      <QuantityField label="Jumlah roti yang sudah ada" name="openingUnits" max={MAX_OPERATION_UNITS}
+        value={stock.units} onChange={(event) => change({ ...stock, units: event.target.value })} />
+      {Number(stock.units) > 0 && <>
+        <label className="stacked-field">Biaya bahan per roti stok awal (Rp, opsional)
+          <QuantityInput name="openingCost" max={MAX_STOCK_GRAMS} aria-describedby="opening-cost-help"
+            value={stock.costIdr ?? costPerBreadIdr ?? ""} onChange={(event) => change({ ...stock, costIdr: event.target.value })} />
+        </label>
+        <p id="opening-cost-help" className="muted">Dipakai untuk menghitung biaya jika roti dari stok awal dibuang.
+          Isian mengikuti estimasi resep jika tersedia dan bisa dikoreksi.</p>
+      </>}
+    </section>
+  );
+}
 
 function ProductForm({ product, materials, onSaved }: {
   product?: CatalogProduct; materials: PlanningCatalogData["materials"]; onSaved: () => void;
 }) {
-  const navigate = useNavigate();
-  const confirm = useConfirmAction();
-  const { send, sending } = useJsonAction();
-  const showToast = useToast();
   const [kind, setKind] = useState<Product["kind"]>(product?.kind ?? "Manis");
-  const [trayYield, setTrayYield] = useState(String(product?.unitsPerTray ?? 12));
-  const [recipe, setRecipe] = useState<RecipeLine[]>(product?.recipe ?? []);
-  const [photo, setPhoto] = useState<string>();
-  const [processingPhoto, setProcessingPhoto] = useState(false);
-  const [openingUnits, setOpeningUnits] = useState("0");
-  const [openingCost, setOpeningCost] = useState<string | null>(null);
+  const [draft, setDraft] = useState(() => initialRecipe(product));
+  const [openingStock, setOpeningStock] = useState<OpeningStock>({ units: "0", costIdr: null });
   const baked = kind !== "Olahan";
-  const unitsPerTray = Number(trayYield);
-  const costPerTrayIdr = estimateRecipeCostIdr(recipe, materials);
-  const costPerBreadIdr = costPerTrayIdr !== null && unitsPerTray > 0 ? Math.round(costPerTrayIdr / unitsPerTray) : null;
+  const { costPerTrayIdr, costPerBreadIdr, missingIngredient } = assessRecipe(draft, materials);
   return (
-    <form className="operation-flow" onSubmit={async (event) => {
-      event.preventDefault();
-      if (processingPhoto) return;
-      const fields = new FormData(event.currentTarget);
-      const code = product?.code ?? normalizeCatalogCode(fields.get("code"));
-      const cost = fields.get("openingCost");
-      const input: PlanningProductInput = {
-        code, name: String(fields.get("name")), variety: String(fields.get("variety")),
-        kind, unitsPerTray: baked ? unitsPerTray : 1, recipe: baked ? recipe : [],
-        photoData: photo, openingUnits: product || !baked ? 0 : Number(openingUnits),
-        openingCostIdr: typeof cost === "string" && cost !== "" ? Number(cost) : null,
-        stockUnit: processedStockUnits.find((unit) => unit === fields.get("stockUnit")) ?? null,
-      };
-      const path = product ? `/api/catalog/${product.code}` : "/api/catalog";
-      if (product && !await confirm({
-        title: `Simpan perubahan ${product.name}?`,
-        description: baked ? "Identitas produk dan resep akan mengikuti isian terbaru." : "Detail produk olahan akan mengikuti isian terbaru.",
-        confirmLabel: "Simpan perubahan",
-      })) return;
-      if (await send<{ code: string }>(path, input, product ? "PUT" : "POST")) {
-        onSaved();
-        showToast("success", `${input.name} ${product ? "diperbarui" : "ditambahkan"}.`);
-        navigate(product ? "/produk" : `/produk/${code}`);
-      }
-    }}>
-      <div className="two-column-layout product-setup-layout">
-        <section className="panel operation-editor">
-          <h2>Identitas produk</h2>
-          <div className="product-form-photo">
-            <ProductPhoto product={{
-              name: product?.name ?? "Foto produk baru", code: product?.code ?? "", kind, variety: "",
-              photoIndex: product?.photoIndex ?? null, photoData: photo ?? product?.photoData,
-            }} />
-            <label className="stacked-field">{product ? "Ganti foto (JPG atau PNG)" : "Pilih foto (JPG atau PNG)"}
-              <input type="file" accept="image/jpeg,image/png" disabled={processingPhoto} onChange={async (event) => {
-                const file = event.target.files?.[0];
-                if (!file) return;
-                setProcessingPhoto(true);
-                try { setPhoto(await preparePhoto(file)); } catch (failure) {
-                  showToast("error", failure instanceof Error ? failure.message : "Foto belum dapat dibaca.");
-                } finally { setProcessingPhoto(false); }
-              }} />
-            </label>
-          </div>
-          <div className="stage-counts">
-            <label className="stacked-field">Nama produk<input name="name" required maxLength={80} defaultValue={product?.name} /></label>
-            <label className="stacked-field">Kode produk<input name="code" required readOnly={Boolean(product)}
-              pattern={catalogCode.source} maxLength={20} defaultValue={product?.code} placeholder="UNY-PDN" /></label>
-          </div>
-          <div className="stage-counts">
-            <label className="stacked-field">Jenis produk
-              <select value={kind} onChange={(event) => {
-                const next = productKinds.find((item) => item === event.target.value);
-                if (next) setKind(next);
-              }}>
-                {productKinds.filter((value) => !product || (product.kind === "Olahan") === (value === "Olahan"))
-                  .map((value) => <option key={value}>{value}</option>)}
-              </select>
-            </label>
-            <label className="stacked-field">Varian rasa atau isian (opsional)
-              <input name="variety" maxLength={100} defaultValue={product?.variety} placeholder="Misalnya isi cokelat" />
-            </label>
-          </div>
-        </section>
-        <div className="operation-flow">
-          {baked ? (
-            <section className="panel operation-editor">
-              <h2>Resep per loyang</h2>
-              <QuantityField label="Jumlah roti yang dihasilkan per loyang" min={1} max={MAX_UNITS_PER_TRAY}
-                value={trayYield} onChange={(event) => setTrayYield(event.target.value)} />
-              <RecipeFields recipe={recipe} materials={materials} costPerTrayIdr={costPerTrayIdr}
-                costPerBreadIdr={costPerBreadIdr} change={setRecipe} />
-            </section>
-          ) : (
-            <section className="panel operation-editor">
-              <h2>Stok olahan</h2>
-              <label className="stacked-field">Satuan stok olahan
-                <select name="stockUnit" required defaultValue={product?.stockUnit ?? ""}>
-                  <option value="" disabled>Pilih satuan</option>
-                  {processedStockUnits.map((unit) => <option key={unit}>{unit}</option>)}
-                </select>
-              </label>
-              <p className="muted">Stok bertambah saat hasil pengolahan dikonfirmasi.</p>
-              <Link className="button button--outline" to="/roti-kering">Buka pengolahan</Link>
-            </section>
-          )}
-          {!product && baked && (
-            <section className="panel operation-editor">
-              <h2>Stok awal</h2>
-              <QuantityField label="Jumlah roti yang sudah ada" name="openingUnits" max={MAX_OPERATION_UNITS}
-                value={openingUnits} onChange={(event) => setOpeningUnits(event.target.value)} />
-              {Number(openingUnits) > 0 && <>
-                <label className="stacked-field">Biaya bahan per roti stok awal (Rp, opsional)
-                  <QuantityInput name="openingCost" max={MAX_STOCK_GRAMS} aria-describedby="opening-cost-help"
-                    value={openingCost ?? costPerBreadIdr ?? ""} onChange={(event) => setOpeningCost(event.target.value)} />
-                </label>
-                <p id="opening-cost-help" className="muted">Dipakai untuk menghitung biaya jika roti dari stok awal dibuang.
-                  Isian mengikuti estimasi resep jika tersedia dan bisa dikoreksi.</p>
-              </>}
-            </section>
-          )}
-        </div>
+    <ProductEditor planning product={product} kind={kind} setKind={setKind} onSaved={onSaved}
+      disabled={baked && missingIngredient}
+      description={baked ? "Identitas produk dan resep akan mengikuti isian terbaru." : "Detail produk olahan akan mengikuti isian terbaru."}
+      configure={(identity, fields) => planningProductInput(identity, draft, fields, !product)}>
+      <div className="operation-flow">
+        {baked ? (
+          <section className="panel operation-editor">
+            <h2>Resep per loyang</h2>
+            <QuantityField label="Jumlah roti yang dihasilkan per loyang" min={1} max={MAX_UNITS_PER_TRAY}
+              value={draft.trayYield} onChange={(event) => setDraft({ ...draft, trayYield: event.target.value })} />
+            <RecipeFields recipe={draft.recipe} materials={materials} costPerTrayIdr={costPerTrayIdr}
+              costPerBreadIdr={costPerBreadIdr} change={recipe => setDraft({ ...draft, recipe })} />
+          </section>
+        ) : <ProcessedStockFields product={product} />}
+        {!product && baked && <OpeningStockFields stock={openingStock} change={setOpeningStock} costPerBreadIdr={costPerBreadIdr} />}
       </div>
-      <div className="closing-footer operation-footer">
-        <Link className="button button--outline" to="/produk">Kembali ke katalog</Link>
-        <button className="button button--primary" type="submit"
-          disabled={sending || processingPhoto || (baked && recipe.some(({ materialCode }) => !materialCode))}>
-          {sending ? "Menyimpan…" : "Simpan produk"}
-        </button>
-      </div>
-    </form>
+    </ProductEditor>
   );
 }
 

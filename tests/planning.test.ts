@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { estimateRecipeCostIdr } from "../shared/catalog";
+import { assessStage, newStage } from "../src/features/planning-flow/production/stage-draft";
+import { assessPlan, startPlan } from "../src/features/planning-flow/planning/plan-draft";
 import { forecastDemand } from "../shared/forecast";
 import { MAX_OPERATION_UNITS } from "../shared/operations";
 import { batchChoices, productionNeed, recommendAlternative, summarizePlan } from "../shared/planning";
@@ -78,4 +80,57 @@ test("simulation compares surplus and fulfillment independently against SMA and 
     assert.ok(result.surplus < comparison.surplus && result.fulfillment >= comparison.fulfillment);
     assert.ok(evaluate(producedUnits.wma, 115).fulfillment < evaluate(baseline, 115).fulfillment);
   }
+});
+
+test("returning from inventory preserves only same-day choices and refreshes shortage warnings", () => {
+  const bread = product("A", 12, 25, 600);
+  const day = { businessDate: "2026-12-12", closed: false, trayCapacity: 3, stages: [], products: [bread] };
+  const pending = { businessDate: day.businessDate, activeCode: "A", selection: { A: 3 } };
+  assert.deepEqual(startPlan(day, null, pending).selection, { A: 3 });
+  assert.deepEqual(startPlan({ ...day, businessDate: "2026-12-13" }, null, pending).selection, { A: 2 });
+  const { warning, ready } = assessPlan(day, pending.selection, null);
+  assert.ok(warning);
+  assert.equal(ready, false);
+  assert.equal(assessPlan(day, pending.selection, warning).ready, true);
+  bread.materials[0].stockGrams = 700;
+  assert.equal(assessPlan(day, pending.selection, warning).ready, false);
+  bread.materials[0].stockGrams = 1800;
+  const refreshed = assessPlan(day, pending.selection, warning);
+  assert.equal(refreshed.warning, null);
+  assert.equal(refreshed.ready, true);
+  assert.equal(refreshed.payload.acknowledgeShortage, false);
+});
+
+test("oven limit includes used trays and cannot be bypassed by accepting a shortage", () => {
+  const bread = product("A", 12, 25, 600);
+  bread.plan = { productCode: "A", plannedTrays: 3, usedTrays: 1, closed: false };
+  const day = { businessDate: "2026-12-12", closed: false, trayCapacity: 3, stages: [], products: [bread] };
+  const { selection } = startPlan(day, null, null);
+  assert.deepEqual(selection, { A: 2 });
+  assert.deepEqual(assessPlan(day, selection, null).payload.selections,
+    [{ productCode: "A", trays: 2, previousTrays: 3, usedTrays: 1 }]);
+  const { warning } = assessPlan(day, { A: 3 }, null);
+  assert.equal(assessPlan(day, { A: 3 }, warning).ready, false);
+});
+
+test("production distinguishes zero output from blank inputs and recalculates only unedited grams", () => {
+  const bread = product("A", 12, 25, 100);
+  bread.materials.push({ code: "ISI", name: "Isi", gramsPerTray: 20, stockGrams: 80, costPerKgIdr: 5000 });
+  const draft = newStage();
+  assert.equal(assessStage(bread, 2, draft).payload, null);
+  draft.units = "0";
+  draft.editedGrams = { ADONAN: "90" };
+  assert.equal(assessStage(bread, 2, draft).payload?.units, 0);
+  draft.trays = "2";
+  const result = assessStage(bread, 2, draft);
+  assert.deepEqual(result.payload?.usage, { ADONAN: 90, ISI: 40 });
+  assert.equal(result.costIdr, 290);
+  assert.equal(assessStage(bread, 1, draft).payload, null);
+  assert.equal(assessStage(bread, 2, { ...draft, units: "25" }).payload, null);
+  for (const grams of ["", "601", "-1", "1.5"]) {
+    assert.equal(assessStage(bread, 2, { ...draft, editedGrams: { ADONAN: grams } }).payload, null);
+  }
+  bread.materials[1].costPerKgIdr = null;
+  assert.equal(assessStage(bread, 2, draft).payload, null);
+  assert.equal(assessStage({ ...bread, materials: [] }, 2, draft).payload, null);
 });

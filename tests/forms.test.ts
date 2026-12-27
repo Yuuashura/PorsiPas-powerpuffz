@@ -1,0 +1,61 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { MAX_STOCK_GRAMS } from "../shared/inventory";
+import { assessAdjustment, newAdjustment } from "../src/features/inventory/adjustment-draft";
+import type { ProductInput } from "../shared/catalog";
+import { assessRecipe, planningProductInput } from "../src/features/planning-flow/catalog/product-draft";
+
+const bread: ProductInput = { name: "Roti", code: "ROTI", kind: "Manis", variety: "" };
+const recipe = [{ materialCode: "ADONAN", gramsPerTray: 600 }];
+const draft = { trayYield: "12", recipe };
+
+test("recipe cost and opening cost distinguish unavailable, cleared and explicit zero", () => {
+  const materials = [{ code: "ADONAN", name: "Adonan", costPerKgIdr: 25_000, stockGrams: 1000 }];
+  const estimate = assessRecipe(draft, materials);
+  assert.equal(estimate.costPerBreadIdr, 1250);
+  assert.equal(assessRecipe({ ...draft, trayYield: "" }, materials).costPerBreadIdr, null);
+  assert.equal(assessRecipe({ ...draft, recipe: [] }, materials).missingIngredient, false);
+  assert.equal(assessRecipe({ ...draft, recipe: [{ materialCode: "", gramsPerTray: 1 }] }, materials).missingIngredient, true);
+  const fields = new FormData();
+  fields.set("openingUnits", "3");
+  for (const cost of ["1250", "0", ""]) {
+    fields.set("openingCost", cost);
+    const input = planningProductInput(bread, draft, fields, true);
+    assert.equal(input.openingCostIdr, cost === "" ? null : Number(cost));
+    assert.equal(input.openingUnits, 3);
+    assert.deepEqual(input.recipe, recipe);
+  }
+});
+
+test("editing does not recreate opening stock and processed products ignore hidden recipe fields", () => {
+  const fields = new FormData();
+  fields.set("openingUnits", "5");
+  fields.set("openingCost", "10");
+  fields.set("stockUnit", "porsi");
+  const edit = planningProductInput(bread, draft, fields, false);
+  assert.equal(edit.openingUnits, 0);
+  assert.equal(edit.openingCostIdr, null);
+  assert.equal(edit.stockUnit, null);
+  const identity = { ...bread, kind: "Olahan" as const };
+  assert.deepEqual(planningProductInput(identity, draft, fields, true),
+    { ...identity, recipe: [], unitsPerTray: 1, stockUnit: "porsi", openingUnits: 0, openingCostIdr: null });
+});
+
+test("an inventory receipt adds grams while a correction needs a reason and the last recorded balance", () => {
+  const material = { code: "B", name: "Bahan", stockGrams: 400 };
+  const receipt = { ...newAdjustment("receipt"), quantity: "30" };
+  const correction = { ...newAdjustment("correction"), quantity: "0", note: "  Habis " };
+  const added = assessAdjustment(material, receipt);
+  assert.equal(added.afterGrams, 430);
+  assert.deepEqual(added.adjustment, { id: receipt.id, materialCode: "B", kind: "receipt", grams: 30, note: "" });
+  assert.deepEqual(assessAdjustment(material, correction), {
+    afterGrams: 0,
+    adjustment: { id: correction.id, materialCode: "B", kind: "correction", grams: 0, expectedGrams: 400, note: "Habis" },
+  });
+  for (const quantity of ["", "400", "-1", "2.5"]) {
+    assert.equal(assessAdjustment(material, { ...correction, quantity }).adjustment, null);
+  }
+  assert.equal(assessAdjustment(material, { ...correction, note: " " }).adjustment, null);
+  assert.equal(assessAdjustment(material, { ...receipt, quantity: "0" }).adjustment, null);
+  assert.equal(assessAdjustment({ ...material, stockGrams: MAX_STOCK_GRAMS }, receipt).adjustment, null);
+});

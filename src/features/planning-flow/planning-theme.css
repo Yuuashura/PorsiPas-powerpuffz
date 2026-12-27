@@ -98,7 +98,7 @@
   }
   .daily-step-position a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; }
   .operation-table :is(th, td) { overflow-wrap: anywhere; }
-  .operation-mobile-label, .closing-mobile-label { display: none; }
+  .operation-mobile-label, .closing-mobile-label, .quantity-cell-label { display: none; }
   .forecast-selector { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
   :is(.forecast-selector, .allocation-target) select { padding: 8px; border: 1px solid var(--line); min-width: 0; max-width: 100%; background: var(--surface); }
   .forecast-history, .forecast-result, .batch-choices, .production-editor, .closing-summary { display: grid; gap: 12px; }
@@ -121,6 +121,7 @@
   .recipe-line .quantity-input input::-webkit-inner-spin-button { appearance: none; }
   .stage-material input { width: 100%; min-height: 44px; padding: 6px; border: 1px solid var(--line); background: var(--soft); }
   .stage-material input { grid-column: 1 / -1; }
+  .production-editor .stage-counts + h3 { margin-top: 12px; }
   .plan-alternative-list, .stage-history { padding-left: 22px; }
   .closing-form { display: grid; gap: 14px; overflow-wrap: anywhere; }
   .closing-summary dd { flex-shrink: 0; max-width: 55%; text-align: end; }
@@ -166,6 +167,23 @@
     .allocation-table tfoot th { align-self: center; }
   }
   @media (max-width: 460px) {
+    :is(.plan-material-table, .report-table) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      tbody { display: block; }
+      thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      tr {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        padding-block: 12px;
+        border-top: 1px solid var(--line);
+      }
+      :is(th, td) { padding: 0; border: 0; }
+      th { grid-column: 1 / -1; }
+      .quantity-cell-label { display: block; font-size: 0.76rem; color: var(--muted); }
+    }
+    .plan-material-table td:last-child { grid-column: 1 / -1; }
     :is(.sales-table, .plan-product-table, .production-table) :is(th, td) { padding-inline: 4px; font-size: 13px; }
     :is(.sales-table, .plan-product-table, .production-table) thead th { font-size: 12px; overflow-wrap: normal; }
     .recipe-line > :is(.stacked-field, small) { grid-column: 1 / -1; }

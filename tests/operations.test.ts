@@ -21,6 +21,7 @@ import type { ReportData } from "../shared/reports";
 import type { DryingBatch, MaterialUse, ProductionDashboard, ProductionReport, ShiftSubmission } from "../shared/shifts";
 import { createApi } from "../server/api";
 import { connectDatabase } from "../server/database";
+import { confirmProductionStage } from "../server/planning-flow/production-stages";
 import { saveClosing } from "../server/planning-flow/closing";
 
 function apiClient(apiBaseUrl: string, sessionCookie: string) {
@@ -341,7 +342,7 @@ test("a new account starts with an empty catalog and sets up its own forecasting
     [[true, null], [false, 4], [false, 0]]);
 }));
 
-test("demo completes staged production, FIFO sales, four closing allocations, and stocked outputs", () => withBakery(async ({ api }) => {
+test("demo completes staged production, FIFO sales, four closing allocations, and stocked outputs", () => withBakery(async ({ api, pool }) => {
   const demo = await api.get<DashboardData>("/dashboard");
   assert.ok(demo.businessDate);
   assert.equal(nextDailyAction(demo).path, "/stok-pagi");
@@ -379,9 +380,18 @@ test("demo completes staged production, FIFO sales, four closing allocations, an
   assert.ok(openingLot);
   assert.equal(sources.lots.find(({ id }) => id === stage.id)?.unitCostIdr, 333);
   assert.equal(sources.lots.find(({ id }) => id === stageTwo.id)?.unitCostIdr, 375);
+  const savedLots = await pool.query(
+    `SELECT id, unit_cost_idr FROM bread_lots WHERE bakery_id = $1 AND business_date = $2
+      AND product_code = $3 AND source = 'production' ORDER BY unit_cost_idr`, [planningBakery, businessDate, bread],
+  );
+  assert.deepEqual(savedLots.rows, [{ id: stage.id, unit_cost_idr: 333 }, { id: stageTwo.id, unit_cost_idr: 375 }]);
   assert.deepEqual(Object.fromEntries(sources.sales[0].portions.map(({ lotId, units }) => [lotId, units])),
     { [openingLot.id]: 4, [stage.id]: 1 });
   await expectStatus(api, `${sourcePath}/${sale.id}`, 200, { portions: [{ lotId: stageTwo.id, units: 5 }] }, "PUT");
+  const corrected = await pool.query(
+    "SELECT lot_id, units FROM sale_lot_sources WHERE bakery_id = $1 AND sale_id = $2", [planningBakery, sale.id],
+  );
+  assert.deepEqual(corrected.rows, [{ lot_id: stageTwo.id, units: 5 }]);
   assert.equal((await api.get<OperationDay>("/operation-days/current")).products[0].availableUnits, 23);
 
   const allocations = [
@@ -408,6 +418,12 @@ test("demo completes staged production, FIFO sales, four closing allocations, an
   const { report } = await api.get<ReportData>(`/reports/${businessDate}`);
   assert.ok(report?.day.closed);
   assert.equal(report.wasteCostIdr, 3584);
+  const savedReport = await pool.query(
+    `SELECT d.waste_cost_idr, b.output_units, b.output_unit FROM production_days d
+      JOIN drying_batches b USING (bakery_id, business_date)
+      WHERE d.bakery_id = $1 AND d.business_date = $2 AND b.id = $3`, [planningBakery, businessDate, dryBatch.id],
+  );
+  assert.deepEqual(savedReport.rows, [{ waste_cost_idr: report.wasteCostIdr, output_units: 3, output_unit: "bungkus" }]);
   assert.deepEqual(report.outcomes, { stored: 5, processed: 22, redirected: 2, discarded: 2 });
   assert.equal(report.processedExits[0].otherUnits, 1);
   assert.equal(report.day.materialUsage.find(({ code }) => code === "ADONAN")?.grams, 200);
@@ -571,3 +587,133 @@ for (const wasteCostIdr of [1792, null]) {
     assert.equal(report?.outcomes.discarded, 1);
   }, true));
 }
+
+test("catalog distinguishes an empty recipe from incomplete lines and prevents changing the product family", () =>
+  withBakery(async ({ api, pool }) => {
+    const product = {
+      code: "GULA", name: "Roti Gula", kind: "Manis", variety: "", unitsPerTray: 6,
+      openingUnits: 2, openingCostIdr: 0, recipe: [],
+    };
+    const line = { materialCode: "ADONAN", gramsPerTray: 600 };
+    for (const recipe of [[line, line], [{ ...line, gramsPerTray: 0 }], [{ ...line, materialCode: "UNKNOWN" }]]) {
+      await expectStatus(api, "/catalog", 400, { ...product, recipe });
+    }
+    await expectStatus(api, "/catalog", 201, product);
+    const { rows } = await pool.query(
+      "SELECT opening_units, unit_cost_idr FROM daily_product_results WHERE bakery_id = $1 AND product_code = $2",
+      [planningBakery, product.code],
+    );
+    assert.equal(rows[0].opening_units, 2);
+    assert.equal(Number(rows[0].unit_cost_idr), 0);
+    assert.notEqual(rows[0].unit_cost_idr, null);
+    const processed = { ...product, kind: "Olahan", openingUnits: 0, stockUnit: "porsi" };
+    await expectStatus(api, "/catalog/GULA", 409, processed, "PUT");
+    await expectStatus(api, "/catalog", 400, { ...processed, code: "PORSI", recipe: [line] });
+    await expectStatus(api, "/catalog/GULA", 200, { ...product, recipe: [line] }, "PUT");
+    const catalog = await api.get<PlanningCatalogData>("/catalog");
+    assert.deepEqual(catalog.products.find(({ code }) => code === "GULA")?.recipe, [line]);
+  }, true));
+
+async function planOneTray(api: Api) {
+  const { businessDate } = await prepareClosing(api);
+  const path = `/operation-days/${businessDate}`;
+  const plan = { productCode: bread, trays: 1, previousTrays: null, usedTrays: 0 };
+  await expectStatus(api, path + "/production-draft", 200, { selections: [plan], acknowledgeShortage: false });
+  const stage = { productCode: bread, trays: 1, units: 12, usage: { ADONAN: 600, COKELAT: 120 } };
+  return { businessDate, path, stage, plan };
+}
+
+test("competing stages cannot spend the same last tray or overwrite a new draft", () =>
+  withBakery(async ({ api }) => {
+    const { stage, plan, path } = await planOneTray(api);
+    const endpoint = path + "/production-stage";
+    const requests = [randomUUID(), randomUUID()].map(id => ({ ...stage, id }));
+    const responses = await Promise.all(requests.map(request => api.request(endpoint, request)));
+    assert.deepEqual(responses.map(response => response.status).sort(), [200, 409]);
+    const winner = requests[responses.findIndex(response => response.ok)];
+    await expectStatus(api, endpoint, 200, winner);
+    await expectStatus(api, endpoint, 409, { ...winner, units: 11 });
+    const production = await api.get<ProductionDay>("/production");
+    assert.equal(production.stages.length, 1);
+    assert.equal(production.stages[0].units, 12);
+    assert.equal(production.products.find(product => product.code === bread)?.plan?.usedTrays, 1);
+    const draft = { selections: [{ ...plan, previousTrays: 1 }], acknowledgeShortage: false };
+    await expectStatus(api, path + "/production-draft", 409, draft);
+    await expectStatus(api, path + "/production-draft", 200, {
+      ...draft, selections: [{ ...plan, previousTrays: 1, usedTrays: 1 }],
+    });
+    const inventory = await api.get<InventoryData>("/inventory");
+    assert.equal(inventory.materials.find(material => material.code === "ADONAN")?.stockGrams, 19_400);
+  }, true));
+
+test("a failed stage rolls back lots, material usage and production before the same id succeeds", () =>
+  withBakery(async ({ api, pool }) => {
+    const { businessDate, stage, path } = await planOneTray(api);
+    const request = { ...stage, id: randomUUID() };
+    const before = await api.get<InventoryData>("/inventory");
+    await pool.query("ALTER TABLE daily_product_results ADD CONSTRAINT reject_stage CHECK (produced_units = 0) NOT VALID");
+    await assert.rejects(confirmProductionStage(pool, planningBakery, businessDate, request),
+      { code: "23514", constraint: "reject_stage" });
+    assert.deepEqual(await api.get<InventoryData>("/inventory"), before);
+    assert.equal((await pool.query("SELECT 1 FROM bread_lots WHERE id = $1", [request.id])).rowCount, 0);
+    assert.deepEqual((await api.get<ProductionDay>("/production")).stages, []);
+    await pool.query("ALTER TABLE daily_product_results DROP CONSTRAINT reject_stage");
+    await expectStatus(api, path + "/production-stage", 200, request);
+  }, true));
+
+test("only one concurrent physical count wins, including a zero count, and a replay adds no movement", () =>
+  withBakery(async ({ api }) => {
+    const endpoint = "/inventory/adjustments";
+    const correction = { kind: "correction", materialCode: "ADONAN", expectedGrams: 20_000, note: "Hitung fisik" };
+    const counts = [0, 50].map(grams => ({ ...correction, grams, id: randomUUID() }));
+    await expectStatus(api, endpoint, 400, { ...counts[0], note: " " });
+    const results = await Promise.all(counts.map(count => api.request(endpoint, count)));
+    assert.deepEqual(results.map(result => result.status).sort(), [200, 409]);
+    const winner = counts[results.findIndex(result => result.ok)];
+    await expectStatus(api, endpoint, 200, winner);
+    await expectStatus(api, endpoint, 409, { ...winner, grams: 10 });
+    const receipt = { id: randomUUID(), kind: "receipt", materialCode: "ADONAN", grams: 500, note: "Pasar" };
+    await Promise.all([expectStatus(api, endpoint, 200, receipt), expectStatus(api, endpoint, 200, receipt)]);
+    const { materials, movements } = await api.get<InventoryData>("/inventory");
+    assert.equal(materials.find(material => material.code === "ADONAN")?.stockGrams, winner.grams + 500);
+    assert.equal(movements.filter(movement => movement.materialCode === "ADONAN").length, 2);
+    await expectStatus(api, endpoint, 200, { ...counts[0], id: randomUUID(), expectedGrams: winner.grams + 500 });
+  }, true));
+
+
+test("invalid registration, profile changes and duplicate dates leave the account and forecasts unchanged", () =>
+  withBakery(async ({ api, base }) => {
+    const anonymous = apiClient(base, "");
+    const account = { name: "Bakery", password: randomUUID(), email: "batas@example.test" };
+    await expectStatus(anonymous, "/session/register", 400, { ...account, name: " " });
+    await expectStatus(anonymous, "/session/register", 400, { ...account, password: "1234567" });
+    await expectStatus(anonymous, "/session/register", 201, account);
+    await expectStatus(anonymous, "/session/register", 409, account);
+    const profile = await api.get<object>("/profile");
+    await expectStatus(api, "/profile", 400, { ...profile, openingTime: "10:00", closingTime: "10:00" }, "PUT");
+    await expectStatus(api, "/profile", 400, { ...profile, trayCapacity: 0 }, "PUT");
+    assert.deepEqual(await api.get("/profile"), profile);
+    const forecast = await api.get<ForecastDay>("/forecast");
+    const row = { businessDate: "2024-11-05", soldUnits: 11, stockout: false, unmetUnits: null };
+    for (const history of [[], [row, row], [{ ...row, unmetUnits: 1 }], [{ ...row, soldUnits: -1 }]]) {
+      await expectStatus(api, `/operation-days/${forecast.businessDate}/history`, 400, { productCode: bread, history });
+    }
+    assert.deepEqual(await api.get("/forecast"), forecast);
+  }, true));
+
+test("invalid draft and stage inputs do not alter plans, inventory or sales", () =>
+  withBakery(async ({ api }) => {
+    const { path, plan, stage } = await planOneTray(api);
+    const before = await api.get<ProductionDay>("/production");
+    const inventory = await api.get<InventoryData>("/inventory");
+    for (const selection of [{ ...plan, trays: -1 }, { ...plan, previousTrays: "1" }, { ...plan, usedTrays: 0.5 }]) {
+      await expectStatus(api, path + "/production-draft", 400, { selections: [selection], acknowledgeShortage: false });
+    }
+    for (const input of [{ usage: [] }, { usage: {} }, { usage: { ADONAN: 0, COKELAT: 0 } },
+      { trays: 0 }, { units: 13 }, { usage: { ADONAN: 0.5, COKELAT: 2 } }]) {
+      await expectStatus(api, path + "/production-stage", 400, { ...stage, id: randomUUID(), ...input });
+    }
+    await expectStatus(api, path + "/sales", 400, { id: randomUUID(), productCode: bread, units: 0 });
+    assert.deepEqual(await api.get("/production"), before);
+    assert.deepEqual(await api.get("/inventory"), inventory);
+  }, true));

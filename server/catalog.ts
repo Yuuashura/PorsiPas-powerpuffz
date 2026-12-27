@@ -1,13 +1,13 @@
 import type { Router } from "express";
 import type { Pool } from "pg";
-import { catalogCode, MAX_PHOTO_BYTES, normalizeCatalogCode, productKinds, type ProductInput } from "../shared/catalog";
+import { isCatalogCode, isCatalogName, MAX_PHOTO_BYTES, normalizeCatalogCode, productKinds, type ProductInput } from "../shared/catalog";
 import type { Product } from "../shared/contracts";
 import { workspaceId } from "./workspace";
 
 export const productFields = `p.code, p.name, p.kind, p.variety,
   p.photo_index AS "photoIndex", p.photo_data AS "photoData"`;
 
-export function validPhoto(value: unknown): value is string {
+function validPhoto(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 705_000) return false;
   const match = /^data:image\/(jpeg|png);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
   if (!match) return false;
@@ -17,14 +17,15 @@ export function validPhoto(value: unknown): value is string {
     : bytes.subarray(0, 3).toString("hex") === "ffd8ff";
 }
 
-function parseProduct(input: Partial<ProductInput>, routeCode?: string): ProductInput | null {
+export function parseProductIdentity(input: Partial<ProductInput>, routeCode?: string): ProductInput | null {
   const { photoData } = input;
   const kind = productKinds.find((value) => value === input.kind);
   const code = routeCode ?? normalizeCatalogCode(input.code);
   const name = typeof input.name === "string" ? input.name.trim() : "";
   const variety = typeof input.variety === "string" ? input.variety.trim() : "";
-  if (!catalogCode.test(code) || !name || name.length > 80 || variety.length > 100
-    || !kind || (!routeCode && kind === "Olahan") || (photoData !== undefined && !validPhoto(photoData))) return null;
+  if (!isCatalogCode(code) || !isCatalogName(name) || variety.length > 100
+    || !kind) return null;
+  if (photoData !== undefined && !validPhoto(photoData)) return null;
   return { code, name, variety, kind, photoData };
 }
 
@@ -37,8 +38,8 @@ export function mountCatalog(api: Router, pool: Pool) {
     response.json({ products: rows });
   });
   api.post("/catalog", async (request, response) => {
-    const product = parseProduct(request.body ?? {});
-    if (!product) return response.status(400).json({ message: "Periksa kode, nama, jenis, dan foto produk." });
+    const product = parseProductIdentity(request.body ?? {});
+    if (!product || product.kind === "Olahan") return response.status(400).json({ message: "Periksa kode, nama, jenis, dan foto produk." });
     const { code, name, variety, kind, photoData } = product;
     const saved = await pool.query(
       `INSERT INTO products (bakery_id, code, name, kind, variety, photo_data)
@@ -49,7 +50,7 @@ export function mountCatalog(api: Router, pool: Pool) {
     return response.status(201).json({ code });
   });
   api.put("/catalog/:code", async (request, response) => {
-    const product = parseProduct(request.body ?? {}, request.params.code);
+    const product = parseProductIdentity(request.body ?? {}, request.params.code);
     if (!product) return response.status(400).json({ message: "Periksa nama, jenis, dan foto produk." });
     const { code, name, variety, kind, photoData } = product;
     const saved = await pool.query(

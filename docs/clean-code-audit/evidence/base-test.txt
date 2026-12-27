@@ -1,0 +1,40 @@
+> porsipas@0.1.0 test
+> node --env-file-if-exists=.env --import tsx --test tests/*.test.ts
+
+.env not found. Continuing without it.
+.env not found. Continuing without it.
+✔ reloading a changed catalog preserves valid edits by code and initializes the new product (2.3636ms)
+✔ a stale target or changed stock blocks submission without losing the other choices (0.41ms)
+✔ a completed day displays the saved allocation and historical cost instead of open edits (0.2712ms)
+✔ Olah needs a valid target only when units are processed (0.3861ms)
+✔ a matching daily total cannot compensate for a deficit on another product (0.2068ms)
+.env not found. Continuing without it.
+✔ operational reads and writes require a bakery session (436.824ms)
+✔ production, handover, closing and late package results keep distinct quantities (392.7275ms)
+✔ invalid or stale handovers and insufficient materials preserve shift, stock and queue (409.8582ms)
+✔ a second bakery has independent production, catalog, materials, batches and reports (488.4566ms)
+✔ raw material receipt retries and stock corrections preserve the audit trail (256.3461ms)
+✔ schema upgrade preserves confirmed historical pieces and keeps them out of the package queue (392.4801ms)
+✔ a new account starts with an empty catalog and sets up its own forecasting history (604.1807ms)
+✔ demo completes staged production, FIFO sales, four closing allocations, and stocked outputs (588.7941ms)
+✔ closing reloads a product added in another tab without losing the current draft (302.3518ms)
+✔ closing checks the latest stock per product after another tab records a sale (274.992ms)
+✔ planning closing commits identical simultaneous requests once and rejects later changes (530.5221ms)
+✔ planning closing saves only the winning processing target in a race (371.8053ms)
+✔ planning closing rolls back all writes when the final day update fails (284.928ms)
+✔ planning closing isolates targets and matching product codes across bakeries (344.4569ms)
+✔ planning closing preserves historical waste cost (1792) after cost changes (270.0025ms)
+✔ planning closing preserves historical waste cost (null) after cost changes (257.6859ms)
+.env not found. Continuing without it.
+✔ recipe estimates only use valid grams per tray (1.6403ms)
+✔ adjacent batch choices use sold and sellable units without counting them twice (1.5286ms)
+✔ shared materials maximize demand fulfilled before comparing surplus (1.3577ms)
+✔ simulation compares surplus and fulfillment independently against SMA and last production (15.0391ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 6889.6188

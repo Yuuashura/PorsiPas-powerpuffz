@@ -4,13 +4,40 @@ import { formatNumber } from "../lib/format";
 
 Chart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip);
 
-export type BreadChartPoint = {
+type BreadChartPoint = {
   label: string | string[];
   title: string;
   units: number;
   notes?: string[];
   tone?: "muted" | "waste";
 };
+
+function chartAxes(canvas: HTMLCanvasElement, maximum?: number) {
+  const style = getComputedStyle(canvas);
+  const colors = {
+    surface: style.getPropertyValue("--surface").trim(),
+    ink: style.getPropertyValue("--ink").trim(),
+    muted: style.getPropertyValue("--muted").trim(),
+    waste: style.getPropertyValue("--red").trim(),
+    grid: style.getPropertyValue("--tint").trim(),
+  };
+  const axisFont = { family: style.fontFamily, size: 11 };
+  const categoryAxis = {
+    border: { display: false },
+    grid: { display: false },
+    ticks: { color: colors.muted, font: axisFont, autoSkip: false, maxRotation: 0 },
+  };
+  const amountAxis = {
+    beginAtZero: true,
+    max: maximum,
+    suggestedMax: 1,
+    border: { display: false },
+    grid: { color: colors.grid },
+    ticks: { color: colors.muted, font: axisFont, precision: 0, maxTicksLimit: 5 },
+    title: { display: true, text: "Jumlah roti", color: colors.muted, font: axisFont },
+  };
+  return { colors, categoryAxis, amountAxis };
+}
 
 export default function BreadBarChart({ label, points, orientation = "vertical", maximum }: {
   label: string; points: BreadChartPoint[]; orientation?: "horizontal" | "vertical"; maximum?: number;
@@ -22,30 +49,7 @@ export default function BreadBarChart({ label, points, orientation = "vertical",
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const style = getComputedStyle(canvas);
-    const colors = {
-      surface: style.getPropertyValue("--surface").trim(),
-      ink: style.getPropertyValue("--ink").trim(),
-      muted: style.getPropertyValue("--muted").trim(),
-      waste: style.getPropertyValue("--red").trim(),
-      grid: style.getPropertyValue("--tint").trim(),
-    };
-    const axisFont = { family: style.fontFamily, size: 11 };
-    const categoryAxis = {
-      border: { display: false },
-      grid: { display: false },
-      ticks: { color: colors.muted, font: axisFont, autoSkip: false, maxRotation: 0 },
-    };
-    const amountAxis = {
-      beginAtZero: true,
-      max: maximum,
-      suggestedMax: 1,
-      border: { display: false },
-      grid: { color: colors.grid },
-      ticks: { color: colors.muted, font: axisFont, precision: 0, maxTicksLimit: 5 },
-      title: { display: true, text: "Jumlah roti", color: colors.muted, font: axisFont },
-    };
-
+    const { colors, categoryAxis, amountAxis } = chartAxes(canvas, maximum);
     const chart = new Chart(canvas, {
       type: "bar",
       data: {

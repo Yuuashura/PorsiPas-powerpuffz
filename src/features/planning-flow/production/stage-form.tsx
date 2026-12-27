@@ -1,11 +1,32 @@
 import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { isOperationCount, MAX_OPERATION_UNITS } from "../../../../shared/operations";
-import { estimateStageCost, type ProductionProduct } from "../../../../shared/production";
+import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
+import type { ProductionProduct } from "../../../../shared/production";
 import { QuantityInput } from "../../../components/quantity-field";
 import { formatMoney, formatNumber } from "../../../lib/format";
 import { notifyMaterialStockChange } from "../../../lib/material-stock-change";
 import { useOperationWrite } from "../operations/use-operation-day";
+import { assessStage, newStage } from "./stage-draft";
+
+function StageSummary({ assessment, availableUnits }: {
+  assessment: ReturnType<typeof assessStage>; availableUnits: number;
+}) {
+  const { shortages, complete, costIdr, payload } = assessment;
+  if (shortages.length) return (
+    <div className="notice notice--error" role="status">
+      {shortages.map(({ code, name, missingGrams }) => <p key={code}>{name} kurang {formatNumber(missingGrams)} g.</p>)}
+    </div>
+  );
+  if (!complete) return null;
+  return (
+    <div className="notice">
+      {costIdr === null
+        ? <p>Lengkapi harga bahan di <Link to="/persediaan">persediaan</Link>.</p>
+        : <h3>Biaya bahan {formatMoney(costIdr)}</h3>}
+      {payload && <p>Stok siap jual menjadi {formatNumber(availableUnits + payload.units)} roti setelah konfirmasi.</p>}
+    </div>
+  );
+}
 
 export function StageForm({ product, date, remainingTrays, onSaved }: {
   product: ProductionProduct;
@@ -14,36 +35,22 @@ export function StageForm({ product, date, remainingTrays, onSaved }: {
   onSaved: (message: string) => void;
 }) {
   const { save, sending } = useOperationWrite(date);
-  const [id, setId] = useState(() => crypto.randomUUID());
-  const [trays, setTrays] = useState("1");
-  const [units, setUnits] = useState("");
-  const [editedGrams, setEditedGrams] = useState<Record<string, string>>({});
-  const trayCount = Number(trays);
-  const capacity = trayCount * product.unitsPerTray;
-  const fields = product.materials.map((material) => ({
-    ...material, value: editedGrams[material.code] ?? String(trayCount * material.gramsPerTray),
-  }));
-  const usage = Object.fromEntries(fields.map(({ code, value }) => [code, Number(value)]));
-  const stageCostIdr = estimateStageCost(product.materials, usage);
-  const missing = fields.filter(({ value, stockGrams }) => Number(value) > stockGrams);
-  const materialValid = fields.every(({ value }) => value !== "" && isOperationCount(Number(value)))
-    && Object.values(usage).some((grams) => grams > 0);
-  const eligible = isOperationCount(trayCount) && trayCount >= 1 && trayCount <= remainingTrays
-    && units !== "" && isOperationCount(Number(units)) && Number(units) <= capacity
-    && materialValid && !missing.length && stageCostIdr !== null;
+  const [draft, setDraft] = useState(newStage);
+  const assessment = assessStage(product, remainingTrays, draft);
+  const { payload, capacity, fields } = assessment;
+  const confirmLabel = payload ? `Konfirmasi ${formatNumber(payload.units)} roti` : "Konfirmasi tahap";
+
+  function editUsage(code: string, grams: string) {
+    setDraft({ ...draft, editedGrams: { ...draft.editedGrams, [code]: grams } });
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!eligible || sending) return;
-    const recordedUnits = Number(units);
-    if (await save("production-stage", { id, productCode: product.code, trays: trayCount, units: recordedUnits, usage })) {
-      notifyMaterialStockChange();
-      setId(crypto.randomUUID());
-      setTrays("1");
-      setUnits("");
-      setEditedGrams({});
-      onSaved(`Tahap tersimpan. ${formatNumber(recordedUnits)} ${product.name} ditambahkan ke stok siap jual.`);
-    }
+    if (!payload || sending) return;
+    if (!await save("production-stage", payload)) return;
+    notifyMaterialStockChange();
+    setDraft(newStage());
+    onSaved(`Tahap tersimpan. ${formatNumber(payload.units)} ${product.name} ditambahkan ke stok siap jual.`);
   }
 
   return (
@@ -52,11 +59,12 @@ export function StageForm({ product, date, remainingTrays, onSaved }: {
         <div className="stage-counts">
           <label>Loyang tahap ini
             <QuantityInput min={1} max={remainingTrays} required
-              value={trays} onChange={(event) => setTrays(event.target.value)} />
+              value={draft.trays} onChange={(event) => setDraft({ ...draft, trays: event.target.value })} />
           </label>
           <label>Tambahan roti jadi
             <QuantityInput max={Math.min(capacity, MAX_OPERATION_UNITS)} required
-              placeholder={String(capacity)} value={units} onChange={(event) => setUnits(event.target.value)} />
+              placeholder={String(capacity)} value={draft.units}
+              onChange={(event) => setDraft({ ...draft, units: event.target.value })} />
           </label>
         </div>
         <h3>Pemakaian bahan aktual</h3>
@@ -67,26 +75,15 @@ export function StageForm({ product, date, remainingTrays, onSaved }: {
                 <label htmlFor={`usage-${code}`}>{name}</label>
                 <small id={`stock-${code}`}>{formatNumber(stockGrams)} g tersedia</small>
                 <QuantityInput id={`usage-${code}`} max={Math.min(stockGrams, MAX_OPERATION_UNITS)} required aria-describedby={`stock-${code}`}
-                  value={value} onChange={(event) => setEditedGrams({ ...editedGrams, [code]: event.target.value })} />
+                  value={value} onChange={(event) => editUsage(code, event.target.value)} />
               </div>
             ))}
           </div>
         ) : <p className="notice">Produk ini belum memiliki resep bahan.</p>}
       </fieldset>
-      {missing.length > 0 ? (
-        <div className="notice notice--error" role="status">
-          {missing.map(({ code, name, stockGrams }) => <p key={code}>{name} kurang {formatNumber(usage[code] - stockGrams)} g.</p>)}
-        </div>
-      ) : materialValid && (
-        <div className="notice">
-          {stageCostIdr === null
-            ? <p>Lengkapi harga bahan di <Link to="/persediaan">persediaan</Link>.</p>
-            : <h3>Biaya bahan {formatMoney(stageCostIdr)}</h3>}
-          {eligible && <p>Stok siap jual menjadi {formatNumber(product.availableUnits + Number(units))} roti setelah konfirmasi.</p>}
-        </div>
-      )}
-      <button className="button button--primary" type="submit" disabled={!eligible || sending}>
-        {sending ? "Menyimpan…" : eligible ? `Konfirmasi ${formatNumber(Number(units))} roti` : "Konfirmasi tahap"}
+      <StageSummary assessment={assessment} availableUnits={product.availableUnits} />
+      <button className="button button--primary" type="submit" disabled={!payload || sending}>
+        {sending ? "Menyimpan…" : confirmLabel}
       </button>
     </form>
   );

@@ -13,10 +13,9 @@ export function parseClosingSelections(value: unknown): ClosingSelection[] | nul
   const selections: ClosingSelection[] = [];
   const productCodes = new Set<string>();
   for (const item of value) {
-    const code: unknown = item?.productCode;
-    const allocation: unknown = item?.allocation;
+    const { productCode: code, allocation, targetCode: submittedTarget }: Partial<ClosingSelection> = item ?? {};
     if (typeof code !== "string" || !code || productCodes.has(code) || !isClosingAllocation(allocation)) return null;
-    const targetCode = processingTargetCode(allocation.processed, item.targetCode);
+    const targetCode = processingTargetCode(allocation.processed, submittedTarget);
     if (targetCode === undefined) return null;
     selections.push({ productCode: code, allocation, targetCode });
     productCodes.add(code);

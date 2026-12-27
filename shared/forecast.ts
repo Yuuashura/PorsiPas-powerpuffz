@@ -9,7 +9,7 @@ export type DemandRecord = {
   unmetUnits: number | null;
 };
 
-export type ForecastRecord = DemandRecord & {
+type ForecastRecord = DemandRecord & {
   demandUnits: number;
   incomplete: boolean;
   weight: number;

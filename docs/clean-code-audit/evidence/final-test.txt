@@ -1,0 +1,53 @@
+> porsipas@0.1.0 test
+> node --env-file-if-exists=.env --import tsx --test tests/*.test.ts
+
+.env not found. Continuing without it.
+.env not found. Continuing without it.
+✔ reloading a changed catalog preserves valid edits by code and initializes the new product (3.6707ms)
+✔ a stale target or changed stock blocks submission without losing the other choices (2.7629ms)
+✔ a completed day displays the saved allocation and historical cost instead of open edits (0.4072ms)
+✔ Olah needs a valid target only when units are processed (0.9035ms)
+✔ a matching daily total cannot compensate for a deficit on another product (0.3252ms)
+.env not found. Continuing without it.
+✔ recipe cost and opening cost distinguish unavailable, cleared and explicit zero (73.4923ms)
+✔ editing does not recreate opening stock and processed products ignore hidden recipe fields (3.6773ms)
+✔ an inventory receipt adds grams while a correction needs a reason and the last recorded balance (5.752ms)
+.env not found. Continuing without it.
+✔ operational reads and writes require a bakery session (377.3187ms)
+✔ production, handover, closing and late package results keep distinct quantities (501.8019ms)
+✔ invalid or stale handovers and insufficient materials preserve shift, stock and queue (438.4924ms)
+✔ a second bakery has independent production, catalog, materials, batches and reports (525.7858ms)
+✔ raw material receipt retries and stock corrections preserve the audit trail (519.2666ms)
+✔ schema upgrade preserves confirmed historical pieces and keeps them out of the package queue (300.8462ms)
+✔ a new account starts with an empty catalog and sets up its own forecasting history (434.3458ms)
+✔ demo completes staged production, FIFO sales, four closing allocations, and stocked outputs (685.2972ms)
+✔ closing reloads a product added in another tab without losing the current draft (290.2394ms)
+✔ closing checks the latest stock per product after another tab records a sale (301.0739ms)
+✔ planning closing commits identical simultaneous requests once and rejects later changes (391.8027ms)
+✔ planning closing saves only the winning processing target in a race (263.5179ms)
+✔ planning closing rolls back all writes when the final day update fails (281.8527ms)
+✔ planning closing isolates targets and matching product codes across bakeries (241.3351ms)
+✔ planning closing preserves historical waste cost (1792) after cost changes (257.1557ms)
+✔ planning closing preserves historical waste cost (null) after cost changes (377.9719ms)
+✔ catalog distinguishes an empty recipe from incomplete lines and prevents changing the product family (367.6597ms)
+✔ competing stages cannot spend the same last tray or overwrite a new draft (394.1266ms)
+✔ a failed stage rolls back lots, material usage and production before the same id succeeds (301.8417ms)
+✔ only one concurrent physical count wins, including a zero count, and a replay adds no movement (366.353ms)
+✔ invalid registration, profile changes and duplicate dates leave the account and forecasts unchanged (290.8659ms)
+✔ invalid draft and stage inputs do not alter plans, inventory or sales (430.3181ms)
+.env not found. Continuing without it.
+✔ recipe estimates only use valid grams per tray (1.7551ms)
+✔ adjacent batch choices use sold and sellable units without counting them twice (4.9523ms)
+✔ shared materials maximize demand fulfilled before comparing surplus (1.2743ms)
+✔ simulation compares surplus and fulfillment independently against SMA and last production (41.8688ms)
+✔ returning from inventory preserves only same-day choices and refreshes shortage warnings (0.8456ms)
+✔ oven limit includes used trays and cannot be bypassed by accepting a shortage (0.534ms)
+✔ production distinguishes zero output from blank inputs and recalculates only unedited grams (3.8108ms)
+ℹ tests 37
+ℹ suites 0
+ℹ pass 37
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9670.1152
