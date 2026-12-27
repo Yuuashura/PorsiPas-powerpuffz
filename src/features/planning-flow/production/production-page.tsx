@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { productionBalance, remainingPlanTrays, type ProductionDay, type ProductionProduct } from "../../../../shared/production";
 import { useConfirmAction } from "../../../components/action-confirmation";
+import { useToast } from "../../../components/action-toast";
 import { PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
 import { ProductPicker } from "../../../components/product-picker";
@@ -14,7 +15,7 @@ function ClosePlan({ product, date, remaining, onSaved }: {
   product: ProductionProduct; date: string; remaining: number; onSaved: (message: string) => void;
 }) {
   const confirm = useConfirmAction();
-  const { save, sending, error } = useOperationWrite(date);
+  const { save, sending } = useOperationWrite(date);
 
   async function closePlan() {
     if (!await confirm({
@@ -27,7 +28,6 @@ function ClosePlan({ product, date, remaining, onSaved }: {
 
   return (
     <>
-      {error && <p className="notice notice--error" role="alert">{error}</p>}
       <button type="button" className="button button--outline" disabled={sending} onClick={closePlan}>
         {sending ? "Menutup rencana…" : "Tutup rencana"}
       </button>
@@ -69,7 +69,7 @@ function ProductionEditor({ day, product, onSaved }: {
 function ProductionWorkspace({ day, refresh, productCode }: { day: ProductionDay; refresh: () => void; productCode: string | null }) {
   const [selectedCode, setSelectedCode] = useState(productCode ?? day.products.find(({ plan }) =>
     plan && !plan.closed && remainingPlanTrays(plan) > 0)?.code ?? day.products[0].code);
-  const [message, setMessage] = useState("");
+  const showToast = useToast();
   const product = day.products.find(({ code }) => code === selectedCode) ?? day.products[0];
   const totals = day.products.reduce((sum, item) => ({
     planned: sum.planned + (item.plan?.plannedTrays ?? 0) * item.unitsPerTray,
@@ -86,7 +86,6 @@ function ProductionWorkspace({ day, refresh, productCode }: { day: ProductionDay
         <div><dt>Kapasitas tersisa</dt><dd>{formatNumber(totals.pending)} roti</dd></div>
         <div><dt>Stok {product.name}</dt><dd>{formatNumber(product.availableUnits)} roti</dd></div>
       </dl>
-      {message && <p className="notice notice--success" role="status">{message}</p>}
       <div className="two-column-layout">
         <section className="panel" aria-labelledby="production-products-title">
           <h2 id="production-products-title">Hasil per produk</h2>
@@ -95,8 +94,7 @@ function ProductionWorkspace({ day, refresh, productCode }: { day: ProductionDay
             <tbody>
               {day.products.map((item) => (
                 <tr key={item.code}>
-                  <th scope="row"><ProductPicker product={item} selected={item.code === product.code}
-                    onSelect={(code) => { setSelectedCode(code); setMessage(""); }} /></th>
+                  <th scope="row"><ProductPicker product={item} selected={item.code === product.code} onSelect={setSelectedCode} /></th>
                   <td>{item.plan ? formatNumber(item.plan.plannedTrays * item.unitsPerTray) : "—"}</td>
                   <td>{formatNumber(item.producedUnits)}</td>
                   <td>{item.plan?.closed || day.closed ? "Ditutup" : item.plan ? formatNumber(remainingPlanTrays(item.plan)) : "—"}</td>
@@ -105,7 +103,7 @@ function ProductionWorkspace({ day, refresh, productCode }: { day: ProductionDay
             </tbody>
           </table>
         </section>
-        <ProductionEditor key={product.code} day={day} product={product} onSaved={(status) => { setMessage(status); refresh(); }} />
+        <ProductionEditor key={product.code} day={day} product={product} onSaved={(status) => { showToast("success", status); refresh(); }} />
       </div>
       {day.stages.length > 0 && (
         <section className="panel" aria-labelledby="stage-history-title">

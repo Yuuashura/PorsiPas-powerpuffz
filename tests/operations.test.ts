@@ -280,7 +280,7 @@ test("schema upgrade preserves confirmed historical pieces and keeps them out of
   assert.equal(report?.batches[0].outputPieces, 6);
 }));
 
-test("a new account signs in separately and sets up its own forecasting history", () => withBakery(async ({ base }) => {
+test("a new account starts with an empty catalog and sets up its own forecasting history", () => withBakery(async ({ base }) => {
   const anonymous = apiClient(base, "");
   const credentials = { email: "new@example.test", password: randomUUID() };
   const registration = await expectStatus(anonymous, "/session/register", 201, { ...credentials, name: "Bakery Baru" });
@@ -289,6 +289,7 @@ test("a new account signs in separately and sets up its own forecasting history"
   await expectStatus(anonymous, "/forecast", 401);
   const login = await expectStatus(anonymous, "/session/login", 200, credentials);
   const account = apiClient(base, login.headers.getSetCookie()[0].split(";")[0]);
+  assert.deepEqual((await account.get<PlanningCatalogData>("/catalog")).products, []);
   const dashboard = await account.get<DashboardData>("/dashboard");
   assert.deepEqual(dashboard.setup, { trayCapacity: null, hasMaterials: false, hasRecipes: false });
   assert.equal(nextDailyAction(dashboard).path, "/pengaturan");

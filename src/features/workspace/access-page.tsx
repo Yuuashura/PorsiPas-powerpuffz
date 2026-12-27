@@ -1,6 +1,6 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ProductPhoto } from "../../components/product-photo";
-import { RouteSuccess } from "../../components/route-success";
+import { ToastViewport, useToast } from "../../components/action-toast";
 import { useJsonAction } from "../../lib/use-json-action";
 
 export function AccessPage({ onSignedIn }: { onSignedIn: () => void }) {
@@ -8,15 +8,22 @@ export function AccessPage({ onSignedIn }: { onSignedIn: () => void }) {
   const navigate = useNavigate();
   const creating = location.pathname === "/siapkan";
   const registeredEmail = typeof location.state?.registeredEmail === "string" ? location.state.registeredEmail : "";
-  const { send, sending, error } = useJsonAction();
+  const { send, sending } = useJsonAction();
+  const showToast = useToast();
 
   async function enter(action: "login" | "register" | "demo", fields: object) {
     if (action === "register") {
       const account = await send<{ email: string }>("/api/session/register", fields);
-      if (account) navigate("/masuk", { replace: true, state: { registeredEmail: account.email } });
+      if (account) {
+        showToast("success", "Akun bakery dibuat. Masuk dengan email dan kata sandimu.");
+        navigate("/masuk", { replace: true, state: { registeredEmail: account.email } });
+      }
       return;
     }
-    if (await send<{ signedIn: true }>(`/api/session/${action}`, fields)) onSignedIn();
+    if (await send<{ signedIn: true }>(`/api/session/${action}`, fields)) {
+      showToast("success", action === "demo" ? "Ruang kerja demo terbuka." : "Kamu sudah masuk ke PorsiPas.");
+      onSignedIn();
+    }
   }
 
   return (
@@ -26,10 +33,6 @@ export function AccessPage({ onSignedIn }: { onSignedIn: () => void }) {
         <div className="access-form">
           <h1>{creating ? "Siapkan bakery" : "Masuk ke PorsiPas"}</h1>
           <p className="muted">{creating ? "Buat ruang kerja untuk mengatur produk, persediaan, dan produksi." : "Buka ruang kerja bakery dan lihat rencana hari ini."}</p>
-          <RouteSuccess />
-          {!creating && registeredEmail && <p className="notice notice--success" role="status">
-            Akun bakery berhasil dibuat. Silakan masuk dengan email dan kata sandimu.
-          </p>}
           <form className="operation-editor" onSubmit={(event) => {
             event.preventDefault();
             const fields = Object.fromEntries(new FormData(event.currentTarget));
@@ -42,7 +45,6 @@ export function AccessPage({ onSignedIn }: { onSignedIn: () => void }) {
               <input required name="password" type="password" minLength={creating ? 8 : undefined} maxLength={128}
                 autoComplete={creating ? "new-password" : "current-password"} />
             </label>
-            {error && <p className="notice notice--error" role="alert">{error}</p>}
             <button className="button button--primary" type="submit" disabled={sending}>
               {sending ? "Memproses…" : creating ? "Daftar dan lanjut ke login" : "Masuk"}
             </button>
@@ -59,6 +61,7 @@ export function AccessPage({ onSignedIn }: { onSignedIn: () => void }) {
         <h2>Rencana produksi untuk dapur UMKM</h2>
         <p>Perkirakan permintaan, siapkan bahan, dan manfaatkan sisa roti.</p>
       </aside>
+      <ToastViewport />
     </main>
   );
 }

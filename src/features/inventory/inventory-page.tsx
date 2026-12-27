@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { InventoryData, MaterialStock, StockMovement } from "../../../shared/inventory";
+import { useToast } from "../../components/action-toast";
 import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
 import { SelectionButton } from "../../components/selection-button";
@@ -17,7 +18,7 @@ function MaterialList({ materials, selected, choose, planning }: {
     <section className="panel" aria-labelledby="material-stock-title">
       <h2 id="material-stock-title">Stok bahan baku</h2>
       <table className="operation-table inventory-table" aria-labelledby="material-stock-title">
-        <thead><tr><th scope="col">Bahan</th><th scope="col">Stok tersedia</th>{planning && <th scope="col">Harga / kg</th>}</tr></thead>
+        <thead><tr><th scope="col">Bahan</th><th scope="col">Stok</th>{planning && <th scope="col">Harga / kg</th>}</tr></thead>
         <tbody>
           {materials.map((material) => (
             <tr key={material.code}>
@@ -38,7 +39,7 @@ function MaterialList({ materials, selected, choose, planning }: {
 }
 
 const movementLabels: Record<StockMovement["kind"], string> = {
-  receipt: "Masuk dari gudang pusat",
+  receipt: "Bahan masuk",
   correction: "Koreksi stok",
   usage: "Pemakaian harian",
 };
@@ -71,16 +72,15 @@ function InventoryWorkspace({ data, reload, timezone, planning }: {
   data: InventoryData; reload: () => void; timezone: string; planning: boolean;
 }) {
   const [selected, setSelected] = useState(data.materials[0]?.code ?? "");
-  const [message, setMessage] = useState("");
+  const showToast = useToast();
   const material = data.materials.find(({ code }) => code === selected) ?? data.materials[0];
   function saved(status: string) {
     notifyMaterialStockChange();
-    setMessage(status);
+    showToast("success", status);
     reload();
   }
   return (
     <div className="operation-flow">
-      {message && <p className="notice notice--success" role="status">{message}</p>}
       <div className="two-column-layout">
         {material ? <MaterialList materials={data.materials} selected={material.code} choose={setSelected} planning={planning} />
           : <p className="state-panel">Belum ada bahan baku di persediaan.</p>}
@@ -102,7 +102,7 @@ export function InventoryPage({ timezone, planning = false }: { timezone: string
   const { data: inventory, error, reload } = useApiData<InventoryData>("/api/inventory");
   return (
     <>
-      <PageHeading title="Persediaan bahan baku" description="Catat bahan dari gudang pusat dan koreksi hitungan stok fisik."
+      <PageHeading title="Persediaan bahan baku" description="Catat bahan masuk dari pasar, pemasok, atau gudang. Koreksi stok bila hitungan fisik berbeda."
         actions={<Link className="button button--primary" to="/persediaan/tambah">Tambah bahan baku</Link>} />
       {error || !inventory ? <PageState error={error} retry={reload} /> : (
         <InventoryWorkspace data={inventory} reload={reload} timezone={timezone} planning={planning} />

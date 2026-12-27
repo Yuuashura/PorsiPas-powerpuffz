@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import type { ProductionDashboard } from "../shared/shifts";
 import type { Workspace } from "../shared/workspace";
+import { ToastProvider, useToast } from "./components/action-toast";
 import { PageState } from "./components/page-state";
 import { getWorkspacePageTitle, WorkspaceNavigation } from "./components/workspace-navigation";
 import { WorkspaceShell } from "./components/workspace-shell";
@@ -12,6 +13,7 @@ import { CatalogPage } from "./features/catalog/catalog-page";
 import { ProductPage } from "./features/catalog/product-page";
 import { Dashboard } from "./features/dashboard/dashboard";
 import { DryingPage } from "./features/drying/drying-page";
+import { GuidePage } from "./features/guide/guide-page";
 import { InventoryPage } from "./features/inventory/inventory-page";
 import { MaterialCreatePage } from "./features/inventory/material-setup";
 import { PlanningWorkspace } from "./features/planning-flow/planning-workspace";
@@ -48,6 +50,7 @@ function WorkspaceApp({ workspace, onSessionChange, onLogout }: {
         <Route path="/produk/tambah" element={<ProductPage onSaved={reloadDashboard} />} />
         <Route path="/produk/:code" element={<ProductPage onSaved={reloadDashboard} />} />
         <Route path="/laporan" element={<ReportsPage />} />
+        <Route path="/panduan" element={<GuidePage mode={workspace.operationMode} />} />
         <Route path="/pengaturan" element={<ProfilePage workspace={workspace} onLogout={onLogout}
           onChanged={() => { reloadDashboard(); onSessionChange(); }} />} />
         <Route path="/produksi" element={availableDashboard
@@ -66,6 +69,7 @@ function WorkspaceGate() {
   const { data: workspace, error, reload: reloadSession, setData: setWorkspace } = useApiData<Workspace | null>("/api/session");
   const navigate = useNavigate();
   const location = useLocation();
+  const showToast = useToast();
   const accessRoute = location.pathname === "/masuk" || location.pathname === "/siapkan";
   useEffect(() => {
     window.addEventListener("porsipas-session-expired", reloadSession);
@@ -82,11 +86,12 @@ function WorkspaceGate() {
   return <WorkspaceView key={workspace.bakeryId} workspace={workspace} onSessionChange={reloadSession} onLogout={() => {
     setWorkspace(null);
     reloadSession();
-    navigate("/masuk", { replace: true, state: { successMessage: "Kamu sudah keluar dari PorsiPas." } });
+    showToast("success", "Kamu sudah keluar dari PorsiPas.");
+    navigate("/masuk", { replace: true });
   }} />;
 }
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Elemen utama PorsiPas tidak ditemukan.");
 
-createRoot(root).render(<StrictMode><BrowserRouter><WorkspaceGate /></BrowserRouter></StrictMode>);
+createRoot(root).render(<StrictMode><BrowserRouter><ToastProvider><WorkspaceGate /></ToastProvider></BrowserRouter></StrictMode>);

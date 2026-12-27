@@ -163,6 +163,11 @@ button:not(:disabled) { cursor: pointer; }
 }
 .nav-icon--drying { border: 2px solid; border-radius: 3px; }
 .nav-icon--drying::after { display: block; width: 5px; height: 2px; margin: 4px auto; background: currentColor; content: ""; }
+.nav-icon--guide {
+  border: 2px solid;
+  border-radius: 2px;
+  background: linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat;
+}
 .nav-icon--closing { border: 2px solid; border-radius: 3px; }
 .nav-icon--closing::after { display: block; width: 6px; height: 4px; margin: 3px auto; border-bottom: 2px solid; border-left: 2px solid; transform: rotate(-45deg); content: ""; }
 .nav-icon--production {
@@ -340,6 +345,7 @@ body:has(.workspace-menu-drawer[open]) { overflow: hidden; }
 .page-heading h1 { margin: 0 0 6px; font-size: 38px; line-height: 1.16; font-weight: 750; letter-spacing: -0.032em; }
 .page-heading p { margin: 0; color: var(--muted); font-size: 16px; }
 .page-heading > .button { flex: none; margin-top: 9px; }
+.dashboard-heading-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
 
 .button {
   display: inline-flex;
@@ -373,8 +379,6 @@ body:has(.workspace-menu-drawer[open]) { overflow: hidden; }
 .action-dialog > p { margin-top: 8px; overflow-wrap: anywhere; }
 .action-dialog h2 { overflow-wrap: anywhere; }
 .action-dialog__buttons { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; margin-top: 20px; }
-.route-success { margin-bottom: 16px; }
-.access-form > .route-success { margin-top: 12px; }
 
 .production-summary {
   display: grid;
@@ -589,6 +593,7 @@ body:has(.workspace-menu-drawer[open]) { overflow: hidden; }
   .page-heading h1 { font-size: 30px; }
   .page-heading p { font-size: 14px; }
   .page-heading > .button { margin-top: 0; }
+  .dashboard-heading-actions { margin-top: 0; }
   .closing-footer { margin-top: 0; }
   .two-column-layout { grid-template-columns: 1fr; gap: 14px; }
   .operation-footer { margin-top: 18px; }

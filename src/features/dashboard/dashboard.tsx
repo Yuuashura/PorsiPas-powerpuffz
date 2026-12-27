@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import type { ProductionDashboard, ProductionProduct } from "../../../shared/shifts";
-import { PageHeading } from "../../components/page-heading";
+import { DashboardHeading } from "../../components/dashboard-heading";
 import { ProductCard } from "../../components/product-card";
 import { formatDate, formatNumber } from "../../lib/format";
 
@@ -22,12 +22,12 @@ export function Dashboard({ data: dashboard }: { data: ProductionDashboard }) {
   const { businessDate, shift, products, pendingBatches } = dashboard;
   const totalProducedUnits = products.reduce((sum, { producedUnits }) => sum + producedUnits, 0);
   const shiftStatus = shift?.endedAt ? "Hari ditutup" : shift ? `Shift ${shift.shiftNumber}` : "Belum dimulai";
+  const nextAction = shift?.endedAt
+    ? { path: "/laporan", label: "Buka laporan" }
+    : { path: "/produksi", label: shift ? "Catat hasil produksi" : "Mulai produksi" };
   return (
     <>
-      <PageHeading title="Produksi hari ini" description={formatDate(businessDate)}
-        actions={<Link className="button button--primary" to={shift?.endedAt ? "/laporan" : "/produksi"}>
-          {shift?.endedAt ? "Buka laporan" : shift ? "Catat hasil produksi" : "Mulai produksi"}
-        </Link>} />
+      <DashboardHeading description={formatDate(businessDate)} nextAction={nextAction} />
       <dl className="production-summary" aria-label="Ringkasan produksi">
         <div><dt>Produksi aktual</dt><dd>{formatNumber(totalProducedUnits)} roti</dd></div>
         <div><dt>Operasional</dt><dd>{shiftStatus}</dd></div>

@@ -7,6 +7,7 @@ import { ProductIdentity } from "../../../components/product-identity";
 import { ProductPicker } from "../../../components/product-picker";
 import { QuantityInput } from "../../../components/quantity-field";
 import { useConfirmAction } from "../../../components/action-confirmation";
+import { useToast } from "../../../components/action-toast";
 import { useApiData } from "../../../lib/api";
 import { formatNumber } from "../../../lib/format";
 import { useOperationDay, useOperationWrite } from "./use-operation-day";
@@ -17,7 +18,7 @@ type SaleEditorProps = { date: string; product: DayProduct; onSaved: (message: s
 function SaleEditor({ date, product, onSaved, lots, timezone }: SaleEditorProps & { lots: BreadLot[]; timezone: string }) {
   const [quantity, setQuantity] = useState("");
   const [id, setId] = useState(() => crypto.randomUUID());
-  const { save, sending, error } = useOperationWrite(date);
+  const { save, sending } = useOperationWrite(date);
   const units = Number(quantity);
   const valid = isOperationCount(units) && units > 0 && units <= product.availableUnits;
 
@@ -47,7 +48,6 @@ function SaleEditor({ date, product, onSaved, lots, timezone }: SaleEditorProps 
         <p>Maksimal sejumlah stok siap jual produk ini.</p>
       </div>
       <FifoPreview lots={lots} units={valid ? units : 0} timezone={timezone} />
-      {error && <p className="notice notice--error" role="alert">{error}</p>}
       <button className="button button--primary" type="submit" disabled={!valid || sending}>
         {sending ? "Menyimpan…" : "Simpan penjualan"}
       </button>
@@ -57,7 +57,7 @@ function SaleEditor({ date, product, onSaved, lots, timezone }: SaleEditorProps 
 
 function StockoutEditor({ date, product, onSaved }: SaleEditorProps) {
   const [quantity, setQuantity] = useState(product.unmetUnits?.toString() ?? "");
-  const { save, sending, error } = useOperationWrite(date);
+  const { save, sending } = useOperationWrite(date);
   const confirm = useConfirmAction();
   const unmetUnits = quantity === "" ? null : Number(quantity);
   const valid = unmetUnits === null || isOperationCount(unmetUnits);
@@ -93,7 +93,6 @@ function StockoutEditor({ date, product, onSaved }: SaleEditorProps) {
         <p>{unmetUnits === null ? "Penjualan tercatat dipakai sebagai batas bawah karena permintaan tambahan belum diketahui."
           : `${formatNumber(product.soldUnits)} terjual + ${formatNumber(unmetUnits)} belum terpenuhi.`}</p>
       </div>
-      {error && <p className="notice notice--error" role="alert">{error}</p>}
       <button className="button button--primary" type="submit" disabled={!valid || sending}>
         {sending ? "Menyimpan…" : "Simpan catatan"}
       </button>
@@ -131,20 +130,19 @@ function StockTable({ day, selectedCode, select }: {
 }
 
 function SelectedSale({ day, product, refresh, timezone }: { day: OperationDay; product: DayProduct; refresh: () => void; timezone: string }) {
-  const [message, setMessage] = useState("");
+  const showToast = useToast();
   const [editingStockout, setEditingStockout] = useState(false);
   const endpoint = `/api/operation-days/${day.businessDate}/sale-sources/${encodeURIComponent(product.code)}`;
   const { data, error, reload } = useApiData<SaleSources>(endpoint);
 
   function saved(status: string) {
-    setMessage(status);
+    showToast("success", status);
     reload();
     refresh();
   }
 
   return (
     <section className="panel" aria-label="Pencatatan penjualan">
-      {message && <p className="notice notice--success sale-status" role="status">{message}</p>}
       {day.closed ? <p className="notice">Hari sudah ditutup.</p> : !product.morningConfirmed ? (
         <div className="notice">
           <h2>Konfirmasi stok pagi dulu</h2>

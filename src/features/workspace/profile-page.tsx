@@ -1,7 +1,7 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import { bakeryTimezones, type BakeryProfile, type Workspace } from "../../../shared/workspace";
 import { useConfirmAction } from "../../components/action-confirmation";
+import { useToast } from "../../components/action-toast";
 import { LogoutButton } from "../../components/logout-button";
 import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
@@ -11,8 +11,8 @@ import { useJsonAction } from "../../lib/use-json-action";
 
 function ProfileForm({ profile, onSaved, planning }: { profile: BakeryProfile; onSaved: () => void; planning: boolean }) {
   const confirm = useConfirmAction();
-  const { send, sending, error } = useJsonAction();
-  const [message, setMessage] = useState("");
+  const { send, sending } = useJsonAction();
+  const showToast = useToast();
   return (
     <form className="panel operation-editor" onSubmit={async (event) => {
       event.preventDefault();
@@ -22,13 +22,12 @@ function ProfileForm({ profile, onSaved, planning }: { profile: BakeryProfile; o
         description: "Perubahan akan berlaku untuk ruang kerja bakery ini.",
         confirmLabel: "Simpan perubahan",
       })) return;
-      setMessage("");
       if (await send<BakeryProfile>("/api/profile", {
         name: fields.get("name"),
         timezone: fields.get("timezone"), openingTime: fields.get("opening"), closingTime: fields.get("closing"),
         trayCapacity: planning ? Number(fields.get("capacity")) : null,
       }, "PUT")) {
-        setMessage("Profil bakery tersimpan.");
+        showToast("success", "Profil bakery tersimpan.");
         onSaved();
       }
     }}>
@@ -49,8 +48,6 @@ function ProfileForm({ profile, onSaved, planning }: { profile: BakeryProfile; o
         <p id="oven-capacity-help" className="muted">Total loyang yang bisa dipanggang untuk semua produk dalam sehari.
           Jika oven memuat 4 loyang dan dipakai 3 kali, isi 12.</p>
       </>}
-      {error && <p className="notice notice--error" role="alert">{error}</p>}
-      {message && !error && <p className="notice notice--success" role="status">{message}</p>}
       <button className="button button--primary" type="submit" disabled={sending}>Simpan profil</button>
     </form>
   );

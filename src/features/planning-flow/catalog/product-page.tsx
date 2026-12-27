@@ -8,6 +8,7 @@ import type { Product } from "../../../../shared/contracts";
 import { MAX_STOCK_GRAMS } from "../../../../shared/inventory";
 import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
 import { useConfirmAction } from "../../../components/action-confirmation";
+import { useToast } from "../../../components/action-toast";
 import { PageState } from "../../../components/page-state";
 import { PageHeading } from "../../../components/page-heading";
 import { ProductPhoto } from "../../../components/product-photo";
@@ -23,12 +24,12 @@ function ProductForm({ product, materials, onSaved }: {
 }) {
   const navigate = useNavigate();
   const confirm = useConfirmAction();
-  const { send, sending, error } = useJsonAction();
+  const { send, sending } = useJsonAction();
+  const showToast = useToast();
   const [kind, setKind] = useState<Product["kind"]>(product?.kind ?? "Manis");
   const [trayYield, setTrayYield] = useState(String(product?.unitsPerTray ?? 12));
   const [recipe, setRecipe] = useState<RecipeLine[]>(product?.recipe ?? []);
   const [photo, setPhoto] = useState<string>();
-  const [photoError, setPhotoError] = useState("");
   const [processingPhoto, setProcessingPhoto] = useState(false);
   const [openingUnits, setOpeningUnits] = useState("0");
   const [openingCost, setOpeningCost] = useState<string | null>(null);
@@ -58,9 +59,8 @@ function ProductForm({ product, materials, onSaved }: {
       })) return;
       if (await send<{ code: string }>(path, input, product ? "PUT" : "POST")) {
         onSaved();
-        navigate(product ? "/produk" : `/produk/${code}`, {
-          state: { successMessage: `${input.name} ${product ? "diperbarui" : "ditambahkan"}.` },
-        });
+        showToast("success", `${input.name} ${product ? "diperbarui" : "ditambahkan"}.`);
+        navigate(product ? "/produk" : `/produk/${code}`);
       }
     }}>
       <div className="two-column-layout product-setup-layout">
@@ -75,15 +75,13 @@ function ProductForm({ product, materials, onSaved }: {
               <input type="file" accept="image/jpeg,image/png" disabled={processingPhoto} onChange={async (event) => {
                 const file = event.target.files?.[0];
                 if (!file) return;
-                setPhotoError("");
                 setProcessingPhoto(true);
                 try { setPhoto(await preparePhoto(file)); } catch (failure) {
-                  setPhotoError(failure instanceof Error ? failure.message : "Foto belum dapat dibaca.");
+                  showToast("error", failure instanceof Error ? failure.message : "Foto belum dapat dibaca.");
                 } finally { setProcessingPhoto(false); }
               }} />
             </label>
           </div>
-          {photoError && <p className="notice notice--error" role="alert">{photoError}</p>}
           <div className="stage-counts">
             <label className="stacked-field">Nama produk<input name="name" required maxLength={80} defaultValue={product?.name} /></label>
             <label className="stacked-field">Kode produk<input name="code" required readOnly={Boolean(product)}
@@ -143,7 +141,6 @@ function ProductForm({ product, materials, onSaved }: {
           )}
         </div>
       </div>
-      {error && <p className="notice notice--error" role="alert">{error}</p>}
       <div className="closing-footer operation-footer">
         <Link className="button button--outline" to="/produk">Kembali ke katalog</Link>
         <button className="button button--primary" type="submit"

@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import type { DashboardData } from "../../../../shared/contracts";
+import { DashboardHeading } from "../../../components/dashboard-heading";
 import { ProductCard } from "../../../components/product-card";
 import { formatDate, formatNumber } from "../../../lib/format";
 import { DailyFlowGuide } from "../daily-flow-guide";
@@ -23,13 +24,8 @@ export function Dashboard({ data }: { data: DashboardData }) {
 
   return (
     <>
-      <header className="page-heading">
-        <div>
-          <h1>Produksi hari ini</h1>
-          <p>{data.businessDate ? formatDate(data.businessDate) : "Belum ada hari operasional"} · {scheduled.length} produk masuk rencana</p>
-        </div>
-        <Link className="button button--primary" to={next.path}>{next.label}</Link>
-      </header>
+      <DashboardHeading nextAction={next}
+        description={`${data.businessDate ? formatDate(data.businessDate) : "Belum ada hari operasional"} · ${scheduled.length} produk masuk rencana`} />
       {!data.closed && <SetupGuide setup={data.setup} />}
       <DailyFlowGuide nextPath={next.path} closed={data.closed} />
 

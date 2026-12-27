@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
 import { ActionConfirmationProvider } from "./action-confirmation";
-import { RouteSuccess } from "./route-success";
+import { ToastViewport } from "./action-toast";
 
 export function WorkspaceShell({ title, theme, renderNavigation, topbarActions, children }: {
   title: string;
@@ -33,10 +33,10 @@ export function WorkspaceShell({ title, theme, renderNavigation, topbarActions, 
             {topbarActions && <div className="topbar__meta">{topbarActions}</div>}
           </header>
           <main className="content" id="main-content" tabIndex={-1}>
-            <RouteSuccess />
             <div className="workspace-page" key={pathname}>{children}</div>
           </main>
         </div>
+        <ToastViewport />
       </ActionConfirmationProvider>
     </div>
   );

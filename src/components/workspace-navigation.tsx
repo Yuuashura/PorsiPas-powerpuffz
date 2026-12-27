@@ -11,10 +11,11 @@ const workspaceNavigation = [
   { path: "/persediaan", label: "Persediaan", title: "Persediaan bahan baku", icon: "dashboard", section: "Setup toko" },
   { path: "/laporan", label: "Laporan", title: "Laporan operasional", icon: "production", section: "Evaluasi" },
   { path: "/pengaturan", label: "Pengaturan", title: "Profil bakery", icon: "dashboard", section: "Setup toko" },
+  { path: "/panduan", label: "Panduan", icon: "guide", section: "Bantuan" },
 ];
 
 const desktopSections: WorkspaceMenuSection[] = [{ links: workspaceNavigation }];
-const mobileSections: WorkspaceMenuSection[] = ["Operasional harian", "Setup toko", "Evaluasi"].map((label) => ({
+const mobileSections: WorkspaceMenuSection[] = ["Operasional harian", "Setup toko", "Evaluasi", "Bantuan"].map((label) => ({
   label,
   links: workspaceNavigation.filter(({ section }) => section === label),
 }));

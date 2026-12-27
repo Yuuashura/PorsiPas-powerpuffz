@@ -7,7 +7,7 @@ export function useOperationDay() {
 }
 
 export function useOperationWrite(businessDate: string) {
-  const { send, sending, error } = useJsonAction();
+  const { send, sending } = useJsonAction();
 
   async function save(
     action: "morning" | "sales" | "stockout" | "next" | "forecast" | "production-stage" | "production-close" | "production-draft",
@@ -17,5 +17,5 @@ export function useOperationWrite(businessDate: string) {
     return result !== undefined;
   }
 
-  return { save, sending, error };
+  return { save, sending };
 }

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { restorePortions, takeFifo, validPortions, type BreadLot, type SaleSources } from "../../../../shared/bread-stock";
 import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
 import { useConfirmAction } from "../../../components/action-confirmation";
+import { useToast } from "../../../components/action-toast";
 import { QuantityInput } from "../../../components/quantity-field";
 import { formatDate, formatLocalTime, formatNumber } from "../../../lib/format";
 import { useJsonAction } from "../../../lib/use-json-action";
@@ -33,8 +34,8 @@ function CorrectSale({ sale, lots, endpoint, reload, timezone }: {
   const restored = restorePortions(lots, sale.portions).filter(({ availableUnits }) => availableUnits > 0);
   const [counts, setCounts] = useState(() => new Map(sale.portions.map(({ lotId, units }) => [lotId, units])));
   const confirm = useConfirmAction();
-  const { send, sending, error } = useJsonAction();
-  const [saved, setSaved] = useState(false);
+  const { send, sending } = useJsonAction();
+  const showToast = useToast();
   const portions = [...counts].filter(([, units]) => units > 0).map(([lotId, units]) => ({ lotId, units }));
   const valid = validPortions(restored, portions, sale.units);
   const time = formatLocalTime(sale.recordedAt, timezone);
@@ -50,7 +51,7 @@ function CorrectSale({ sale, lots, endpoint, reload, timezone }: {
           confirmLabel: "Simpan koreksi",
         })) return;
         if (await send(`${endpoint}/${sale.id}`, { portions }, "PUT")) {
-          setSaved(true);
+          showToast("success", "Asal penjualan diperbarui.");
           reload();
         }
       }}>
@@ -58,14 +59,10 @@ function CorrectSale({ sale, lots, endpoint, reload, timezone }: {
           <label className="stacked-field" key={lot.id}>
             {sourceName(lot, timezone)} · {formatNumber(lot.availableUnits)} roti
             <QuantityInput max={Math.min(lot.availableUnits, sale.units, MAX_OPERATION_UNITS)}
-              value={counts.get(lot.id) ?? 0} onChange={(event) => {
-                setSaved(false);
-                setCounts(new Map(counts).set(lot.id, Number(event.target.value)));
-              }} />
+              value={counts.get(lot.id) ?? 0}
+              onChange={(event) => setCounts(new Map(counts).set(lot.id, Number(event.target.value)))} />
           </label>
         ))}
-        {error && <p className="notice notice--error" role="alert">{error}</p>}
-        {saved && !error && <p className="notice notice--success" role="status">Asal penjualan diperbarui.</p>}
         <button type="submit" className="button button--primary" disabled={!valid || sending}>Simpan koreksi asal</button>
       </form>
     </details>

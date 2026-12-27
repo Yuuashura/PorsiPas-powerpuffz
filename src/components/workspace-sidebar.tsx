@@ -38,14 +38,17 @@ function WorkspaceLinks({ sections, variant }: { sections: readonly WorkspaceMen
   );
 }
 
-function WorkspaceAccount({ workspace, onLogout }: { workspace: Workspace; onLogout: () => void }) {
+function WorkspaceAccount({ workspace, onLogout, onLogoutConfirmed }: {
+  workspace: Workspace; onLogout: () => void; onLogoutConfirmed?: () => void;
+}) {
   return (
     <footer className="workspace-account">
       <NavLink className="workspace-account__action" to="/pengaturan" aria-label="Profil bakery">
         <WorkspaceAvatar name={workspace.bakeryName} />
         Profil bakery
       </NavLink>
-      <LogoutButton className="workspace-account__action workspace-account__logout" onLogout={onLogout} />
+      <LogoutButton className="workspace-account__action workspace-account__logout" onLogout={onLogout}
+        onLogoutConfirmed={onLogoutConfirmed} />
     </footer>
   );
 }
@@ -112,7 +115,7 @@ export function WorkspaceSidebar({ workspace, desktopSections, mobileSections, s
           </form>
         </div>
         <WorkspaceLinks sections={mobileSections} variant="drawer" />
-        <WorkspaceAccount workspace={workspace} onLogout={onLogout} />
+        <WorkspaceAccount workspace={workspace} onLogout={onLogout} onLogoutConfirmed={() => menu.current?.close()} />
       </dialog>
     </>
   );

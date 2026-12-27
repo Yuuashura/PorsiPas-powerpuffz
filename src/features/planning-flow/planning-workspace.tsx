@@ -6,6 +6,7 @@ import { PageState } from "../../components/page-state";
 import { getWorkspacePageTitle } from "../../components/workspace-navigation";
 import { WorkspaceSidebar } from "../../components/workspace-sidebar";
 import { WorkspaceShell } from "../../components/workspace-shell";
+import { GuidePage } from "../guide/guide-page";
 import { InventoryPage } from "../inventory/inventory-page";
 import { MaterialCreatePage } from "../inventory/material-setup";
 import { ProfilePage } from "../workspace/profile-page";
@@ -34,19 +35,20 @@ const menuSections = [
     ["/", "Dasbor hari ini"], ...dailySteps.map(({ path, label }) => [path, label]), ["/roti-kering", "Olahan sisa"],
   ] },
   { label: "Evaluasi", links: [["/laporan", "Laporan harian"]] },
+  { label: "Bantuan", links: [["/panduan", "Panduan"]] },
 ];
 
 function PlanningNavigation({ workspace, dashboard, sidebarOpen, onLogout }: {
   workspace: Workspace; dashboard?: DashboardData; sidebarOpen: boolean; onLogout: () => void;
 }) {
-  const [setup, operations, evaluation] = menuSections.map(({ label, links }) => ({
+  const [setup, operations, evaluation, help] = menuSections.map(({ label, links }) => ({
     label,
     links: links.map(([path, name]) => ({ path, label: name, completed: path === "/stok-pagi" && dashboard?.morningConfirmed })),
   }));
 
   return (
-    <WorkspaceSidebar workspace={workspace} sidebarOpen={sidebarOpen} desktopSections={[setup, operations, evaluation]}
-      mobileSections={[operations, setup, evaluation]} onLogout={onLogout} />
+    <WorkspaceSidebar workspace={workspace} sidebarOpen={sidebarOpen} desktopSections={[setup, operations, evaluation, help]}
+      mobileSections={[operations, setup, evaluation, help]} onLogout={onLogout} />
   );
 }
 
@@ -85,6 +87,7 @@ export function PlanningWorkspace({ workspace, onSessionChange, onLogout }: {
         <Route path="/tutup-hari" element={<ClosingPage onSaved={reload} />} />
         <Route path="/roti-kering" element={<ProcessedStockPage onSaved={reload} />} />
         <Route path="/laporan" element={<ReportsPage />} />
+        <Route path="/panduan" element={<GuidePage mode={workspace.operationMode} />} />
         <Route path="*" element={<div className="state-panel"><h1>Halaman tidak ditemukan</h1><Link to="/">Kembali ke dasbor</Link></div>} />
       </Routes>
     </WorkspaceShell>

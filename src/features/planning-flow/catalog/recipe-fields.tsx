@@ -1,8 +1,8 @@
 import type { RecipeLine } from "../../../../shared/catalog";
 import type { PricedMaterial } from "../../../../shared/inventory";
 import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
-import { useState } from "react";
 import { useConfirmAction } from "../../../components/action-confirmation";
+import { useToast } from "../../../components/action-toast";
 import { QuantityInput } from "../../../components/quantity-field";
 import { formatMoney, formatNumber } from "../../../lib/format";
 import { Link } from "react-router-dom";
@@ -12,7 +12,7 @@ export function RecipeFields({ recipe, materials, costPerTrayIdr, costPerBreadId
   change: (recipe: RecipeLine[]) => void;
 }) {
   const confirm = useConfirmAction();
-  const [message, setMessage] = useState("");
+  const showToast = useToast();
   const available = materials.filter(({ code }) => !recipe.some((line) => line.materialCode === code));
 
   async function removeIngredient(index: number) {
@@ -24,7 +24,7 @@ export function RecipeFields({ recipe, materials, costPerTrayIdr, costPerBreadId
       destructive: true,
     })) return;
     change(recipe.filter((_item, position) => index !== position));
-    setMessage("Baris bahan dihapus dari formulir. Simpan produk untuk menerapkan perubahan.");
+    showToast("info", "Baris bahan dihapus dari formulir. Pilih Simpan produk untuk menyimpan perubahan.");
   }
 
   return (
@@ -58,7 +58,6 @@ export function RecipeFields({ recipe, materials, costPerTrayIdr, costPerBreadId
           </li>
         ))}
       </ul>}
-      {message && <p className="notice notice--success" role="status">{message}</p>}
       <div className="catalog-filters">
         <button className="button button--outline" type="button"
           disabled={!available.length || recipe.some(({ materialCode }) => !materialCode) || recipe.length >= 40}
