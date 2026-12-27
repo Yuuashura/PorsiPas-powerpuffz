@@ -142,7 +142,7 @@ export function ForecastPage({ onSaved }: { onSaved: () => void }) {
   return (
     <>
       <header className="page-heading">
-        <div><h1>Perkiraan permintaan</h1><p>Gunakan tujuh catatan operasional terbaru untuk setiap produk.</p></div>
+        <div><h1>Perkiraan permintaan</h1><p>Taksir jumlah roti yang diminta pelanggan hari ini dari tujuh catatan operasional terbaru.</p></div>
       </header>
       {error || data === undefined ? <PageState error={error} retry={reload} /> : data && product ? (
         <div className="operation-flow">

@@ -8,7 +8,7 @@ import { useApiData } from "../../lib/api";
 import { formatLocalTime, formatMoney, formatNumber } from "../../lib/format";
 import { notifyMaterialStockChange } from "../../lib/material-stock-change";
 import { StockAdjustmentForm } from "./stock-adjustment-form";
-import { MaterialPriceForm, NewMaterialForm } from "./material-setup";
+import { MaterialPriceForm } from "./material-setup";
 
 function MaterialList({ materials, selected, choose, planning }: {
   materials: MaterialStock[]; selected: string; choose: (code: string) => void; planning: boolean;
@@ -87,7 +87,6 @@ function InventoryWorkspace({ data, reload, timezone, planning }: {
         {material && <StockAdjustmentForm key={material.code} material={material} reload={reload} onSaved={saved} />}
       </div>
       {planning && material && <MaterialPriceForm key={material.code} material={material} onSaved={saved} />}
-      <NewMaterialForm planning={planning} defaultOpen={!material} onSaved={saved} />
       <AdjustmentHistory movements={data.movements} timezone={timezone} />
       <div className="closing-footer operation-footer">
         <Link className="button button--outline" to="/produk">Lihat katalog</Link>
@@ -103,7 +102,8 @@ export function InventoryPage({ timezone, planning = false }: { timezone: string
   const { data: inventory, error, reload } = useApiData<InventoryData>("/api/inventory");
   return (
     <>
-      <PageHeading title="Persediaan bahan baku" description="Catat bahan dari gudang pusat dan koreksi hitungan stok fisik." />
+      <PageHeading title="Persediaan bahan baku" description="Catat bahan dari gudang pusat dan koreksi hitungan stok fisik."
+        actions={<Link className="button button--primary" to="/persediaan/tambah">Tambah bahan baku</Link>} />
       {error || !inventory ? <PageState error={error} retry={reload} /> : (
         <InventoryWorkspace data={inventory} reload={reload} timezone={timezone} planning={planning} />
       )}

@@ -15,9 +15,14 @@
   @media (width > 780px) {
     .app-shell { transition: grid-template-columns var(--drawer-motion); }
     .sidebar { transition: transform var(--drawer-motion); }
-    .sidebar > .navigation::before,
+    .sidebar > .navigation { --sidebar-slide: 220ms cubic-bezier(0.25, 0.8, 0.3, 1); }
+    .sidebar > .navigation::before { transition: inset var(--sidebar-slide); }
     .sidebar > .navigation::after {
-      transition: inset 220ms cubic-bezier(0.25, 0.8, 0.3, 1), opacity 150ms ease-out;
+      --sidebar-hover-fade: 150ms;
+      transition: opacity var(--sidebar-hover-fade) ease-out, inset 0s var(--sidebar-hover-fade);
+    }
+    .sidebar > .navigation:has(a:hover:not([aria-current="page"]))::after {
+      transition: opacity var(--sidebar-hover-fade) ease-out, inset var(--sidebar-slide);
     }
   }
 

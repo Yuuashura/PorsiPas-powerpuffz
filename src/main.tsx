@@ -13,6 +13,7 @@ import { ProductPage } from "./features/catalog/product-page";
 import { Dashboard } from "./features/dashboard/dashboard";
 import { DryingPage } from "./features/drying/drying-page";
 import { InventoryPage } from "./features/inventory/inventory-page";
+import { MaterialCreatePage } from "./features/inventory/material-setup";
 import { PlanningWorkspace } from "./features/planning-flow/planning-workspace";
 import { ProductionPage } from "./features/production/production-page";
 import { ReportsPage } from "./features/reports/reports-page";
@@ -42,6 +43,7 @@ function WorkspaceApp({ workspace, onSessionChange, onLogout }: {
         <Route path="/" element={availableDashboard ? <Dashboard data={availableDashboard} /> : dashboardPageState} />
         <Route path="/roti-kering" element={<DryingPage onSaved={reloadDashboard} />} />
         <Route path="/persediaan" element={<InventoryPage timezone={workspace.timezone} />} />
+        <Route path="/persediaan/tambah" element={<MaterialCreatePage onSaved={reloadDashboard} />} />
         <Route path="/produk" element={<CatalogPage />} />
         <Route path="/produk/tambah" element={<ProductPage onSaved={reloadDashboard} />} />
         <Route path="/produk/:code" element={<ProductPage onSaved={reloadDashboard} />} />

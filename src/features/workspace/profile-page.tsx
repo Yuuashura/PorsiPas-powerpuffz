@@ -43,8 +43,12 @@ function ProfileForm({ profile, onSaved, planning }: { profile: BakeryProfile; o
         <label className="stacked-field">Jam buka<input name="opening" type="time" required defaultValue={profile.openingTime} /></label>
         <label className="stacked-field">Jam tutup<input name="closing" type="time" required defaultValue={profile.closingTime} /></label>
       </div>
-      {planning && <QuantityField label="Kapasitas harian oven (loyang)" name="capacity" min={1} max={10_000}
-        defaultValue={profile.trayCapacity ?? undefined} />}
+      {planning && <>
+        <QuantityField label="Kapasitas oven per hari (loyang)" name="capacity" min={1} max={10_000}
+          defaultValue={profile.trayCapacity ?? undefined} aria-describedby="oven-capacity-help" />
+        <p id="oven-capacity-help" className="muted">Total loyang yang bisa dipanggang untuk semua produk dalam sehari.
+          Jika oven memuat 4 loyang dan dipakai 3 kali, isi 12.</p>
+      </>}
       {error && <p className="notice notice--error" role="alert">{error}</p>}
       {message && !error && <p className="notice notice--success" role="status">{message}</p>}
       <button className="button button--primary" type="submit" disabled={sending}>Simpan profil</button>

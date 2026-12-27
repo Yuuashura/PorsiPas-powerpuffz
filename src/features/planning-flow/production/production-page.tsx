@@ -134,7 +134,7 @@ export function ProductionPage({ onSaved }: { onSaved: () => void }) {
   const code = search.get("produk");
   return (
     <>
-      <header className="page-heading"><div><h1>Konfirmasi produksi</h1>
+      <header className="page-heading"><div><h1>Catat hasil produksi</h1>
         <p>Catat tambahan hasil per tahap. Roti yang dikonfirmasi langsung siap dijual.</p>
       </div></header>
       {error || data === undefined ? <PageState error={error} retry={reload} /> : data ? (

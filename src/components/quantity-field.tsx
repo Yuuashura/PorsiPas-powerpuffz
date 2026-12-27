@@ -57,7 +57,7 @@ export function QuantityInput({ min = 0, max, value, defaultValue, onChange, onB
   );
 }
 
-type QuantityFieldProps = Pick<QuantityInputProps, "aria-label" | "name" | "value" | "defaultValue" | "onChange" | "min" | "max"> & {
+type QuantityFieldProps = Pick<QuantityInputProps, "aria-label" | "aria-describedby" | "name" | "value" | "defaultValue" | "onChange" | "min" | "max"> & {
   label: ReactNode;
 };
 

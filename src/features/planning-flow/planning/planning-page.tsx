@@ -192,8 +192,8 @@ export function PlanningPage({ onSaved, pending, onInventoryVisit, clearPending 
   const productCode = search.get("produk");
   return (
     <>
-      <header className="page-heading"><div><h1>Rencana produksi</h1>
-        <p>Bandingkan jumlah loyang dan dampaknya terhadap pemenuhan permintaan.</p>
+      <header className="page-heading"><div><h1>Rencana produksi hari ini</h1>
+        <p>Pilih jumlah loyang tambahan berdasarkan perkiraan permintaan, stok siap jual, dan bahan yang tersedia.</p>
       </div></header>
       {error || data === undefined ? <PageState error={error} retry={reload} /> : data?.products.length ? (
         <PlanEditor key={`${data.businessDate}-${productCode}`} day={data} productCode={productCode}

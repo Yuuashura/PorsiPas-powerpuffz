@@ -489,6 +489,14 @@ body:has(.workspace-menu-drawer[open]) { overflow: hidden; }
 .stock-badge { display: inline-block; padding: 4px 9px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 13px; }
 .stock-badge--empty { color: #754318; background: #fff0da; }
 .two-column-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(285px, 1fr); gap: 20px; align-items: start; }
+@media (width > 780px) {
+  .product-setup-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+.product-form-photo { display: grid; grid-template-columns: minmax(0, 7rem) minmax(0, 1fr); align-items: center; gap: 12px; }
+@media (max-width: 460px) {
+  .product-form-photo { grid-template-columns: minmax(0, 1fr); }
+  .product-form-photo .product-photo { max-width: 7rem; }
+}
 .two-column-layout .panel > p { margin: 10px 0 0; font-size: 14px; }
 .selection-button { position: relative; width: 100%; min-height: 44px; border-radius: 6px; text-align: left; }
 .selection-button[aria-pressed="true"] { color: var(--ink); }

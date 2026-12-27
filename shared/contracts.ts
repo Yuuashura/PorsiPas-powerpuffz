@@ -22,6 +22,7 @@ export type DashboardData = {
   products: PlannedProduct[];
   processedProducts: ProcessedStock[];
   setup: { trayCapacity: number | null; hasMaterials: boolean; hasRecipes: boolean };
+  workflow: { hasForecast: boolean; needsPlanning: boolean; remainingTrays: number };
   morningUnits: number;
   morningConfirmed: boolean;
   soldUnits: number;

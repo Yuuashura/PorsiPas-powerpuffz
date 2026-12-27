@@ -6,6 +6,7 @@ import {
 } from "../../../../shared/closing";
 import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
 import { useConfirmAction } from "../../../components/action-confirmation";
+import { PageHeading } from "../../../components/page-heading";
 import { PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
 import { QuantityInput } from "../../../components/quantity-field";
@@ -134,7 +135,7 @@ function ProcessingTargets({ day, allocations, selectedTargets, onChange }: {
   );
 }
 
-function ClosingForm({ day, reload, onNextDay }: { day: ClosingData; reload: () => void; onNextDay: () => void }) {
+function ClosingForm({ day, reload, onSaved }: { day: ClosingData; reload: () => void; onSaved: () => void }) {
   const navigate = useNavigate();
   const confirm = useConfirmAction();
   const [allocations, setAllocations] = useState<Record<string, Allocation>>(() =>
@@ -173,6 +174,7 @@ function ClosingForm({ day, reload, onNextDay }: { day: ClosingData; reload: () 
       })),
     });
     if (!result) return;
+    onSaved();
     if (result.processedUnits > 0) {
       navigate(dryingPath, { state: { successMessage: "Hari berhasil ditutup. Sisa roti sudah masuk antrean olahan." } });
     } else reload();
@@ -226,13 +228,19 @@ function ClosingForm({ day, reload, onNextDay }: { day: ClosingData; reload: () 
           <button className="text-action" type="button" onClick={() => { clearError(); reload(); }}>Muat ulang data</button>
         </div>}
         <div className="closing-footer">
-          <Link className="button button--outline" to="/penjualan">Kembali ke penjualan</Link>
-          {day.closed ? needsProcessing && <Link className="button button--primary" to={dryingPath}>Buka pengolahan</Link> : (
-            <button className="button button--primary" type="submit" disabled={!ready || sending}>
-              {sending ? "Menyimpan…" : needsProcessing ? "Simpan dan buka pengolahan" : "Simpan dan tutup hari"}
-            </button>
+          {day.closed ? (
+            <>
+              {needsProcessing && <Link className="button button--outline" to={dryingPath}>Buka olahan sisa</Link>}
+              <NextDayButton date={day.businessDate} onNextDay={onSaved} />
+            </>
+          ) : (
+            <>
+              <Link className="button button--outline" to="/penjualan">Kembali ke penjualan</Link>
+              <button className="button button--primary" type="submit" disabled={!ready || sending}>
+                {sending ? "Menyimpan…" : needsProcessing ? "Tutup hari dan buka olahan" : "Simpan dan tutup hari"}
+              </button>
+            </>
           )}
-          {day.closed && <NextDayButton date={day.businessDate} onNextDay={onNextDay} />}
         </div>
       </form>
     </>
@@ -260,16 +268,15 @@ function NextDayButton({ date, onNextDay }: { date: string; onNextDay: () => voi
   );
 }
 
-export function ClosingPage({ onNextDay }: { onNextDay: () => void }) {
+export function ClosingPage({ onSaved }: { onSaved: () => void }) {
   const { data, error, reload } = useApiData<ClosingData | null>("/api/closing");
   return (
     <>
-      <header className="page-heading closing-heading">
-        <div>
-          <h1>Tutup hari</h1>
-          <p>Cocokkan sisa fisik dan tentukan perlakuan untuk masing-masing produk.</p>
-        </div>
-      </header>
+      <PageHeading title="Tutup hari" description={data?.closed ? "Hari sudah ditutup. Hasil pemilahan sudah tersimpan."
+        : "Cocokkan hitungan sisa roti. Pilih jumlah yang disimpan, diolah, dialihkan, atau dibuang."}
+        actions={data?.closed && <Link className="button button--primary" to={`/laporan?tanggal=${data.businessDate}`}>
+          Lihat laporan hari ini
+        </Link>} />
       {error || data === undefined ? <PageState error={error} retry={reload} /> : !data ? (
         <p className="state-panel">Belum ada data operasional untuk ditutup.</p>
       ) : !data.closed && data.items.some((item) => !item.morningConfirmed) ? (
@@ -278,7 +285,7 @@ export function ClosingPage({ onNextDay }: { onNextDay: () => void }) {
           <Link className="button button--primary" to="/stok-pagi">Periksa stok pagi</Link>
         </div>
       ) : (
-        <ClosingForm key={`${data.businessDate}-${data.closed}`} day={data} reload={reload} onNextDay={onNextDay} />
+        <ClosingForm key={`${data.businessDate}-${data.closed}`} day={data} reload={reload} onSaved={onSaved} />
       )}
     </>
   );

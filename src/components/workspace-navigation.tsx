@@ -22,6 +22,7 @@ const mobileSections: WorkspaceMenuSection[] = ["Operasional harian", "Setup tok
 export function getWorkspacePageTitle(pathname: string) {
   const navigationItem = workspaceNavigation.find(({ path }) => path === pathname);
   if (navigationItem) return navigationItem.title ?? navigationItem.label;
+  if (pathname === "/persediaan/tambah") return "Tambah bahan baku";
   if (pathname === "/produk/tambah") return "Tambah produk";
   if (pathname.startsWith("/produk/")) return "Detail produk";
   return "Halaman tidak ditemukan";

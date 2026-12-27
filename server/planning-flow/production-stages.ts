@@ -8,7 +8,7 @@ import { ensureLegacyLot, readBreadLots } from "./bread-stock";
 import { readForecasts } from "./forecast";
 import { readOperationDay } from "./operations";
 
-async function readPlans(database: Pool | PoolClient, bakeryId: string, date: string) {
+export async function readProductionPlans(database: Pool | PoolClient, bakeryId: string, date: string) {
   const { rows } = await database.query<ProductionPlan>(
     `SELECT plan.product_code AS "productCode", plan.planned_trays AS "plannedTrays",
             plan.closed_at IS NOT NULL AS closed,
@@ -37,7 +37,7 @@ const recipeSelection = `SELECT m.code, m.name, m.stock_grams AS "stockGrams",
 export async function readProduction(database: Pool | PoolClient, bakeryId: string, date?: string): Promise<ProductionDay | null> {
   const day = await readOperationDay(database, bakeryId, date);
   if (!day) return null;
-  const plans = await readPlans(database, bakeryId, day.businessDate);
+  const plans = await readProductionPlans(database, bakeryId, day.businessDate);
   const recipes = await database.query<RecipeMaterial & { productCode: string }>(
     `${recipeSelection} ORDER BY m.code`, [bakeryId],
   );
@@ -142,7 +142,7 @@ export function confirmProductionStage(pool: Pool, bakeryId: string, date: strin
 
     const day = await readOperationDay(client, bakeryId, date);
     const product = day?.products.find(({ code }) => code === stage.productCode);
-    const plans = await readPlans(client, bakeryId, date);
+    const plans = await readProductionPlans(client, bakeryId, date);
     const plan = plans.find(({ productCode }) => productCode === stage.productCode);
     if (!product || !plan) return dayError(404, "Rencana produksi tidak ditemukan.");
     if (!product.morningConfirmed) return dayError(409, "Konfirmasi stok pagi sebelum mencatat produksi.");
