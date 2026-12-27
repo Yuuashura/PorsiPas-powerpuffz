@@ -1,12 +1,11 @@
 import type { Pool, PoolClient } from "pg";
 import {
-  allocatedUnits, closingActions, isClosingAllocation, summarizeClosing,
-  type ClosingData, type ClosingItem, type ClosingSelection,
+  closingActions, estimateWasteCostIdr, evaluateClosingItem, isClosingAllocation, processingTargetCode, totalAllocations,
+  type ClosingData, type ClosingItem, type ClosingRow, type ClosingSelection,
 } from "../../shared/closing";
 import { dayError, withLockedDay } from "./day-transaction";
 import { readBreadLots, settleBreadLots } from "./bread-stock";
 import { queueProcessedBatches, readProcessedProducts } from "./olahan";
-import { catalogCode } from "../../shared/catalog";
 
 export function parseClosingSelections(value: unknown): ClosingSelection[] | null {
   if (!Array.isArray(value) || value.length === 0) return null;
@@ -16,11 +15,10 @@ export function parseClosingSelections(value: unknown): ClosingSelection[] | nul
   for (const item of value) {
     const code: unknown = item?.productCode;
     const allocation: unknown = item?.allocation;
-    const targetCode: unknown = item?.targetCode;
     if (typeof code !== "string" || !code || productCodes.has(code) || !isClosingAllocation(allocation)) return null;
-    const target = typeof targetCode === "string" && catalogCode.test(targetCode) ? targetCode : null;
-    if (allocation.processed > 0 && target === null) return null;
-    selections.push({ productCode: code, allocation, targetCode: allocation.processed > 0 ? target : null });
+    const targetCode = processingTargetCode(allocation.processed, item.targetCode);
+    if (targetCode === undefined) return null;
+    selections.push({ productCode: code, allocation, targetCode });
     productCodes.add(code);
   }
   return selections;
@@ -74,41 +72,55 @@ export async function readClosing(
   return { businessDate: date, closed, wasteCostIdr, items, targets, materialUsage };
 }
 
+function matchClosingItems(day: ClosingData, selections: ClosingSelection[]) {
+  if (day.items.length !== selections.length) return null;
+  const byCode = new Map(selections.map((choice) => [choice.productCode, choice]));
+  const rows = [];
+  for (const item of day.items) {
+    const choice = byCode.get(item.product.code);
+    if (!choice) return null;
+    rows.push(evaluateClosingItem(item, choice, day.targets));
+  }
+  return rows;
+}
+
+function validateOpenClosing(rows: ClosingRow[]) {
+  if (rows.some((row) => !row.morningConfirmed)) {
+    return dayError(409, "Konfirmasi stok pagi sebelum menutup hari.");
+  }
+  const invalid = rows.find(({ unallocatedUnits }) => unallocatedUnits !== 0);
+  if (invalid) return dayError(400, `Pemilahan ${invalid.product.name} harus berjumlah ${invalid.remainingUnits} roti.`);
+  if (rows.some(({ needsTarget }) => needsTarget)) {
+    return dayError(400, "Pilih produk tujuan dari katalog olahan bakery ini.");
+  }
+  if (rows.some(({ lots, remainingUnits }) => lots?.reduce((sum, lot) => sum + lot.availableUnits, 0) !== remainingUnits)) {
+    return dayError(409, "Jumlah asal stok tidak sesuai stok harian. Muat ulang sebelum tutup hari.");
+  }
+}
+
 async function recordClosing(
   client: PoolClient, bakeryId: string, businessDate: string, selections: ClosingSelection[],
 ) {
   const day = await readClosing(client, bakeryId, businessDate);
-  if (!day) return { status: 404, message: "Belum ada data operasional untuk tanggal ini." };
+  if (!day) return dayError(404, "Belum ada data operasional untuk tanggal ini.");
 
-  const allocations = Object.fromEntries(selections.map(({ productCode, allocation }) => [productCode, allocation]));
-  if (day.items.length !== selections.length || day.items.some(({ product }) => !Object.hasOwn(allocations, product.code))) {
-    return { status: 400, message: "Daftar produk berubah. Muat ulang sebelum menyimpan." };
-  }
-  const { units, wasteCostIdr } = summarizeClosing(day.items, allocations);
+  const rows = matchClosingItems(day, selections);
+  if (!rows) return dayError(400, "Daftar produk berubah. Muat ulang sebelum menyimpan.");
+  const units = totalAllocations(rows);
   const result = { status: 200, processedUnits: units.processed };
   if (day.closed) {
-    const unchanged = day.items.every(({ product, allocation, targetCode }) =>
-      closingActions.every(({ key }) => allocation?.[key] === allocations[product.code][key])
-      && (targetCode ?? null)
-         === (selections.find((selection) => selection.productCode === product.code)?.targetCode ?? null));
-    return unchanged ? result : { status: 409, message: "Hari sudah ditutup. Muat ulang untuk melihat pemilahan tersimpan." };
-  }
-  if (day.items.some((item) => !item.morningConfirmed)) {
-    return dayError(409, "Konfirmasi stok pagi sebelum menutup hari.");
+    const unchanged = day.items.every(({ allocation, targetCode }, index) =>
+      closingActions.every(({ key }) => allocation?.[key] === rows[index].allocation[key])
+      && targetCode === rows[index].targetCode);
+    return unchanged ? result : dayError(409, "Hari sudah ditutup. Muat ulang untuk melihat pemilahan tersimpan.");
   }
 
-  const invalid = day.items.find(({ product, remainingUnits }) => allocatedUnits(allocations[product.code]) !== remainingUnits);
-  if (invalid) return { status: 400, message: `Pemilahan ${invalid.product.name} harus berjumlah ${invalid.remainingUnits} roti.` };
-  if (selections.some(({ targetCode }) => targetCode !== null && !day.targets.some(({ code }) => code === targetCode))) {
-    return dayError(400, "Pilih produk tujuan dari katalog olahan bakery ini.");
-  }
+  const error = validateOpenClosing(rows);
+  if (error) return error;
 
-  if (day.items.some(({ lots, remainingUnits }) => lots?.reduce((sum, lot) => sum + lot.availableUnits, 0) !== remainingUnits)) {
-    return dayError(409, "Jumlah asal stok tidak sesuai stok harian. Muat ulang sebelum tutup hari.");
-  }
-  for (const { product, lots } of day.items) {
+  const wasteCostIdr = estimateWasteCostIdr(rows);
+  for (const { product, lots, allocation } of rows) {
     const productCode = product.code;
-    const allocation = allocations[productCode];
     const { stored, processed, redirected, discarded } = allocation;
     await settleBreadLots(client, bakeryId, businessDate, productCode, allocation, lots ?? []);
     await client.query(

@@ -1,3 +1,4 @@
+import { catalogCode } from "./catalog";
 import type { Product } from "./contracts";
 import { takeFifo, type BreadLot } from "./bread-stock";
 import type { ProcessedStock } from "./processed-stock";
@@ -34,7 +35,8 @@ export type ClosingData = {
   materialUsage: { code: string; name: string; grams: number }[];
 };
 
-export type ClosingSelection = { productCode: string; allocation: Allocation; targetCode: string | null };
+export type ClosingChoice = { allocation: Allocation; targetCode: string | null };
+export type ClosingSelection = ClosingChoice & { productCode: string };
 
 export function emptyAllocation(): Allocation {
   return { stored: 0, processed: 0, redirected: 0, discarded: 0 };
@@ -64,17 +66,37 @@ function estimateDiscardedCost({ lots, unitCostIdr }: ClosingItem, discardedUnit
   return countedUnits === discardedUnits ? costIdr : null;
 }
 
-export function summarizeClosing(items: ClosingItem[], allocations: Record<string, Allocation>) {
+// Null means no processing. Undefined rejects a missing or malformed destination before any write.
+export function processingTargetCode(processedUnits: number, targetCode: unknown): string | null | undefined {
+  if (processedUnits === 0) return null;
+  return typeof targetCode === "string" && catalogCode.test(targetCode) ? targetCode : undefined;
+}
+
+export function evaluateClosingItem(item: ClosingItem, choice: ClosingChoice, targets: ProcessedStock[]) {
+  const { allocation } = choice;
+  const targetCode = processingTargetCode(allocation.processed, choice.targetCode);
+  const unallocatedUnits = item.remainingUnits - allocatedUnits(allocation);
+  const needsTarget = allocation.processed > 0 && !targets.some(({ code }) => code === targetCode);
+  return { ...item, allocation, targetCode: targetCode ?? null, unallocatedUnits, needsTarget };
+}
+
+export type ClosingRow = ReturnType<typeof evaluateClosingItem>;
+
+export function totalAllocations(rows: Pick<ClosingItem, "allocation">[]) {
   const units = emptyAllocation();
-  let wasteCostIdr: number | null = 0;
-
-  for (const item of items) {
-    const allocation = allocations[item.product.code];
+  for (const { allocation } of rows) {
+    if (!allocation) continue;
     for (const { key } of closingActions) units[key] += allocation[key];
-    if (wasteCostIdr === null) continue;
-    const productWasteCostIdr = estimateDiscardedCost(item, allocation.discarded);
-    wasteCostIdr = productWasteCostIdr === null ? null : wasteCostIdr + productWasteCostIdr;
   }
+  return units;
+}
 
-  return { units, wasteCostIdr };
+export function estimateWasteCostIdr(items: (ClosingItem & ClosingChoice)[]) {
+  let wasteCostIdr = 0;
+  for (const item of items) {
+    const costIdr = estimateDiscardedCost(item, item.allocation.discarded);
+    if (costIdr === null) return null;
+    wasteCostIdr += costIdr;
+  }
+  return wasteCostIdr;
 }

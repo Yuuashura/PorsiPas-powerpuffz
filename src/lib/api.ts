@@ -12,25 +12,27 @@ export async function apiRequest<T>(url: string, init?: RequestInit): Promise<T>
 
 export function useApiData<T>(url: string) {
   const [data, setData] = useState<T>();
-  const [error, setError] = useState("");
+  const [status, setStatus] = useState({ error: "", reloading: false });
   const [version, setVersion] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     apiRequest<T>(url, { signal: controller.signal })
       .then((result) => {
-        if (!controller.signal.aborted) setData(result);
+        if (controller.signal.aborted) return;
+        setData(result);
+        setStatus({ error: "", reloading: false });
       })
       .catch((error: Error) => {
-        if (!controller.signal.aborted) setError(error.message);
+        if (!controller.signal.aborted) setStatus({ error: error.message, reloading: false });
       });
     return () => controller.abort();
   }, [url, version]);
 
   const reload = useCallback(() => {
-    setError("");
+    setStatus({ error: "", reloading: true });
     setVersion((previous) => previous + 1);
   }, []);
 
-  return { data, setData, error, reload };
+  return { data, setData, ...status, reload };
 }

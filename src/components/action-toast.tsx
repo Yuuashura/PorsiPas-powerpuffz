@@ -3,7 +3,7 @@ import "./action-toast.css";
 
 type ToastTone = "success" | "error" | "warning" | "info";
 type ToastMessage = { id: number; tone: ToastTone; text: string };
-type ShowToast = (tone: ToastTone, text: string) => void;
+type ShowToast = (tone: ToastTone, text: string) => { dismiss: () => void };
 type ToastContextValue = {
   toast: ToastMessage | null;
   showToast: ShowToast;
@@ -33,14 +33,15 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const lastToastId = useRef(0);
 
-  const showToast: ShowToast = useCallback((tone, text) => {
-    lastToastId.current += 1;
-    setToast({ id: lastToastId.current, tone, text });
-  }, []);
-
   const dismissToast = useCallback((id: number) => {
     setToast((current) => current?.id === id ? null : current);
   }, []);
+
+  const showToast: ShowToast = useCallback((tone, text) => {
+    const id = ++lastToastId.current;
+    setToast({ id, tone, text });
+    return { dismiss: () => dismissToast(id) };
+  }, [dismissToast]);
 
   return (
     <ToastContext.Provider value={{ toast, showToast, dismissToast }}>
