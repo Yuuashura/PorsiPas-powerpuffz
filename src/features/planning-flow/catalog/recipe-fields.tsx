@@ -1,4 +1,4 @@
-import type { RecipeLine } from "../../../../shared/catalog";
+import { MAX_RECIPE_LINES, type RecipeLine } from "../../../../shared/catalog";
 import type { PricedMaterial } from "../../../../shared/inventory";
 import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
 import { useConfirmAction } from "../../../components/action-confirmation";
@@ -60,7 +60,7 @@ export function RecipeFields({ recipe, materials, costPerTrayIdr, costPerBreadId
       </ul>}
       <div className="catalog-filters">
         <button className="button button--outline" type="button"
-          disabled={!available.length || recipe.some(({ materialCode }) => !materialCode) || recipe.length >= 40}
+          disabled={!available.length || recipe.some(({ materialCode }) => !materialCode) || recipe.length >= MAX_RECIPE_LINES}
           onClick={() => change([...recipe, { materialCode: "", gramsPerTray: 0 }])}>Tambah baris bahan</button>
         <Link className="button button--outline" to="/persediaan">Buka persediaan</Link>
       </div>

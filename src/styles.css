@@ -399,6 +399,9 @@ body:has(.workspace-menu-drawer[open]) { overflow: hidden; }
 .daily-production h2 { margin-bottom: 15px; }
 .product-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .bread-chart { position: relative; width: 100%; min-width: 0; height: clamp(12rem, 24vw, 16rem); }
+.bread-chart > canvas {
+  max-width: 100%;
+}
 .bread-chart--horizontal { height: 12rem; }
 .bread-chart[role="status"] { display: grid; place-items: center; }
 .product-card {

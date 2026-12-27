@@ -8,8 +8,7 @@ export function parsePortions(input: unknown): LotPortion[] | null {
   if (!Array.isArray(input) || input.length > 100) return null;
   const portions: LotPortion[] = [];
   for (const entry of input) {
-    const lotId: unknown = entry?.lotId;
-    const units: unknown = entry?.units;
+    const { lotId, units }: Partial<LotPortion> = entry ?? {};
     if (typeof lotId !== "string" || !lotId || lotId.length > 80 || !isOperationCount(units) || !units) return null;
     portions.push({ lotId, units });
   }

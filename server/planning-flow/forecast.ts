@@ -61,19 +61,23 @@ export async function readForecasts(
   return { businessDate, closed, products };
 }
 
+function parseDemandRecord(row: Partial<DemandRecord> | null): DemandRecord | null {
+  if (!row) return null;
+  const { businessDate, soldUnits, stockout, unmetUnits } = row;
+  if (!isBusinessDate(businessDate) || !isRecordedUnitCount(soldUnits) || typeof stockout !== "boolean") return null;
+  if (unmetUnits !== null && (!stockout || !isRecordedUnitCount(unmetUnits))) return null;
+  return { businessDate, soldUnits, stockout, unmetUnits };
+}
+
 export function parseImportedHistory(input: unknown): DemandRecord[] | null {
   if (!Array.isArray(input) || !input.length || input.length > FORECAST_HISTORY_DAYS) return null;
   const dates = new Set<string>();
   const history: DemandRecord[] = [];
   for (const row of input) {
-    const businessDate: unknown = row?.businessDate;
-    const soldUnits: unknown = row?.soldUnits;
-    const stockout: unknown = row?.stockout;
-    const unmetUnits: unknown = row?.unmetUnits;
-    if (!isBusinessDate(businessDate) || dates.has(businessDate) || !isRecordedUnitCount(soldUnits)
-      || typeof stockout !== "boolean" || (unmetUnits !== null && (!stockout || !isRecordedUnitCount(unmetUnits)))) return null;
-    dates.add(businessDate);
-    history.push({ businessDate, soldUnits, stockout, unmetUnits: unmetUnits as number | null });
+    const record = parseDemandRecord(row);
+    if (!record || dates.has(record.businessDate)) return null;
+    dates.add(record.businessDate);
+    history.push(record);
   }
   return history;
 }

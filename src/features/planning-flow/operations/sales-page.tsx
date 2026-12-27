@@ -129,7 +129,24 @@ function StockTable({ day, selectedCode, select }: {
   );
 }
 
-function SelectedSale({ day, product, refresh, timezone }: { day: OperationDay; product: DayProduct; refresh: () => void; timezone: string }) {
+type SelectedSaleProps = { day: OperationDay; product: DayProduct; refresh: () => void; timezone: string };
+
+function SelectedSale(props: SelectedSaleProps) {
+  const { day, product } = props;
+  return (
+    <section className="panel" aria-label="Pencatatan penjualan">
+      {day.closed ? <p className="notice">Hari sudah ditutup.</p> : !product.morningConfirmed ? (
+        <div className="notice">
+          <h2>Konfirmasi stok pagi dulu</h2>
+          <p>Penjualan dibuka setelah stok produk diperiksa.</p>
+          <Link to="/stok-pagi">Periksa stok pagi</Link>
+        </div>
+      ) : <ActiveSale {...props} />}
+    </section>
+  );
+}
+
+function ActiveSale({ day, product, refresh, timezone }: SelectedSaleProps) {
   const showToast = useToast();
   const [editingStockout, setEditingStockout] = useState(false);
   const endpoint = `/api/operation-days/${day.businessDate}/sale-sources/${encodeURIComponent(product.code)}`;
@@ -142,24 +159,18 @@ function SelectedSale({ day, product, refresh, timezone }: { day: OperationDay; 
   }
 
   return (
-    <section className="panel" aria-label="Pencatatan penjualan">
-      {day.closed ? <p className="notice">Hari sudah ditutup.</p> : !product.morningConfirmed ? (
-        <div className="notice">
-          <h2>Konfirmasi stok pagi dulu</h2>
-          <p>Penjualan dibuka setelah stok produk diperiksa.</p>
-          <Link to="/stok-pagi">Periksa stok pagi</Link>
-        </div>
-      ) : product.availableUnits === 0 || editingStockout ? (
+    <>
+      {product.availableUnits === 0 || editingStockout ? (
         <StockoutEditor date={day.businessDate} product={product} onSaved={saved} />
       ) : <SaleEditor date={day.businessDate} product={product} onSaved={saved} lots={data?.lots ?? []} timezone={timezone} />}
-      {!day.closed && product.availableUnits > 0 && product.stockout && (
+      {product.availableUnits > 0 && product.stockout && (
         <button type="button" className="text-action" onClick={() => setEditingStockout(!editingStockout)}>
           {editingStockout ? "Kembali ke pencatatan penjualan" : "Perbarui permintaan yang belum terpenuhi"}
         </button>
       )}
-      {!day.closed && data && <SaleCorrections data={data} endpoint={endpoint} reload={reload} timezone={timezone} />}
+      {data && <SaleCorrections data={data} endpoint={endpoint} reload={reload} timezone={timezone} />}
       {error && <p className="notice notice--error" role="alert">{error}</p>}
-    </section>
+    </>
   );
 }
 

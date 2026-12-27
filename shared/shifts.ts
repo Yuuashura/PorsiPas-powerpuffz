@@ -8,7 +8,7 @@ export function isRecordedUnitCount(value: unknown): value is number {
 }
 
 export type ShiftEnding = "handover" | "closing";
-export type StockCount = { physicalUnits: number; dryingUnits: number };
+type StockCount = { physicalUnits: number; dryingUnits: number };
 export type ShiftStock = StockCount & { productCode: string };
 export type MaterialUse = { materialCode: string; usedGrams: number };
 export type ShiftSubmission = {
@@ -25,7 +25,7 @@ export type ShiftInfo = {
   ending: ShiftEnding | null;
   revision: number;
 };
-export type CountedStock = { physicalUnits: number; carriedUnits: number };
+type CountedStock = { physicalUnits: number; carriedUnits: number };
 
 export function getCarriedStockUnits(physicalUnits: number, dryingUnits: number) {
   return physicalUnits - dryingUnits;

@@ -27,17 +27,28 @@ function ClosePlan({ product, date, remaining, onSaved }: {
   }
 
   return (
+    <button type="button" className="button button--outline" disabled={sending} onClick={closePlan}>
+      {sending ? "Menutup rencana…" : "Tutup rencana"}
+    </button>
+  );
+}
+
+type EditorProps = {
+  day: ProductionDay; product: ProductionProduct; onSaved: (message: string) => void;
+};
+
+function ActivePlanControls({ product, day, onSaved, balance }: EditorProps & { balance: ReturnType<typeof productionBalance> }) {
+  return (
     <>
-      <button type="button" className="button button--outline" disabled={sending} onClick={closePlan}>
-        {sending ? "Menutup rencana…" : "Tutup rencana"}
-      </button>
+      {balance.remainingTrays > 0 ? (
+        <StageForm product={product} date={day.businessDate} remainingTrays={balance.remainingTrays} onSaved={onSaved} />
+      ) : <p className="notice">Semua loyang pada rencana sudah dicatat.</p>}
+      <ClosePlan product={product} date={day.businessDate} remaining={balance.remainingUnits} onSaved={onSaved} />
     </>
   );
 }
 
-function ProductionEditor({ day, product, onSaved }: {
-  day: ProductionDay; product: ProductionProduct; onSaved: (message: string) => void;
-}) {
+function ProductionEditor({ day, product, onSaved }: EditorProps) {
   const plan = product.plan;
   const balance = plan && productionBalance(plan, product.unitsPerTray, product.producedUnits);
   let editor;
@@ -53,14 +64,7 @@ function ProductionEditor({ day, product, onSaved }: {
       Bandingkan pilihan batch
     </Link>;
   } else {
-    editor = (
-      <>
-        {balance.remainingTrays > 0 ? (
-          <StageForm product={product} date={day.businessDate} remainingTrays={balance.remainingTrays} onSaved={onSaved} />
-        ) : <p className="notice">Semua loyang pada rencana sudah dicatat.</p>}
-        <ClosePlan product={product} date={day.businessDate} remaining={balance.remainingUnits} onSaved={onSaved} />
-      </>
-    );
+    editor = <ActivePlanControls product={product} day={day} onSaved={onSaved} balance={balance} />;
   }
 
   return <section className="panel production-editor"><h2>{title}</h2><ProductIdentity product={product} />{editor}</section>;

@@ -96,6 +96,17 @@ function ClosingForm({ dashboard, shift, reload }: { dashboard: ProductionDashbo
     reload={() => { reloadMaterials(); reload(); }} />;
 }
 
+function InactiveShift({ closed }: { closed: boolean }) {
+  return (
+    <div className="state-panel">
+      <p>{closed ? "Hari produksi sudah ditutup." : "Belum ada shift aktif."}</p>
+      <Link className="button button--outline" to={closed ? "/laporan" : "/produksi"}>
+        {closed ? "Buka laporan" : "Buka produksi"}
+      </Link>
+    </div>
+  );
+}
+
 export function ClosingPage({ data: dashboard, ending, reload }: {
   data: ProductionDashboard; ending: ShiftEnding; reload: () => void;
 }) {
@@ -107,12 +118,7 @@ export function ClosingPage({ data: dashboard, ending, reload }: {
       <PageHeading title={isDayClosing ? "Tutup hari" : "Ganti shift"}
         description={isDayClosing ? "Hitung sisa roti dan isi pemakaian bahan. Seluruh sisa masuk antrean roti kering."
           : "Hitung roti yang ada dan pilih yang akan diolah. Sisanya diteruskan ke shift berikutnya."} />
-      {!shift || shift.endedAt ? <div className="state-panel">
-        <p>{shift?.endedAt ? "Hari produksi sudah ditutup." : "Belum ada shift aktif."}</p>
-        <Link className="button button--outline" to={shift?.endedAt ? "/laporan" : "/produksi"}>
-          {shift?.endedAt ? "Buka laporan" : "Buka produksi"}
-        </Link>
-      </div> : isDayClosing ? <ClosingForm key={shiftFormKey} dashboard={dashboard} shift={shift} reload={reload} />
+      {!shift || shift.endedAt ? <InactiveShift closed={Boolean(shift?.endedAt)} /> : isDayClosing ? <ClosingForm key={shiftFormKey} dashboard={dashboard} shift={shift} reload={reload} />
         : <ShiftForm key={shiftFormKey} dashboard={dashboard} shift={shift} ending={ending} materials={[]} reload={reload} />}
     </>
   );

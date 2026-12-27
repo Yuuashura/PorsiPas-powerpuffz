@@ -65,6 +65,16 @@ export function confirmMorning(pool: Pool, bakeryId: string, date: string, count
   });
 }
 
+async function readSalesProduct(
+  client: PoolClient, bakeryId: string, date: string, productCode: string, action: "penjualan" | "stok habis",
+) {
+  const day = await readOperationDay(client, bakeryId, date);
+  const product = day?.products.find(({ code }) => code === productCode);
+  if (!product) return dayError(404, "Produk tidak ditemukan pada hari ini.");
+  if (!product.morningConfirmed) return dayError(409, `Konfirmasi stok pagi sebelum mencatat ${action}.`);
+  return product;
+}
+
 type Sale = { id: string; productCode: string; units: number; portions?: LotPortion[] };
 
 export function recordSale(pool: Pool, bakeryId: string, date: string, sale: Sale) {
@@ -81,10 +91,8 @@ export function recordSale(pool: Pool, bakeryId: string, date: string, sale: Sal
         ? saved : dayError(409, "Pengiriman sebelumnya memakai jumlah atau produk berbeda. Periksa penjualan tercatat.");
     }
     if (closed) return dayClosed();
-    const day = await readOperationDay(client, bakeryId, date);
-    const product = day?.products.find(({ code }) => code === productCode);
-    if (!product) return dayError(404, "Produk tidak ditemukan pada hari ini.");
-    if (!product.morningConfirmed) return dayError(409, "Konfirmasi stok pagi sebelum mencatat penjualan.");
+    const product = await readSalesProduct(client, bakeryId, date, productCode, "penjualan");
+    if ("status" in product) return product;
     if (units > product.availableUnits) return dayError(409, `Stok siap jual tersisa ${product.availableUnits} roti.`);
     const lots = await readBreadLots(client, bakeryId, date, productCode);
     const portions = sale.portions ?? takeFifo(lots, units);
@@ -111,10 +119,8 @@ export function recordSale(pool: Pool, bakeryId: string, date: string, sale: Sal
 export function recordStockout(pool: Pool, bakeryId: string, date: string, productCode: string, unmetUnits: number | null) {
   return withLockedDay(pool, bakeryId, date, async (client, closed) => {
     if (closed) return dayClosed();
-    const day = await readOperationDay(client, bakeryId, date);
-    const product = day?.products.find(({ code }) => code === productCode);
-    if (!product) return dayError(404, "Produk tidak ditemukan pada hari ini.");
-    if (!product.morningConfirmed) return dayError(409, "Konfirmasi stok pagi sebelum mencatat stok habis.");
+    const product = await readSalesProduct(client, bakeryId, date, productCode, "stok habis");
+    if ("status" in product) return product;
     if (product.availableUnits > 0 && !product.stockout) return dayError(409, "Produk masih punya stok siap jual.");
 
     await client.query(

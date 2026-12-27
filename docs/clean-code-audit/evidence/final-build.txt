@@ -1,0 +1,19 @@
+> porsipas@0.1.0 build
+> npm run typecheck && vite build
+
+
+> porsipas@0.1.0 typecheck
+> tsc --noEmit
+
+vite v8.4.2 building client environment for production...
+transforming...
+✓ 113 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                0.47 kB │ gzip:   0.31 kB
+dist/assets/roti-unyil-atlas-CPcdQsfG.png  2,357.74 kB
+dist/assets/index-B7e-0o7J.css                45.14 kB │ gzip:  10.37 kB
+dist/assets/bread-bar-chart-D-if128K.js      163.50 kB │ gzip:  57.00 kB
+dist/assets/index-CoU6OELK.js                417.28 kB │ gzip: 122.72 kB
+
+✓ built in 294ms

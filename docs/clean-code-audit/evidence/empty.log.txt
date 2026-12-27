@@ -1,0 +1,1 @@
+Passed morning gate, missing targets link, sales link, stale stock, sold out, reload and save without processing.

@@ -11,7 +11,7 @@ export const closingActions = [
   { key: "discarded", label: "Dibuang", summary: "Dibuang" },
 ] as const;
 
-export type ClosingAction = (typeof closingActions)[number]["key"];
+type ClosingAction = (typeof closingActions)[number]["key"];
 export type Allocation = Record<ClosingAction, number>;
 export type ClosingItem = {
   lots?: BreadLot[];

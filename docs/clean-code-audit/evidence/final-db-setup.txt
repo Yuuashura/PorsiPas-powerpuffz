@@ -1,0 +1,5 @@
+> porsipas@0.1.0 db:setup
+> node --env-file-if-exists=.env --import tsx server/setup.ts
+
+.env not found. Continuing without it.
+Struktur database dan data contoh PorsiPas siap.

@@ -1,4 +1,9 @@
-import type { ProcessedStockUnit } from "./catalog";
+export const processedStockUnits = ["keping", "bungkus", "porsi"] as const;
+export type ProcessedStockUnit = (typeof processedStockUnits)[number];
+
+export function processedStockUnit(value: unknown) {
+  return processedStockUnits.find(unit => unit === value) ?? null;
+}
 
 export type ProcessedStock = { code: string; name: string; unit: ProcessedStockUnit; availableUnits: number };
 

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { MAX_RECORDED_UNIT_COUNT, type ProductionDashboard, type ProductionProduct } from "../../../shared/shifts";
+import { shiftStatus } from "../shift-status";
 import { useToast } from "../../components/action-toast";
 import { PageHeading } from "../../components/page-heading";
 import { ProductIdentity } from "../../components/product-identity";
@@ -47,11 +48,10 @@ export function ProductionPage({ data: dashboard, reload }: { data: ProductionDa
   const { send, sending } = useJsonAction();
   const showToast = useToast();
   const { shift, products, businessDate } = dashboard;
-  const shiftDescription = shift?.endedAt ? "Hari produksi sudah ditutup."
-    : shift ? `Shift ${shift.shiftNumber} sedang berjalan.` : "Buka shift pertama untuk mencatat hasil produksi.";
+  const { description } = shiftStatus(shift);
   return (
     <>
-      <PageHeading title="Produksi" description={shiftDescription}
+      <PageHeading title="Produksi" description={description}
         actions={shift?.endedAt && <Link className="button button--outline" to="/laporan">Lihat laporan</Link>} />
       {!shift && <button className="button button--primary" type="button" disabled={sending} onClick={async () => {
         if (await send("/api/shifts/start")) {

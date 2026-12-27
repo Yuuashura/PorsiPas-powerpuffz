@@ -1,0 +1,51 @@
+{
+  "files": 111,
+  "sources": 106,
+  "functions": 792,
+  "hooks": {
+    "useContext": 2,
+    "useState": 55,
+    "useRef": 9,
+    "useLocation": 7,
+    "useId": 2,
+    "useLayoutEffect": 3,
+    "useEffect": 9,
+    "useToastContext": 2,
+    "useCallback": 3,
+    "useConfirmAction": 17,
+    "useJsonAction": 18,
+    "useNavigate": 9,
+    "useToast": 23,
+    "useParams": 2,
+    "useApiData": 19,
+    "useMaterialStockRefresh": 2,
+    "useOperationWrite": 8,
+    "useMemo": 3,
+    "useSearchParams": 6,
+    "useOperationDay": 2,
+    "useProductionDay": 2
+  },
+  "maxCC": 33,
+  "ccOver10": 32,
+  "maxDepth": 4,
+  "depthOver3": 1,
+  "components80plus": 5,
+  "edges": 459,
+  "cycles": [
+    [
+      "shared/contracts.ts",
+      "shared/processed-stock.ts",
+      "shared/catalog.ts",
+      "shared/contracts.ts"
+    ],
+    [
+      "shared/shifts.ts",
+      "shared/contracts.ts",
+      "shared/processed-stock.ts",
+      "shared/catalog.ts",
+      "shared/shifts.ts"
+    ]
+  ],
+  "duplicateWindows": 222,
+  "tokenWindows": 64219
+}
