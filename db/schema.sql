@@ -23,6 +23,39 @@ CREATE TABLE IF NOT EXISTS workspace_sessions (
   expires_at timestamptz NOT NULL
 );
 
+ALTER TABLE workspace_accounts ADD COLUMN IF NOT EXISTS disabled_at timestamptz;
+
+-- Accounts opened by the superadmin sign in with their email and have no username.
+ALTER TABLE workspace_accounts ADD COLUMN IF NOT EXISTS username text UNIQUE CHECK (username = lower(username));
+
+CREATE TABLE IF NOT EXISTS email_codes (
+  token_hash text PRIMARY KEY,
+  purpose text NOT NULL CHECK (purpose IN ('registration', 'password-reset')),
+  email text NOT NULL,
+  code_hash text NOT NULL,
+  attempts_left smallint NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS email_codes_by_address ON email_codes (email, purpose, created_at);
+
+CREATE TABLE IF NOT EXISTS pending_registrations (
+  token_hash text PRIMARY KEY REFERENCES email_codes(token_hash) ON DELETE CASCADE,
+  username text NOT NULL,
+  password_hash text NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS superadmins (
+  email text PRIMARY KEY,
+  password_hash text NOT NULL
+);
+
+-- A session belongs to either one bakery or the superadmin, never both.
+ALTER TABLE workspace_sessions
+  ALTER COLUMN bakery_id DROP NOT NULL,
+  ADD COLUMN IF NOT EXISTS superadmin_email text REFERENCES superadmins(email) ON DELETE CASCADE
+    CHECK (num_nonnulls(bakery_id, superadmin_email) = 1);
+
 CREATE TABLE IF NOT EXISTS products (
   bakery_id text REFERENCES bakeries(id),
   code text NOT NULL,
@@ -47,6 +80,8 @@ CREATE TABLE IF NOT EXISTS production_days (
 );
 
 ALTER TABLE production_days ADD COLUMN IF NOT EXISTS closed_at timestamptz;
+-- The total of a whole day can exceed an integer even when every bread cost fits.
+ALTER TABLE production_days ALTER COLUMN waste_cost_idr TYPE bigint;
 
 CREATE TABLE IF NOT EXISTS production_plan (
   bakery_id text,
@@ -86,7 +121,9 @@ ALTER TABLE daily_product_results
   ADD COLUMN IF NOT EXISTS morning_confirmed_at timestamptz,
   ADD COLUMN IF NOT EXISTS manual_forecast_units integer CHECK (manual_forecast_units >= 0),
   ADD COLUMN IF NOT EXISTS stockout_at timestamptz,
-  ADD COLUMN IF NOT EXISTS unmet_units integer CHECK (unmet_units >= 0);
+  ADD COLUMN IF NOT EXISTS unmet_units integer CHECK (unmet_units >= 0),
+  -- Bread stored yesterday that was no longer fit for sale. Null means its cost is unknown.
+  ADD COLUMN IF NOT EXISTS morning_waste_cost_idr bigint CHECK (morning_waste_cost_idr >= 0);
 
 -- Existing sales and closed days were imported as already confirmed.
 UPDATE daily_product_results r
@@ -106,6 +143,9 @@ CREATE TABLE IF NOT EXISTS sale_entries (
   FOREIGN KEY (bakery_id, business_date, product_code) REFERENCES daily_product_results
 );
 
+-- A cancelled sale stays on record, so a late repeat of the same request cannot sell the bread again.
+ALTER TABLE sale_entries ADD COLUMN IF NOT EXISTS cancelled_at timestamptz;
+
 ALTER TABLE production_plan
   ADD COLUMN IF NOT EXISTS closed_at timestamptz,
   ADD COLUMN IF NOT EXISTS units_per_tray integer CHECK (units_per_tray > 0),
@@ -114,7 +154,7 @@ ALTER TABLE production_plan
 -- Preserve batch size before catalog edits can change the product's current yield.
 UPDATE production_plan r SET units_per_tray = p.units_per_tray
 FROM products p
-WHERE (p.bakery_id, p.code) = (r.bakery_id, r.product_code) AND r.units_per_tray IS NULL;
+WHERE (p.bakery_id, p.code) = (r.bakery_id, r.product_code) AND r.units_per_tray IS NULL AND r.planned_trays > 0;
 
 CREATE TABLE IF NOT EXISTS materials (
   bakery_id text REFERENCES bakeries(id),

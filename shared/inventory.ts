@@ -2,6 +2,8 @@ import { isIntegerInRange, MAX_POSTGRES_INTEGER } from "./counts";
 
 export const MAX_STOCK_GRAMS = MAX_POSTGRES_INTEGER;
 export const MAX_STOCK_NOTE_LENGTH = 240;
+// Applies to one kilogram of material and to one bread. A higher number is almost certainly a typing mistake.
+export const MAX_COST_IDR = 100_000_000;
 
 export type MaterialStock = {
   code: string;
@@ -35,6 +37,10 @@ export type InventoryData = { materials: MaterialStock[]; movements: StockMoveme
 
 export function isStockGrams(value: unknown): value is number {
   return isIntegerInRange(value, 0, MAX_STOCK_GRAMS);
+}
+
+export function isCostIdr(value: unknown): value is number {
+  return isIntegerInRange(value, 0, MAX_COST_IDR);
 }
 
 export function stockAfterAdjustment(stockGrams: number, kind: AdjustmentKind, grams: number) {

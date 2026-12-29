@@ -1,8 +1,10 @@
 import { Link, useNavigate } from "react-router-dom";
 import { normalizeCatalogCode } from "../../../shared/catalog";
-import { MAX_STOCK_GRAMS, type MaterialStock } from "../../../shared/inventory";
+import { catalogCodeProblem, materialNameProblem } from "../../../shared/field-rules";
+import { MAX_COST_IDR, MAX_STOCK_GRAMS, type MaterialStock } from "../../../shared/inventory";
 import { useToast } from "../../components/action-toast";
 import { useConfirmAction } from "../../components/action-confirmation";
+import { TextField } from "../../components/form-field";
 import { PageHeading } from "../../components/page-heading";
 import { QuantityField } from "../../components/quantity-field";
 import { formatMoney } from "../../lib/format";
@@ -34,10 +36,11 @@ export function MaterialCreatePage({ onSaved, planning = false }: { onSaved: () 
         }
       }}>
         <div className="stage-counts">
-          <label className="stacked-field">Nama bahan<input name="name" required maxLength={80} /></label>
-          <label className="stacked-field">Kode bahan<input name="code" required maxLength={20} placeholder="TEPUNG" /></label>
+          <TextField label="Nama bahan" name="name" required rule={materialNameProblem} maxLength={80} />
+          <TextField label="Kode bahan" name="code" required rule={catalogCodeProblem} maxLength={20}
+            placeholder="TEPUNG" autoCapitalize="characters" hint="Huruf, angka, atau tanda hubung, tanpa spasi." />
           <QuantityField label="Stok awal (gram)" name="stock" max={MAX_STOCK_GRAMS} defaultValue={0} />
-          {planning && <QuantityField label="Harga per kilogram (Rp)" name="price" max={MAX_STOCK_GRAMS} />}
+          {planning && <QuantityField label="Harga per kilogram (Rp)" name="price" max={MAX_COST_IDR} />}
         </div>
         <div className="closing-footer operation-footer">
           <Link className="button button--outline" to="/persediaan">Kembali ke persediaan</Link>
@@ -67,7 +70,7 @@ export function MaterialPriceForm({ material, onSaved }: { material: MaterialSto
       }
     }}>
       <h2>Harga {material.name}</h2>
-      <QuantityField label="Harga per kilogram (Rp)" name="price" max={MAX_STOCK_GRAMS} defaultValue={material.costPerKgIdr ?? undefined} />
+      <QuantityField label="Harga per kilogram (Rp)" name="price" max={MAX_COST_IDR} defaultValue={material.costPerKgIdr ?? undefined} />
       <button className="button button--outline" type="submit" disabled={sending}>Simpan harga</button>
     </form>
   );

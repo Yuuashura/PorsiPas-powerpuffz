@@ -15,10 +15,6 @@ export function isCatalogCode(value: unknown): value is string {
   return typeof value === "string" && catalogCode.test(value);
 }
 
-export function isCatalogName(value: string) {
-  return value.length > 0 && value.length <= 80;
-}
-
 export type CatalogData = { products: Product[] };
 export type ProductInput = Pick<Product, "code" | "name" | "kind" | "variety"> & { photoData?: string };
 

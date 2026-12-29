@@ -1,8 +1,6 @@
-import type { Router } from "express";
-import type { Pool } from "pg";
-import { isCatalogCode, isCatalogName, MAX_PHOTO_BYTES, normalizeCatalogCode, productKinds, type ProductInput } from "../shared/catalog";
-import type { Product } from "../shared/contracts";
-import { workspaceId } from "./workspace";
+import { MAX_PHOTO_BYTES, normalizeCatalogCode, productKinds, type ProductInput } from "../shared/catalog";
+import { catalogCodeProblem, productCodeProblem, productNameProblem, varietyProblem } from "../shared/field-rules";
+import { trimText } from "./http";
 
 export const productFields = `p.code, p.name, p.kind, p.variety,
   p.photo_index AS "photoIndex", p.photo_data AS "photoData"`;
@@ -17,48 +15,15 @@ function validPhoto(value: unknown): value is string {
     : bytes.subarray(0, 3).toString("hex") === "ffd8ff";
 }
 
-export function parseProductIdentity(input: Partial<ProductInput>, routeCode?: string): ProductInput | null {
-  const { photoData } = input;
-  const kind = productKinds.find((value) => value === input.kind);
+/** Returns the identity fields that can be stored, or the reason they are refused. */
+export function parseProductIdentity(input: Partial<ProductInput>, routeCode?: string): ProductInput | string {
+  const { name, variety, photoData } = input;
   const code = routeCode ?? normalizeCatalogCode(input.code);
-  const name = typeof input.name === "string" ? input.name.trim() : "";
-  const variety = typeof input.variety === "string" ? input.variety.trim() : "";
-  if (!isCatalogCode(code) || !isCatalogName(name) || variety.length > 100
-    || !kind) return null;
-  if (photoData !== undefined && !validPhoto(photoData)) return null;
-  return { code, name, variety, kind, photoData };
-}
-
-export function mountCatalog(api: Router, pool: Pool) {
-  api.get("/catalog", async (_request, response) => {
-    const { rows } = await pool.query<Product>(
-      `SELECT ${productFields} FROM products p WHERE p.bakery_id = $1 ORDER BY p.photo_index NULLS LAST, p.name, p.code`,
-      [workspaceId(response)],
-    );
-    response.json({ products: rows });
-  });
-  api.post("/catalog", async (request, response) => {
-    const product = parseProductIdentity(request.body ?? {});
-    if (!product || product.kind === "Olahan") return response.status(400).json({ message: "Periksa kode, nama, jenis, dan foto produk." });
-    const { code, name, variety, kind, photoData } = product;
-    const saved = await pool.query(
-      `INSERT INTO products (bakery_id, code, name, kind, variety, photo_data)
-       VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING`,
-      [workspaceId(response), code, name, kind, variety, photoData ?? null],
-    );
-    if (!saved.rowCount) return response.status(409).json({ message: "Kode produk sudah digunakan." });
-    return response.status(201).json({ code });
-  });
-  api.put("/catalog/:code", async (request, response) => {
-    const product = parseProductIdentity(request.body ?? {}, request.params.code);
-    if (!product) return response.status(400).json({ message: "Periksa nama, jenis, dan foto produk." });
-    const { code, name, variety, kind, photoData } = product;
-    const saved = await pool.query(
-      `UPDATE products SET name = $3, kind = $4, variety = $5, photo_data = COALESCE($6, photo_data)
-       WHERE bakery_id = $1 AND code = $2 AND (kind = 'Olahan') = ($4 = 'Olahan')`,
-      [workspaceId(response), code, name, kind, variety, photoData ?? null],
-    );
-    if (!saved.rowCount) return response.status(404).json({ message: "Produk tidak ditemukan atau jenis olahan tidak cocok." });
-    return response.json({ code });
-  });
+  const codeProblem = routeCode === undefined ? productCodeProblem(code) : catalogCodeProblem(code);
+  const problem = codeProblem || productNameProblem(name) || varietyProblem(variety);
+  if (problem) return problem;
+  const kind = productKinds.find((value) => value === input.kind);
+  if (!kind) return "Pilih jenis produk.";
+  if (photoData !== undefined && !validPhoto(photoData)) return "Pilih foto JPG atau PNG yang lebih kecil.";
+  return { code, name: trimText(name), variety: trimText(variety), kind, photoData };
 }

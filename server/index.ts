@@ -1,18 +1,23 @@
 import express from "express";
+import { extname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApi } from "./api";
 import { connectDatabase } from "./database";
+import { createMailSender } from "./mailer";
 
+const production = process.argv.includes("--production");
 const app = express();
 app.disable("x-powered-by");
-app.use("/api", createApi(connectDatabase()));
+// Behind a hosting proxy this keeps request limits per visitor and marks the session cookie as HTTPS only.
+app.set("trust proxy", Number(process.env.TRUSTED_PROXIES ?? 0));
+app.use("/api", createApi(connectDatabase(), createMailSender(production)));
 
-if (process.argv.includes("--production")) {
+if (production) {
   const dist = fileURLToPath(new URL("../dist", import.meta.url));
   app.use(express.static(dist));
-  app.get(["/", "/ganti-shift", "/stok-pagi", "/perkiraan", "/rencana-produksi", "/produksi", "/penjualan", "/tutup-hari", "/roti-kering",
-    "/persediaan", "/persediaan/tambah", "/masuk", "/siapkan", "/produk", "/produk/tambah", "/produk/:code", "/laporan", "/pengaturan",
-    "/panduan"], (_request, response) => {
+  // React decides which pages exist. A missing file must stay a 404 instead of answering with the page.
+  app.use((request, response, next) => {
+    if (request.method !== "GET" || extname(request.path)) return next();
     response.sendFile("index.html", { root: dist });
   });
 } else {

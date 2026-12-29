@@ -1,6 +1,7 @@
 import type { Product } from "./contracts";
 
 export const FORECAST_HISTORY_DAYS = 7;
+export const EARLIEST_HISTORY_DATE = "2000-01-01";
 
 export type DemandRecord = {
   businessDate: string;

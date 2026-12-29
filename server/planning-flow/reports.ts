@@ -3,8 +3,8 @@ import type { Pool } from "pg";
 import { totalAllocations } from "../../shared/closing";
 import type { ReportData } from "../../shared/reports";
 import { readClosing } from "./closing";
-import { workspaceId } from "../workspace";
-import { readProcessedBatches, readProcessedExits } from "./olahan";
+import { workspaceId } from "../access/sessions";
+import { readProcessedBatches, readProcessedExits } from "./processed-stock";
 
 async function readReport(pool: Pool, bakeryId: string, date?: string): Promise<ReportData> {
   const { rows } = await pool.query<{ date: string }>(

@@ -1,5 +1,5 @@
 import type { Pool, PoolClient } from "pg";
-import { canEditPlan, maxDraftTrays, summarizePlan, type DraftSelection } from "../../shared/planning";
+import { canEditPlan, maxDraftTrays, productionNeed, summarizePlan, type DraftSelection } from "../../shared/planning";
 import type { ProductionProduct } from "../../shared/production";
 import { dayError, withLockedDay } from "./day-transaction";
 import { readProduction } from "./production-stages";
@@ -28,14 +28,18 @@ async function writeSelections(
 ) {
   for (const { productCode, trays, usedTrays } of selections) {
     const product = products.get(productCode);
-    if (!product || (!product.plan && trays === 0)) continue;
+    // 0 trays against a real need is a decision to keep. Without a need there is nothing to decide yet.
+    if (!product || (!product.plan && trays === 0 && !productionNeed(product))) continue;
+    const plannedTrays = usedTrays + trays;
     await client.query(
       `INSERT INTO production_plan (bakery_id, business_date, product_code, morning_units, planned_trays, units_per_tray)
        VALUES ($1, $2, $3, $4, $5, $6)
        ON CONFLICT (bakery_id, business_date, product_code)
        DO UPDATE SET morning_units = EXCLUDED.morning_units, planned_trays = EXCLUDED.planned_trays,
-         units_per_tray = COALESCE(production_plan.units_per_tray, EXCLUDED.units_per_tray)`,
-      [bakeryId, date, productCode, product.morningUnits, usedTrays + trays, product.unitsPerTray],
+         units_per_tray = CASE WHEN EXCLUDED.planned_trays > 0
+           THEN COALESCE(production_plan.units_per_tray, EXCLUDED.units_per_tray) END`,
+      // A plan of 0 trays has no batch size to preserve, so a corrected yield still applies when trays are added.
+      [bakeryId, date, productCode, product.morningUnits, plannedTrays, plannedTrays > 0 ? product.unitsPerTray : null],
     );
   }
 }

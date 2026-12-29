@@ -51,6 +51,10 @@ function estimateStageCost(materials: RecipeMaterial[], usage: MaterialAmounts) 
   return Math.round(cost);
 }
 
+export function costPerBreadIdr(costIdr: number, units: number) {
+  return units > 0 ? Math.round(costIdr / units) : null;
+}
+
 export type ProductionStage = { id: string; productCode: string; trays: number; units: number; usage: MaterialAmounts };
 
 export function assessStageUsage(materials: RecipeMaterial[], usage: MaterialAmounts) {

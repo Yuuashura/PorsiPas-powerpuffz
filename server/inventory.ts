@@ -3,7 +3,7 @@ import {
   isStockGrams, stockAfterAdjustment, type InventoryData, type MaterialStock, type StockAdjustment, type StockMovement,
 } from "../shared/inventory";
 import { withBakeryTransaction } from "./database";
-import { readProductionDayStatus } from "./shifts";
+import { readProductionDayStatus } from "./shift-flow/shifts";
 
 const movementFields = `a.id, a.material_code AS "materialCode", a.kind, a.note,
   a.before_grams AS "beforeGrams", a.after_grams AS "afterGrams", a.recorded_at AS "recordedAt"`;

@@ -3,17 +3,23 @@ import type { PricedMaterial } from "../../../../shared/inventory";
 import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
-import { QuantityInput } from "../../../components/quantity-field";
+import { SelectField } from "../../../components/form-field";
+import { QuantityField } from "../../../components/quantity-field";
 import { formatMoney, formatNumber } from "../../../lib/format";
 import { Link } from "react-router-dom";
 
-export function RecipeFields({ recipe, materials, costPerTrayIdr, costPerBreadIdr, change }: {
-  recipe: RecipeLine[]; materials: PricedMaterial[]; costPerTrayIdr: number | null; costPerBreadIdr: number | null;
+export function RecipeFields({ recipe, materials, missingIngredient, costPerTrayIdr, costPerBreadIdr, change }: {
+  recipe: RecipeLine[]; materials: PricedMaterial[]; missingIngredient: boolean;
+  costPerTrayIdr: number | null; costPerBreadIdr: number | null;
   change: (recipe: RecipeLine[]) => void;
 }) {
   const confirm = useConfirmAction();
   const showToast = useToast();
   const available = materials.filter(({ code }) => !recipe.some((line) => line.materialCode === code));
+
+  function changeLine(index: number, edit: Partial<RecipeLine>) {
+    change(recipe.map((line, position) => position === index ? { ...line, ...edit } : line));
+  }
 
   async function removeIngredient(index: number) {
     const material = materials.find(({ code }) => code === recipe[index].materialCode);
@@ -35,24 +41,15 @@ export function RecipeFields({ recipe, materials, costPerTrayIdr, costPerBreadId
       {recipe.length > 0 && <ul className="recipe-lines">
         {recipe.map((line, index) => (
           <li key={index} className="recipe-line">
-            <label className="stacked-field"><span className="sr-only">Bahan {index + 1}</span>
-              <select required value={line.materialCode} onChange={(event) => change(recipe.map((item, position) =>
-                position === index ? { ...item, materialCode: event.target.value } : item))}>
-                <option value="" disabled>Pilih bahan</option>
-                {materials.filter(({ code }) => code === line.materialCode || available.some((item) => item.code === code))
-                  .map(({ code, name, stockGrams }) => <option value={code} key={code}>{name} · {formatNumber(stockGrams)}{"\u00a0"}g</option>)}
-              </select>
-            </label>
-            <label>
-              <span className="sr-only">Takaran bahan {index + 1} dalam gram per loyang</span>
-              <span className="quantity-input">
-                <QuantityInput min={1} max={MAX_OPERATION_UNITS} required value={line.gramsPerTray || ""}
-                  onChange={(event) => change(recipe.map((item, position) =>
-                    position === index ? { ...item, gramsPerTray: Number(event.target.value) } : item))} />
-                <span aria-hidden="true">g</span>
-              </span>
-            </label>
-            {line.materialCode === "" && <small className="muted">Pilih bahan dulu.</small>}
+            <SelectField label={<span className="sr-only">Bahan {index + 1}</span>} required value={line.materialCode}
+              onChange={(event) => changeLine(index, { materialCode: event.target.value })}>
+              <option value="" disabled>Pilih bahan</option>
+              {materials.filter(({ code }) => code === line.materialCode || available.some((item) => item.code === code))
+                .map(({ code, name, stockGrams }) => <option value={code} key={code}>{name} · {formatNumber(stockGrams)}{"\u00a0"}g</option>)}
+            </SelectField>
+            <QuantityField label={<span className="sr-only">Takaran bahan {index + 1} dalam gram per loyang</span>} unit="g"
+              min={1} max={MAX_OPERATION_UNITS} value={line.gramsPerTray || ""}
+              onChange={(event) => changeLine(index, { gramsPerTray: Number(event.target.value) })} />
             <button className="button button--outline" type="button" aria-label={`Hapus bahan ${index + 1}`}
               onClick={() => void removeIngredient(index)}>Hapus</button>
           </li>
@@ -60,7 +57,7 @@ export function RecipeFields({ recipe, materials, costPerTrayIdr, costPerBreadId
       </ul>}
       <div className="catalog-filters">
         <button className="button button--outline" type="button"
-          disabled={!available.length || recipe.some(({ materialCode }) => !materialCode) || recipe.length >= MAX_RECIPE_LINES}
+          disabled={!available.length || missingIngredient || recipe.length >= MAX_RECIPE_LINES}
           onClick={() => change([...recipe, { materialCode: "", gramsPerTray: 0 }])}>Tambah baris bahan</button>
         <Link className="button button--outline" to="/persediaan">Buka persediaan</Link>
       </div>

@@ -6,12 +6,13 @@ import {
 } from "../../shared/catalog";
 import { processedStockUnit } from "../../shared/processed-stock";
 import { isIntegerInRange } from "../../shared/counts";
-import { isStockGrams, type PricedMaterial } from "../../shared/inventory";
+import { isCostIdr, type PricedMaterial } from "../../shared/inventory";
 import { isOperationCount } from "../../shared/operations";
 import { withBakeryTransaction } from "../database";
 import { parseProductIdentity, productFields } from "../catalog";
+import { refuse } from "../http";
 import { dayError } from "./day-transaction";
-import { workspaceId } from "../workspace";
+import { workspaceId } from "../access/sessions";
 
 async function readCatalog(pool: Pool, bakeryId: string): Promise<PlanningCatalogData> {
   const [products, materials] = await Promise.all([
@@ -48,22 +49,24 @@ function parseRecipe(input: unknown): RecipeLine[] | null {
 
 function parseOpeningStock({ openingUnits, openingCostIdr = null }: Partial<PlanningProductInput>) {
   if (!isOperationCount(openingUnits)) return null;
-  if (openingCostIdr !== null && !isStockGrams(openingCostIdr)) return null;
+  if (openingCostIdr !== null && !isCostIdr(openingCostIdr)) return null;
   return { openingUnits, openingCostIdr };
 }
 
-function parseProduct(input: Partial<PlanningProductInput>, routeCode?: string): PlanningProductInput | null {
+/** Returns a product that can be stored, or the reason it is refused. */
+function parseProduct(input: Partial<PlanningProductInput>, routeCode?: string): PlanningProductInput | string {
   const identity = parseProductIdentity(input, routeCode);
+  if (typeof identity === "string") return identity;
   const { unitsPerTray } = input;
-  if (!identity || !isIntegerInRange(unitsPerTray, 1, MAX_UNITS_PER_TRAY)) return null;
+  if (!isIntegerInRange(unitsPerTray, 1, MAX_UNITS_PER_TRAY)) return `Isi jumlah roti per loyang antara 1 dan ${MAX_UNITS_PER_TRAY}.`;
   const opening = parseOpeningStock(input);
-  if (!opening) return null;
+  if (!opening) return "Isi stok awal dan biaya per roti dengan bilangan bulat mulai dari 0.";
   const { openingUnits, openingCostIdr } = opening;
   const recipe = parseRecipe(input.recipe);
-  if (!recipe) return null;
+  if (!recipe) return "Periksa resep. Pilih setiap bahan sekali dan isi takaran minimal 1 g per loyang.";
   if (identity.kind === "Olahan") {
     const stockUnit = processedStockUnit(input.stockUnit);
-    if (!stockUnit || recipe.length || openingUnits) return null;
+    if (!stockUnit || recipe.length || openingUnits) return "Pilih satuan stok olahan. Produk olahan tidak memakai resep atau stok awal.";
     return { ...identity, unitsPerTray: 1, recipe, openingUnits, openingCostIdr, stockUnit };
   }
   return { ...identity, unitsPerTray, recipe, openingUnits, openingCostIdr, stockUnit: null };
@@ -134,13 +137,13 @@ export function mountCatalog(api: Router, pool: Pool) {
   api.get("/catalog", async (_request, response) => { response.json(await readCatalog(pool, workspaceId(response))); });
   api.post("/catalog", async (request, response) => {
     const product = parseProduct(request.body ?? {});
-    if (!product) return response.status(400).json({ message: "Periksa identitas, foto JPG/PNG, jumlah roti, dan takaran resep." });
+    if (typeof product === "string") return refuse(response, product);
     const { status, ...result } = await saveProduct(pool, workspaceId(response), product, true);
     return response.status(status).json(result);
   });
   api.put("/catalog/:code", async (request, response) => {
     const product = parseProduct(request.body ?? {}, request.params.code);
-    if (!product) return response.status(400).json({ message: "Periksa identitas, foto JPG/PNG, jumlah roti, dan takaran resep." });
+    if (typeof product === "string") return refuse(response, product);
     const { status, ...result } = await saveProduct(pool, workspaceId(response), product, false);
     return response.status(status).json(result);
   });

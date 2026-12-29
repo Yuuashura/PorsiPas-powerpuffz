@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { estimateRecipeCostIdr } from "../shared/catalog";
+import { historyDateProblem, readHistory } from "../src/features/planning-flow/forecast/history-draft";
 import { assessStage, newStage } from "../src/features/planning-flow/production/stage-draft";
-import { assessPlan, startPlan } from "../src/features/planning-flow/planning/plan-draft";
+import { assessPlan, currentSelection, planBasis, startPlan } from "../src/features/planning-flow/planning/plan-draft";
 import { forecastDemand } from "../shared/forecast";
-import { MAX_OPERATION_UNITS } from "../shared/operations";
-import { batchChoices, productionNeed, recommendAlternative, summarizePlan } from "../shared/planning";
+import { MAX_OPERATION_UNITS, unfitUnits } from "../shared/operations";
+import { batchChoices, batchOutcome, productionNeed, recommendAlternative, summarizePlan } from "../shared/planning";
 import type { ProductionDay, ProductionProduct } from "../shared/production";
 
 test("recipe estimates only use valid grams per tray", () => {
@@ -22,8 +23,8 @@ test("recipe estimates only use valid grams per tray", () => {
 function product(code: string, unitsPerTray: number, forecastUnits: number, gramsPerTray: number): ProductionProduct {
   return {
     code, name: code, kind: "Manis", variety: "", photoIndex: 0, unitsPerTray, forecastUnits,
-    openingUnits: 0, morningUnits: 0, morningConfirmed: true, producedUnits: 0,
-    soldUnits: 0, availableUnits: 0, stockout: false, unmetUnits: null,
+    openingUnits: 0, carriedOver: true, morningUnits: 0, morningConfirmed: true, producedUnits: 0,
+    soldUnits: 0, availableUnits: 0, stockout: false, unmetUnits: null, planClosed: false,
     plan: null, materials: [{ code: "ADONAN", name: "Adonan", gramsPerTray, stockGrams: 600, costPerKgIdr: 1000 }],
   };
 }
@@ -85,7 +86,7 @@ test("simulation compares surplus and fulfillment independently against SMA and 
 test("returning from inventory preserves only same-day choices and refreshes shortage warnings", () => {
   const bread = product("A", 12, 25, 600);
   const day = { businessDate: "2026-12-12", closed: false, trayCapacity: 3, stages: [], products: [bread] };
-  const pending = { businessDate: day.businessDate, activeCode: "A", selection: { A: 3 } };
+  const pending = { businessDate: day.businessDate, activeCode: "A", selection: { A: 3 }, basis: planBasis(day) };
   assert.deepEqual(startPlan(day, null, pending).selection, { A: 3 });
   assert.deepEqual(startPlan({ ...day, businessDate: "2026-12-13" }, null, pending).selection, { A: 2 });
   const { warning, ready } = assessPlan(day, pending.selection, null);
@@ -99,6 +100,57 @@ test("returning from inventory preserves only same-day choices and refreshes sho
   assert.equal(refreshed.warning, null);
   assert.equal(refreshed.ready, true);
   assert.equal(refreshed.payload.acknowledgeShortage, false);
+});
+
+test("a plan changed on another page or device replaces the choice that was made before it", () => {
+  const plan = { productCode: "A", plannedTrays: 7, usedTrays: 0, closed: false };
+  const recorded = { ...product("A", 12, 83, 1), plan };
+  const decided = { ...product("B", 12, 83, 1), plan: { ...plan, productCode: "B", plannedTrays: 2 } };
+  const open = product("C", 12, 83, 1);
+  const day = { businessDate: "2026-12-12", closed: false, trayCapacity: 40, stages: [], products: [recorded, decided, open] };
+  const choices = { businessDate: day.businessDate, activeCode: "A", selection: { A: 7, B: 2, C: 9 }, basis: planBasis(day) };
+  const later = { ...day, products: [
+    { ...recorded, plan: { ...plan, usedTrays: 3 } }, { ...decided, plan: { ...decided.plan, plannedTrays: 0 } }, open,
+  ] };
+  assert.deepEqual(currentSelection(later, choices), { A: 4, B: 0, C: 9 });
+  assert.deepEqual(startPlan(later, null, choices).selection, { A: 4, B: 0, C: 9 });
+  assert.deepEqual(currentSelection({ ...later, businessDate: "2026-12-13" }, choices), { A: 4, B: 0, C: 6 });
+});
+
+test("saving names every lowered plan and every needed product left at 0 trays", () => {
+  const changed = { ...product("A", 12, 83, 1), plan: { productCode: "A", plannedTrays: 7, usedTrays: 3, closed: false } };
+  const day = { businessDate: "2026-12-12", closed: false, trayCapacity: 40, stages: [],
+    products: [changed, product("B", 12, 9, 1), { ...product("C", 12, 9, 1), availableUnits: 9 }] };
+  assert.deepEqual(assessPlan(day, { A: 2, B: 0, C: 0 }, null).changes,
+    ["A dari 7 menjadi 5 loyang.", "B tidak dibuat, kurang 9 roti."]);
+  assert.deepEqual(assessPlan(day, { A: 4, B: 1, C: 0 }, null).changes, []);
+  // C needs nothing here, so its 0 is not sent. The server would store it if another device raised the forecast.
+  assert.deepEqual(assessPlan(day, { A: 4, B: 0, C: 0 }, null).payload.selections.map(({ productCode }) => productCode), ["A", "B"]);
+  assert.deepEqual(assessPlan(day, { A: 4, B: 0, C: 1 }, null).payload.selections.map(({ productCode }) => productCode), ["A", "B", "C"]);
+});
+
+test("baking nothing more fits an oven whose capacity was lowered during the day", () => {
+  const bread = { ...product("A", 12, 200, 1), plan: { productCode: "A", plannedTrays: 9, usedTrays: 9, closed: false } };
+  const day = { businessDate: "2026-12-12", closed: false, trayCapacity: 8, stages: [], products: [bread] };
+  assert.equal(summarizePlan(day, { A: 0 }).capacityExceeded, false);
+  assert.equal(summarizePlan(day, { A: 1 }).capacityExceeded, true);
+  assert.deepEqual(recommendAlternative(day)?.selection, { A: 0 });
+});
+
+test("only stored bread that fails the morning check is waste", () => {
+  assert.equal(unfitUnits({ openingUnits: 5, carriedOver: true }, 3), 2);
+  assert.equal(unfitUnits({ openingUnits: 40, carriedOver: false }, 4), 0);
+});
+
+test("a chosen number of trays reports its own shortage or surplus, also past the forecast", () => {
+  const bread = { ...product("A", 12, 83, 1), availableUnits: 4 };
+  assert.deepEqual([0, 3, 9].map((trays) => {
+    const { produced, shortage, surplus } = batchOutcome(bread, trays);
+    return [produced, shortage, surplus];
+  }), [[0, 79, 0], [36, 43, 0], [108, 0, 29]]);
+  const soldOut = { ...bread, soldUnits: 88, availableUnits: 0 };
+  assert.deepEqual(batchChoices(soldOut).map(({ trays }) => trays), [0]);
+  assert.equal(batchOutcome(soldOut, 2).surplus, 24);
 });
 
 test("oven limit includes used trays and cannot be bypassed by accepting a shortage", () => {
@@ -130,7 +182,43 @@ test("production distinguishes zero output from blank inputs and recalculates on
   for (const grams of ["", "601", "-1", "1.5"]) {
     assert.equal(assessStage(bread, 2, { ...draft, editedGrams: { ADONAN: grams } }).payload, null);
   }
+  assert.equal(assessStage(bread, 2, draft).missingSetup, false);
   bread.materials[1].costPerKgIdr = null;
   assert.equal(assessStage(bread, 2, draft).payload, null);
   assert.equal(assessStage({ ...bread, materials: [] }, 2, draft).payload, null);
+});
+
+test("production tells a missing setup apart from fields the staff can still fill in", () => {
+  const bread = product("A", 12, 25, 100);
+  const draft = { ...newStage(), units: "12" };
+  const empty = assessStage(bread, 2, { ...draft, editedGrams: { ADONAN: "0" } });
+  assert.deepEqual([empty.usesNothing, empty.missingSetup, empty.payload], [true, false, null]);
+  assert.equal(assessStage(bread, 2, draft).usesNothing, false);
+  assert.equal(assessStage({ ...bread, materials: [] }, 2, draft).missingSetup, true);
+  bread.materials[0].costPerKgIdr = null;
+  assert.equal(assessStage(bread, 2, draft).missingSetup, true);
+});
+
+test("history dates name the row that repeats, comes too late or has a mistyped year", () => {
+  const today = "2026-12-28";
+  assert.equal(historyDateProblem("", [], today), "");
+  assert.equal(historyDateProblem("2026-12-27", ["2026-12-26"], today), "");
+  assert.match(historyDateProblem(today, [], today), /sebelum hari operasional/);
+  assert.match(historyDateProblem("2027-01-01", [], today), /sebelum hari operasional/);
+  assert.match(historyDateProblem("0026-12-20", [], today), /tahunnya/);
+  assert.match(historyDateProblem("2026-12-26", ["2026-12-26"], today), /sudah diisi/);
+});
+
+test("history keeps an unknown shortfall apart from a known zero", () => {
+  const fields = new FormData();
+  for (const [name, value] of [
+    ["date-1", "2026-12-01"], ["sold-1", "40"], ["stockout-1", "on"], ["unmet-1", ""],
+    ["date-2", "2026-12-02"], ["sold-2", "38"], ["stockout-2", "on"], ["unmet-2", "0"],
+    ["date-3", "2026-12-03"], ["sold-3", "0"],
+  ]) fields.set(name, value);
+  assert.deepEqual(readHistory(fields, [1, 2, 3]), [
+    { businessDate: "2026-12-01", soldUnits: 40, stockout: true, unmetUnits: null },
+    { businessDate: "2026-12-02", soldUnits: 38, stockout: true, unmetUnits: 0 },
+    { businessDate: "2026-12-03", soldUnits: 0, stockout: false, unmetUnits: null },
+  ]);
 });

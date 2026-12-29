@@ -1,6 +1,7 @@
 import { estimateRecipeCostIdr, type CatalogProduct, type PlanningProductInput, type ProductInput, type RecipeLine } from "../../../../shared/catalog";
 import type { PricedMaterial } from "../../../../shared/inventory";
 import { processedStockUnit } from "../../../../shared/processed-stock";
+import { costPerBreadIdr } from "../../../../shared/production";
 
 type RecipeDraft = { trayYield: string; recipe: RecipeLine[] };
 
@@ -9,10 +10,12 @@ export function initialRecipe(product?: CatalogProduct): RecipeDraft {
 }
 
 export function assessRecipe({ trayYield, recipe }: RecipeDraft, materials: PricedMaterial[]) {
-  const unitsPerTray = Number(trayYield);
   const costPerTrayIdr = estimateRecipeCostIdr(recipe, materials);
-  const costPerBreadIdr = costPerTrayIdr !== null && unitsPerTray > 0 ? Math.round(costPerTrayIdr / unitsPerTray) : null;
-  return { costPerTrayIdr, costPerBreadIdr, missingIngredient: recipe.some(line => !line.materialCode) };
+  return {
+    costPerTrayIdr,
+    costPerBreadIdr: costPerTrayIdr === null ? null : costPerBreadIdr(costPerTrayIdr, Number(trayYield)),
+    missingIngredient: recipe.some(line => !line.materialCode),
+  };
 }
 
 export function planningProductInput(

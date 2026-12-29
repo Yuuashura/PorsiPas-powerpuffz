@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
-import { randomBytes, randomUUID } from "node:crypto";
-import { once } from "node:events";
-import { readFile } from "node:fs/promises";
-import type { AddressInfo } from "node:net";
+import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-import express from "express";
-import { Pool } from "pg";
+import type { Pool } from "pg";
 import type { InventoryData } from "../shared/inventory";
 import type { DashboardData } from "../shared/contracts";
 import { nextDailyAction } from "../src/features/planning-flow/daily-steps";
@@ -19,67 +15,12 @@ import type { ProcessedStockData } from "../shared/processed-stock";
 import type { ProductionDay } from "../shared/production";
 import type { ReportData } from "../shared/reports";
 import type { DryingBatch, MaterialUse, ProductionDashboard, ProductionReport, ShiftSubmission } from "../shared/shifts";
-import { createApi } from "../server/api";
-import { connectDatabase } from "../server/database";
 import { confirmProductionStage } from "../server/planning-flow/production-stages";
 import { saveClosing } from "../server/planning-flow/closing";
+import { apiClient, expectStatus, planningBakery, signIn, signInSuperadmin, withBakery, type Api } from "./harness";
 
-function apiClient(apiBaseUrl: string, sessionCookie: string) {
-  async function request(path: string, body?: object, method = "POST") {
-    return globalThis.fetch(`${apiBaseUrl}${path}`, {
-      method: body ? method : "GET",
-      headers: { Cookie: sessionCookie, "Content-Type": "application/json" },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-  }
-  async function get<T>(path: string): Promise<T> {
-    const response = await request(path);
-    assert.equal(response.status, 200, await response.clone().text());
-    return response.json();
-  }
-  return { request, get, dashboard: () => get<ProductionDashboard>("/dashboard") };
-}
-
-async function withBakery(run: (context: {
-  api: ReturnType<typeof apiClient>; pool: Pool; base: string; schema: string;
-}) => Promise<void>, planning = false) {
-  const admin = connectDatabase();
-  const schemaName = `test_porsipas_${randomBytes(6).toString("hex")}`;
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, options: `-c search_path=${schemaName}` });
-  const app = express().use("/api", createApi(pool));
-  const server = app.listen(0, "127.0.0.1");
-  try {
-    await once(server, "listening");
-    await admin.query(`CREATE SCHEMA ${schemaName}`);
-    const [schema, demo] = await Promise.all([
-      readFile(new URL("../db/schema.sql", import.meta.url), "utf8"),
-      readFile(new URL("../db/demo.sql", import.meta.url), "utf8"),
-    ]);
-    await pool.query(`${schema} ${demo}`);
-    if (planning) await pool.query(await readFile(new URL("../db/planning-demo.sql", import.meta.url), "utf8"));
-    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
-    const session = await globalThis.fetch(`${base}/session/demo`, { method: "POST" });
-    assert.equal(session.status, 200, await session.clone().text());
-    const cookie = session.headers.getSetCookie()[0].split(";")[0];
-    await run({ api: apiClient(base, cookie), pool, base, schema });
-  } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
-    await pool.end();
-    await admin.query(`DROP SCHEMA IF EXISTS ${schemaName} CASCADE`);
-    await admin.end();
-  }
-}
-
-type Api = ReturnType<typeof apiClient>;
 const bread = "UNY-CKT";
 const cheese = "UNY-KJU";
-const planningBakery = "demo-perencanaan-porsipas";
-
-async function expectStatus(api: Api, path: string, expectedStatus: number, body?: object, method?: string) {
-  const result = await api.request(path, body, method);
-  assert.equal(result.status, expectedStatus, `${path} ${await result.clone().text()}`);
-  return result;
-}
 
 function shiftPath(dashboard: ProductionDashboard) {
   assert.ok(dashboard.shift);
@@ -213,20 +154,10 @@ test("a second bakery has independent production, catalog, materials, batches an
   const first = await start(api);
   assert.equal((await api.request(`${shiftPath(first)}/end`, submission(first, "handover", 4, 4))).status, 200);
   const [batch] = await api.get<DryingBatch[]>("/drying");
-  const password = randomUUID();
-  const signup = await globalThis.fetch(`${base}/session/register`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ name: "Bakery Dua", email: " Staf@example.test ", password }),
-  });
-  assert.equal(signup.status, 201, await signup.clone().text());
-  assert.deepEqual(signup.headers.getSetCookie(), []);
-  await pool.query("UPDATE bakeries SET operation_mode = 'shift' WHERE id = (SELECT bakery_id FROM workspace_accounts WHERE email = $1)", ["staf@example.test"]);
-  const login = await globalThis.fetch(`${base}/session/login`, {
-    method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: " STAF@example.test ", password }),
-  });
-  assert.equal(login.status, 200, await login.clone().text());
-  const other = apiClient(base, login.headers.getSetCookie()[0].split(";")[0]);
+  const account = { name: "Bakery Dua", email: "staf@example.test", password: randomUUID() };
+  await expectStatus(await signInSuperadmin(pool, base), "/accounts", 201, account);
+  await pool.query("UPDATE bakeries SET operation_mode = 'shift' WHERE id = (SELECT bakery_id FROM workspace_accounts WHERE email = $1)", [account.email]);
+  const other = await signIn(base, { ...account, email: " STAF@example.test " });
   assert.deepEqual((await other.dashboard()).products, []);
   assert.deepEqual((await other.get<InventoryData>("/inventory")).materials, []);
   assert.deepEqual(await other.get<ProductionReport>("/reports"), { dates: [], day: null });
@@ -286,15 +217,11 @@ test("schema upgrade preserves confirmed historical pieces and keeps them out of
   assert.equal(report?.batches[0].outputPieces, 6);
 }));
 
-test("a new account starts with an empty catalog and sets up its own forecasting history", () => withBakery(async ({ base }) => {
-  const anonymous = apiClient(base, "");
+test("a new account starts with an empty catalog and sets up its own forecasting history", () => withBakery(async ({ base, pool }) => {
   const credentials = { email: "new@example.test", password: randomUUID() };
-  const registration = await expectStatus(anonymous, "/session/register", 201, { ...credentials, name: "Bakery Baru" });
-  assert.deepEqual(registration.headers.getSetCookie(), []);
-  assert.deepEqual(await registration.json(), { email: credentials.email });
-  await expectStatus(anonymous, "/forecast", 401);
-  const login = await expectStatus(anonymous, "/session/login", 200, credentials);
-  const account = apiClient(base, login.headers.getSetCookie()[0].split(";")[0]);
+  await expectStatus(await signInSuperadmin(pool, base), "/accounts", 201, { ...credentials, name: "Bakery Baru" });
+  await expectStatus(apiClient(base, ""), "/forecast", 401);
+  const account = await signIn(base, credentials);
   assert.deepEqual((await account.get<PlanningCatalogData>("/catalog")).products, []);
   const dashboard = await account.get<DashboardData>("/dashboard");
   assert.deepEqual(dashboard.setup, { trayCapacity: null, hasMaterials: false, hasRecipes: false });
@@ -342,11 +269,11 @@ test("a new account starts with an empty catalog and sets up its own forecasting
     [[true, null], [false, 4], [false, 0]]);
 }));
 
-test("demo completes staged production, FIFO sales, four closing allocations, and stocked outputs", () => withBakery(async ({ api, pool }) => {
-  const demo = await api.get<DashboardData>("/dashboard");
-  assert.ok(demo.businessDate);
-  assert.equal(nextDailyAction(demo).path, "/stok-pagi");
-  const { businessDate } = demo;
+test("planning completes staged production, FIFO sales, four closing allocations, and stocked outputs", () => withBakery(async ({ api, pool }) => {
+  const dashboard = await api.get<DashboardData>("/dashboard");
+  assert.ok(dashboard.businessDate);
+  assert.equal(nextDailyAction(dashboard).path, "/stok-pagi");
+  const { businessDate } = dashboard;
   const dayPath = `/operation-days/${businessDate}`;
   const forecast = (await api.get<ForecastDay>("/forecast")).products.find(({ code }) => code === bread);
   assert.equal(forecast?.wma, 83);
@@ -419,7 +346,7 @@ test("demo completes staged production, FIFO sales, four closing allocations, an
   assert.ok(report?.day.closed);
   assert.equal(report.wasteCostIdr, 3584);
   const savedReport = await pool.query(
-    `SELECT d.waste_cost_idr, b.output_units, b.output_unit FROM production_days d
+    `SELECT d.waste_cost_idr::float8 AS waste_cost_idr, b.output_units, b.output_unit FROM production_days d
       JOIN drying_batches b USING (bakery_id, business_date)
       WHERE d.bakery_id = $1 AND d.business_date = $2 AND b.id = $3`, [planningBakery, businessDate, dryBatch.id],
   );
@@ -681,14 +608,8 @@ test("only one concurrent physical count wins, including a zero count, and a rep
   }, true));
 
 
-test("invalid registration, profile changes and duplicate dates leave the account and forecasts unchanged", () =>
-  withBakery(async ({ api, base }) => {
-    const anonymous = apiClient(base, "");
-    const account = { name: "Bakery", password: randomUUID(), email: "batas@example.test" };
-    await expectStatus(anonymous, "/session/register", 400, { ...account, name: " " });
-    await expectStatus(anonymous, "/session/register", 400, { ...account, password: "1234567" });
-    await expectStatus(anonymous, "/session/register", 201, account);
-    await expectStatus(anonymous, "/session/register", 409, account);
+test("invalid profile changes and duplicate dates leave the account and forecasts unchanged", () =>
+  withBakery(async ({ api }) => {
     const profile = await api.get<object>("/profile");
     await expectStatus(api, "/profile", 400, { ...profile, openingTime: "10:00", closingTime: "10:00" }, "PUT");
     await expectStatus(api, "/profile", 400, { ...profile, trayCapacity: 0 }, "PUT");

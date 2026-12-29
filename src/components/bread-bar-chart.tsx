@@ -21,7 +21,7 @@ function chartAxes(canvas: HTMLCanvasElement, maximum?: number) {
     waste: style.getPropertyValue("--red").trim(),
     grid: style.getPropertyValue("--tint").trim(),
   };
-  const axisFont = { family: style.fontFamily, size: 11 };
+  const axisFont = { family: style.fontFamily, size: 13 };
   const categoryAxis = {
     border: { display: false },
     grid: { display: false },

@@ -1,0 +1,84 @@
+import assert from "node:assert/strict";
+import { randomBytes, randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { readFile } from "node:fs/promises";
+import type { AddressInfo } from "node:net";
+import express from "express";
+import { Pool } from "pg";
+import type { ProductionDashboard } from "../shared/shifts";
+import { hashPassword } from "../server/access/credentials";
+import { saveSuperadmin } from "../server/access/superadmin";
+import { createApi } from "../server/api";
+import { connectDatabase } from "../server/database";
+import type { Mail, SendMail } from "../server/mailer";
+
+const shiftBakery = "dapur-unyil";
+export const planningBakery = "demo-perencanaan-porsipas";
+
+export function apiClient(apiBaseUrl: string, sessionCookie: string) {
+  async function request(path: string, body?: object, method = "POST") {
+    return globalThis.fetch(`${apiBaseUrl}${path}`, {
+      method: body ? method : "GET",
+      headers: { Cookie: sessionCookie, "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  }
+  async function get<T>(path: string): Promise<T> {
+    const response = await request(path);
+    assert.equal(response.status, 200, await response.clone().text());
+    return response.json();
+  }
+  return { request, get, dashboard: () => get<ProductionDashboard>("/dashboard") };
+}
+
+export type Api = ReturnType<typeof apiClient>;
+type Credentials = { email: string; password: string };
+
+export async function expectStatus(api: Api, path: string, expectedStatus: number, body?: object, method?: string) {
+  const result = await api.request(path, body, method);
+  assert.equal(result.status, expectedStatus, `${path} ${await result.clone().text()}`);
+  return result;
+}
+
+export async function signIn(base: string, { email, password }: Credentials) {
+  const login = await expectStatus(apiClient(base, ""), "/session/login", 200, { identifier: email, password });
+  return apiClient(base, login.headers.getSetCookie()[0].split(";")[0]);
+}
+
+export async function signInSuperadmin(pool: Pool, base: string) {
+  const credentials = { email: "superadmin@example.test", password: randomUUID() };
+  await saveSuperadmin(pool, credentials);
+  return signIn(base, credentials);
+}
+
+const readSql = (path: string) => readFile(new URL(path, import.meta.url), "utf8");
+
+export async function withBakery(run: (context: {
+  api: Api; pool: Pool; base: string; schema: string; mailbox: Mail[];
+}) => Promise<void>, planning = false, sendMail?: SendMail) {
+  const admin = connectDatabase();
+  const schemaName = `test_porsipas_${randomBytes(6).toString("hex")}`;
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, options: `-c search_path=${schemaName}` });
+  const mailbox: Mail[] = [];
+  const app = express().use("/api", createApi(pool, sendMail ?? (async (mail) => { mailbox.push(mail); })));
+  const server = app.listen(0, "127.0.0.1");
+  try {
+    await once(server, "listening");
+    await admin.query(`CREATE SCHEMA ${schemaName}`);
+    const schema = await readSql("../db/schema.sql");
+    await pool.query(schema);
+    await pool.query(await readSql("./fixtures/shift-bakery.sql"));
+    if (planning) await pool.query(await readSql("./fixtures/planning-bakery.sql"));
+
+    const credentials = { email: "bakery@example.test", password: randomUUID() };
+    await pool.query("INSERT INTO workspace_accounts (email, bakery_id, password_hash) VALUES ($1, $2, $3)",
+      [credentials.email, planning ? planningBakery : shiftBakery, await hashPassword(credentials.password)]);
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
+    await run({ api: await signIn(base, credentials), pool, base, schema, mailbox });
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await pool.end();
+    await admin.query(`DROP SCHEMA IF EXISTS ${schemaName} CASCADE`);
+    await admin.end();
+  }
+}

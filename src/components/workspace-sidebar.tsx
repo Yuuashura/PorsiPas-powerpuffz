@@ -8,11 +8,11 @@ type WorkspaceMenuItem = { path: string; label: string; icon?: string; completed
 
 export type WorkspaceMenuSection = { label?: string; links: readonly WorkspaceMenuItem[] };
 
-function WorkspaceBrand({ demo = false }: { demo?: boolean }) {
+function WorkspaceBrand() {
   return (
-    <Link to="/" className="brand" aria-label={demo ? "PorsiPas, dasbor demo" : "PorsiPas, dasbor"}>
+    <Link to="/" className="brand" aria-label="PorsiPas, dasbor">
       <span className="brand-mark" aria-hidden="true" />
-      <span>PorsiPas{demo && <small className="workspace-menu-demo">Data simulasi</small>}</span>
+      PorsiPas
     </Link>
   );
 }
@@ -77,21 +77,19 @@ export function WorkspaceSidebar({ workspace, desktopSections, mobileSections, s
     return () => mobile.removeEventListener("change", closeOnDesktop);
   }, []);
 
-  const workspaceType = workspace.demo ? "Data simulasi" : "Ruang kerja bakery";
-
   return (
     <>
       <aside className="sidebar" id="workspace-sidebar" inert={!sidebarOpen}>
         <WorkspaceBrand />
         <div className="workspace">
           <strong>{workspace.bakeryName}</strong>
-          <span>{workspaceType}</span>
+          <span>Ruang kerja bakery</span>
         </div>
         <WorkspaceLinks sections={desktopSections} variant="sidebar" />
         <WorkspaceAccount workspace={workspace} onLogout={onLogout} />
       </aside>
       <header className="workspace-menu-bar">
-        <WorkspaceBrand demo={workspace.demo} />
+        <WorkspaceBrand />
         <button type="button" className="button button--outline workspace-menu-button" aria-haspopup="dialog"
           aria-controls="workspace-menu" aria-expanded={menuOpen} onClick={() => {
             menu.current?.showModal();
@@ -106,7 +104,7 @@ export function WorkspaceSidebar({ workspace, desktopSections, mobileSections, s
         <div className="workspace-menu-heading">
           <div>
             <h2 id="workspace-menu-title">{workspace.bakeryName}</h2>
-            <p>{workspaceType}</p>
+            <p>Ruang kerja bakery</p>
           </div>
           <form method="dialog">
             <button className="button button--outline workspace-menu-button" type="submit" aria-label="Tutup menu">

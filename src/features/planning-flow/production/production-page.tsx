@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { productionBalance, remainingPlanTrays, type ProductionDay, type ProductionProduct } from "../../../../shared/production";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
-import { PageState } from "../../../components/page-state";
+import { OutdatedNotice, PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
+import { ProgressBar } from "../../../components/progress-bar";
 import { ProductPicker } from "../../../components/product-picker";
 import { formatNumber } from "../../../lib/format";
 import { useOperationWrite } from "../operations/use-operation-day";
@@ -20,7 +21,7 @@ function ClosePlan({ product, date, remaining, onSaved }: {
   async function closePlan() {
     if (!await confirm({
       title: `Tutup rencana ${product.name}?`,
-      description: `${formatNumber(remaining)} roti yang belum jadi akan dicatat sebagai selisih rencana.`,
+      description: `${formatNumber(remaining)} roti yang belum jadi akan dicatat sebagai selisih rencana. Loyang produk ini tidak bisa ditambah lagi hari ini.`,
       confirmLabel: "Tutup rencana",
     })) return;
     if (await save("production-close", { productCode: product.code })) onSaved(`Rencana ${product.name} ditutup.`);
@@ -38,36 +39,55 @@ type EditorProps = {
 };
 
 function ActivePlanControls({ product, day, onSaved, balance }: EditorProps & { balance: ReturnType<typeof productionBalance> }) {
+  if (balance.remainingTrays === 0) return (
+    <div className="notice">
+      <p>{product.plan?.plannedTrays ? "Semua loyang pada rencana sudah dicatat." : "Rencana hari ini 0 loyang."}</p>
+      <Link to={`/rencana-produksi?produk=${encodeURIComponent(product.code)}`}>Tambah loyang</Link>
+    </div>
+  );
   return (
     <>
-      {balance.remainingTrays > 0 ? (
-        <StageForm product={product} date={day.businessDate} remainingTrays={balance.remainingTrays} onSaved={onSaved} />
-      ) : <p className="notice">Semua loyang pada rencana sudah dicatat.</p>}
+      <StageForm product={product} date={day.businessDate} remainingTrays={balance.remainingTrays} onSaved={onSaved} />
       <ClosePlan product={product} date={day.businessDate} remaining={balance.remainingUnits} onSaved={onSaved} />
     </>
   );
 }
 
-function ProductionEditor({ day, product, onSaved }: EditorProps) {
-  const plan = product.plan;
-  const balance = plan && productionBalance(plan, product.unitsPerTray, product.producedUnits);
-  let editor;
-  let title = "Konfirmasi tahap berikutnya";
-  if (day.closed || plan?.closed) {
-    editor = <div className="notice"><h3>Rencana ditutup</h3>
-      {balance && <p>{formatNumber(balance.remainingUnits)} roti tidak terealisasi.</p>}</div>;
-  } else if (!product.morningConfirmed) {
-    editor = <div className="notice"><p>Konfirmasi stok pagi sebelum mulai produksi.</p><Link to="/stok-pagi">Periksa stok pagi</Link></div>;
-  } else if (!balance) {
-    title = "Buat rencana produksi";
-    editor = <Link className="button button--outline" to={`/rencana-produksi?produk=${encodeURIComponent(product.code)}`}>
-      Bandingkan pilihan batch
-    </Link>;
-  } else {
-    editor = <ActivePlanControls product={product} day={day} onSaved={onSaved} balance={balance} />;
-  }
+function EditorPanel({ product, title, children }: { product: ProductionProduct; title: string; children: ReactNode }) {
+  return <section className="panel production-editor"><h2>{title}</h2><ProductIdentity product={product} />{children}</section>;
+}
 
-  return <section className="panel production-editor"><h2>{title}</h2><ProductIdentity product={product} />{editor}</section>;
+function ProductionEditor({ day, product, onSaved }: EditorProps) {
+  const { plan } = product;
+  const balance = plan && productionBalance(plan, product.unitsPerTray, product.producedUnits);
+  const nextStage = "Konfirmasi tahap berikutnya";
+  if (day.closed || plan?.closed) {
+    return (
+      <EditorPanel product={product} title={nextStage}>
+        <div className="notice"><h3>Rencana ditutup</h3>
+          {balance && <p>{formatNumber(balance.remainingUnits)} roti tidak terealisasi.</p>}</div>
+      </EditorPanel>
+    );
+  }
+  if (!product.morningConfirmed) {
+    return (
+      <EditorPanel product={product} title={nextStage}>
+        <div className="notice"><p>Konfirmasi stok pagi sebelum mulai produksi.</p><Link to="/stok-pagi">Periksa stok pagi</Link></div>
+      </EditorPanel>
+    );
+  }
+  if (!balance) {
+    return (
+      <EditorPanel product={product} title="Buat rencana produksi">
+        <Link className="button button--outline" to={`/rencana-produksi?produk=${encodeURIComponent(product.code)}`}>Bandingkan pilihan batch</Link>
+      </EditorPanel>
+    );
+  }
+  return (
+    <EditorPanel product={product} title={balance.remainingTrays === 0 ? "Tidak ada loyang tersisa" : nextStage}>
+      <ActivePlanControls product={product} day={day} onSaved={onSaved} balance={balance} />
+    </EditorPanel>
+  );
 }
 
 function ProductionWorkspace({ day, refresh, productCode }: { day: ProductionDay; refresh: () => void; productCode: string | null }) {
@@ -84,12 +104,15 @@ function ProductionWorkspace({ day, refresh, productCode }: { day: ProductionDay
 
   return (
     <div className="operation-flow">
-      <dl className="panel closing-counts" aria-label="Ringkasan produksi">
-        <div><dt>Total rencana</dt><dd>{formatNumber(totals.planned)} roti</dd></div>
-        <div><dt>Terkonfirmasi</dt><dd>{formatNumber(totals.confirmed)} roti</dd></div>
-        <div><dt>Kapasitas tersisa</dt><dd>{formatNumber(totals.pending)} roti</dd></div>
-        <div><dt>Stok {product.name}</dt><dd>{formatNumber(product.availableUnits)} roti</dd></div>
-      </dl>
+      <section className="panel" aria-label="Ringkasan produksi">
+        <dl className="closing-counts">
+          <div><dt>Total rencana</dt><dd>{formatNumber(totals.planned)} roti</dd></div>
+          <div><dt>Terkonfirmasi</dt><dd>{formatNumber(totals.confirmed)} roti</dd></div>
+          <div><dt>Kapasitas tersisa</dt><dd>{formatNumber(totals.pending)} roti</dd></div>
+          <div><dt>Stok {product.name}</dt><dd>{formatNumber(product.availableUnits)} roti</dd></div>
+        </dl>
+        {totals.planned > 0 && <ProgressBar label="Roti terkonfirmasi dari total rencana" value={totals.confirmed} max={totals.planned} />}
+      </section>
       <div className="two-column-layout">
         <section className="panel" aria-labelledby="production-products-title">
           <h2 id="production-products-title">Hasil per produk</h2>
@@ -139,9 +162,10 @@ export function ProductionPage({ onSaved }: { onSaved: () => void }) {
       <header className="page-heading"><div><h1>Catat hasil produksi</h1>
         <p>Catat tambahan hasil per tahap. Roti yang dikonfirmasi langsung siap dijual.</p>
       </div></header>
-      {error || data === undefined ? <PageState error={error} retry={reload} /> : data ? (
-        <ProductionWorkspace key={`${data.businessDate}-${code}`} productCode={code} day={data} refresh={() => { reload(); onSaved(); }} />
-      ) : <p className="state-panel">Belum ada hari operasional untuk produksi.</p>}
+      {data === undefined ? <PageState error={error} retry={reload} /> : <OutdatedNotice error={error} retry={reload} />}
+      {data && <ProductionWorkspace key={`${data.businessDate}-${code}`} productCode={code} day={data}
+        refresh={() => { reload(); onSaved(); }} />}
+      {data === null && <p className="state-panel">Belum ada hari operasional untuk produksi.</p>}
     </>
   );
 }

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { allocatedUnits, closingActions, type Allocation, type ClosingData, type ClosingItem } from "../../../../shared/closing";
+import { allocatedUnits, closingActions, totalMorningWaste, type Allocation, type ClosingData, type ClosingItem } from "../../../../shared/closing";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
 import { PageHeading } from "../../../components/page-heading";
@@ -34,7 +34,8 @@ function DailyCounts({ items }: { items: ClosingItem[] }) {
   );
 }
 
-function ClosingSummary({ units, wasteCostIdr }: { units: Allocation; wasteCostIdr: number | null }) {
+function ClosingSummary({ units, wasteCostIdr, items }: { units: Allocation; wasteCostIdr: number | null; items: ClosingItem[] }) {
+  const morningWaste = totalMorningWaste(items);
   return (
     <aside className="panel closing-summary" aria-labelledby="closing-summary-title">
       <h2 id="closing-summary-title">Sisa hari ini</h2>
@@ -46,6 +47,9 @@ function ClosingSummary({ units, wasteCostIdr }: { units: Allocation; wasteCostI
       <p className="muted">Biaya bahan yang terbuang</p>
       <strong>{wasteCostIdr === null ? "Biaya belum lengkap" : formatMoney(wasteCostIdr)}</strong>
       <p className="muted">{formatNumber(units.discarded)} roti dicatat sebagai dibuang.</p>
+      {morningWaste.units > 0 && <p className="muted">
+        {formatNumber(morningWaste.units)} roti tidak layak jual saat pagi sudah tercatat terpisah.
+      </p>}
       {units.processed > 0 && <p className="muted">Catat hasil sesuai satuan produk setelah pengolahan selesai.</p>}
     </aside>
   );
@@ -97,15 +101,21 @@ function ClosingForm({ day, reloadError, reloading, reload, onSaved }: {
   const showToast = useToast();
   const { send, sending, failed, clearFailure } = useJsonAction();
   const [edits, setEdits] = useState<ClosingEdits>({});
+  const [attempted, setAttempted] = useState(false);
   const draft = deriveClosingDraft(day, edits);
   const busy = sending || reloading;
-  const canSubmit = draft.ready && !busy && !reloadError;
+  const blocked = busy || Boolean(reloadError);
   const needsProcessing = draft.units.processed > 0;
   const dryingPath = `/roti-kering?tanggal=${day.businessDate}`;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canSubmit) return;
+    if (blocked) return;
+    if (!draft.ready) {
+      setAttempted(true);
+      event.currentTarget.querySelector<HTMLInputElement>('input[data-incomplete="true"]')?.focus();
+      return;
+    }
     if (!await confirm({
       title: "Tutup hari ini?",
       description: "Rencana yang tersisa akan ditutup. Hasil olahan dapat dicatat setelah pengolahan selesai.",
@@ -127,12 +137,12 @@ function ClosingForm({ day, reloadError, reloading, reload, onSaved }: {
           <section className="panel closing-allocation" aria-labelledby="closing-allocation-title">
             <h2 id="closing-allocation-title">{day.closed ? "Hasil pemilahan" : "Pilah sisa roti"}</h2>
             <fieldset disabled={busy} aria-labelledby="closing-allocation-title">
-              <AllocationTable day={day} draft={draft}
+              <AllocationTable day={day} draft={draft} attempted={attempted}
                 onChange={(code, choice) => setEdits((current) => ({ ...current, [code]: choice }))} />
             </fieldset>
             <ClosingStatus draft={draft} day={day} />
           </section>
-          <ClosingSummary units={draft.units} wasteCostIdr={draft.wasteCostIdr} />
+          <ClosingSummary units={draft.units} wasteCostIdr={draft.wasteCostIdr} items={day.items} />
         </div>
         <MaterialUsage items={day.materialUsage} />
         <ClosingFeedback reloading={reloading} reloadError={reloadError} failed={failed}
@@ -146,7 +156,7 @@ function ClosingForm({ day, reloadError, reloading, reload, onSaved }: {
           ) : (
             <>
               <Link className="button button--outline" to="/penjualan">Kembali ke penjualan</Link>
-              <button className="button button--primary" type="submit" disabled={!canSubmit}>
+              <button className="button button--primary" type="submit" disabled={blocked}>
                 {sending ? "Menyimpan…" : needsProcessing ? "Tutup hari dan buka olahan" : "Simpan dan tutup hari"}
               </button>
             </>

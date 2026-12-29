@@ -4,7 +4,7 @@ PorsiPas membantu bakery merencanakan produksi berdasarkan permintaan, memantau 
 
 ## Menjalankan aplikasi
 
-Siapkan Node.js 24 agar versinya sama dengan CI, serta PostgreSQL lokal. Salin `.env.example` ke `.env` dan sesuaikan `DATABASE_URL` dengan database proyek.
+Siapkan Node.js 24 agar versinya sama dengan CI, serta PostgreSQL lokal. Salin `.env.example` ke `.env`, sesuaikan `DATABASE_URL` dengan database proyek, lalu isi `SUPERADMIN_EMAIL` dan `SUPERADMIN_PASSWORD` (8–128 karakter).
 
 ```sh
 npm ci
@@ -12,14 +12,52 @@ npm run db:setup
 npm run dev
 ```
 
-Buka [PorsiPas di localhost](http://127.0.0.1:5173). Pilih **Buka demo** untuk masuk ke Toko Roti Hangat dengan bahan, produk, stok awal, dan riwayat contoh. Pilih **Siapkan bakery** lalu masuk dengan akun baru untuk menyiapkan toko dengan katalog kosong. Jalankan `npm run db:setup` saat memperbarui database. Setup menambahkan struktur baru dan mempertahankan transaksi yang sudah tersimpan, termasuk data demo yang telah diubah.
+Buka [PorsiPas di localhost](http://127.0.0.1:5173). `npm run db:setup` memperbarui struktur database, mempertahankan transaksi yang sudah tersimpan, dan membuat akun superadmin dari `.env`. Untuk mengganti email atau kata sandi superadmin, ubah `.env` lalu jalankan perintah yang sama. Hanya ada satu superadmin, dan sesi lamanya berakhir setiap kali perintah ini dijalankan. Tanpa kedua variabel itu, superadmin yang tersimpan tidak berubah.
+
+## Beranda, akun, dan halaman Masuk
+
+Pengunjung yang belum masuk melihat beranda di `/` berisi penjelasan aplikasi, contoh hitungan, alur harian, dan kontak admin. Sesudah masuk, alamat yang sama membuka dasbor bakery atau daftar akun superadmin. Isi `VITE_ADMIN_WHATSAPP` atau `VITE_ADMIN_EMAIL` di `.env` untuk menampilkan kontak. Keduanya terlihat oleh semua pengunjung, jadi jangan memakai email masuk superadmin. Jalankan ulang `npm run dev` atau `npm run build` setelah mengubahnya.
+
+1. **Daftar** (`/daftar`) meminta email, username, dan kata sandi, lalu mengirim kode 6 angka ke email itu. Akun baru dibuat setelah kodenya benar. Username menjadi nama awal toko dan bisa dipakai untuk masuk.
+2. **Lupa kata sandi** (`/lupa-kata-sandi`) mengirim kode ke email akun. Kata sandi baru mengeluarkan bakery dari semua perangkat.
+3. Kode berlaku 10 menit dan 5 kali percobaan. Satu email bisa meminta kode sekali per menit dan 5 kali per jam. Halaman daftar dan reset tidak memberi tahu apakah sebuah email punya akun.
+4. Superadmin masuk dari halaman yang sama. Superadmin melihat daftar akun, bisa mendaftarkan bakery tanpa kode, mengganti kata sandinya, dan menonaktifkan akun tanpa menghapus data toko. Superadmin tidak bisa membuka data operasional bakery. Kata sandi superadmin hanya diganti lewat `.env`.
+
+### Mengirim kode lewat Gmail
+
+1. Aktifkan Verifikasi 2 Langkah di akun Google yang akan mengirim email.
+2. Buat sandi aplikasi di [halaman Sandi aplikasi Google](https://myaccount.google.com/apppasswords). Google memberi 16 huruf. Kata sandi Gmail biasa tidak bisa dipakai.
+3. Isi `GMAIL_USER` dengan alamat Gmail itu dan `GMAIL_APP_PASSWORD` dengan 16 huruf tadi di `.env`, lalu jalankan ulang aplikasi.
+
+Selama keduanya kosong, `npm run dev` menampilkan kode di terminal supaya alurnya tetap bisa dicoba. `npm start` tidak pernah menampilkan kode dan menolak pendaftaran sampai Gmail diisi.
+
+### Sebelum dibuka untuk umum
+
+Jalankan aplikasi di belakang HTTPS. Isi `TRUSTED_PROXIES` dengan jumlah proxy di depan aplikasi, biasanya 1, supaya batas percobaan dihitung per pengunjung dan cookie sesi hanya dikirim lewat HTTPS. Batas percobaan disimpan di memori satu proses. Jika nanti memakai beberapa proses server, pindahkan ke penyimpanan bersama.
+
+## Struktur kode
+
+| Folder | Isi |
+|---|---|
+| `shared/` | Aturan bisnis dan validasi yang dipakai browser serta server |
+| `server/access/` | Akun, sesi, kode email, pendaftaran, dan reset kata sandi |
+| `server/planning-flow/`, `src/features/planning-flow/` | Mode perencanaan |
+| `server/shift-flow/`, `src/features/shift-flow/` | Mode shift |
+| `src/features/access/`, `home/`, `superadmin/` | Halaman masuk, beranda, dan pengelolaan akun |
+| `src/components/`, `src/lib/` | Komponen dan fungsi bersama |
+
+`npm run lint` menolak impor yang melanggar batas ini, misalnya mode perencanaan yang mengambil kode mode shift.
+
+## Validasi isian
+
+Alasan penolakan tampil di bawah kolomnya dalam bahasa Indonesia, dan kursor pindah ke kolom pertama yang perlu diperbaiki. Aturan teks, kode, email, username, kata sandi, dan jam buka ada di [`shared/field-rules.ts`](./shared/field-rules.ts). Formulir dan API memakai aturan yang sama, jadi alasannya juga sama. [`form-field.tsx`](./src/components/form-field.tsx) dan [`quantity-field.tsx`](./src/components/quantity-field.tsx) menampilkannya dengan validasi bawaan browser. Harga bahan per kg dan biaya per roti dibatasi Rp100.000.000 untuk mencegah salah ketik. Stok, izin, dan status hari tetap diperiksa ulang di server.
 
 ## Mencoba alur perencanaan
 
 1. Isi kapasitas oven di **Pengaturan & oven**. Daftarkan bahan, stok dalam gram, dan harga per kg di **Persediaan bahan**. Gunakan **Catat bahan masuk** untuk menambah stok, misalnya 5.000 g tepung yang dibeli di pasar. Tulis asal pembelian jika perlu. Tambahkan roti, foto, hasil per loyang, dan resep di **Produk & resep**.
-2. Konfirmasi roti layak jual di **Periksa stok**. Di **Perkiraan**, masukkan riwayat awal atau isi perkiraan manual jika belum ada tujuh hari operasional. Contoh Unyil Cokelat memakai penjualan 71, 74, 77, 80, 83, 86, dan 89. WMA menghasilkan 83 roti dan SMA 80 roti.
-3. Di **Rencana produksi**, bandingkan dua pilihan batch jika jumlah kebutuhan berada di antara ukuran loyang. Saat bahan kurang, tinjau alternatif atau simpan draf dengan peringatan. Di **Produksi**, konfirmasi hasil dan gram aktual per tahap. Stok bahan, roti siap jual, dan biaya bahan diperbarui bersama.
-4. Catat penjualan dan permintaan yang tidak terpenuhi jika diketahui. Staf dapat mengoreksi asal lot penjualan. Di **Tutup hari**, cocokkan alokasi simpan, olah, alihkan, dan buang dengan sisa tiap produk. Biaya limbah mengikuti biaya bahan yang tercatat untuk lot yang dibuang.
+2. Konfirmasi roti layak jual di **Periksa stok pagi**. Sisa simpanan yang tidak layak jual tercatat sebagai limbah hari itu dengan biaya lot tertuanya. Di **Perkiraan**, masukkan riwayat awal atau isi perkiraan manual jika belum ada tujuh hari operasional. Contoh Unyil Cokelat memakai penjualan 71, 74, 77, 80, 83, 86, dan 89. WMA menghasilkan 83 roti dan SMA 80 roti.
+3. Di **Rencana produksi**, bandingkan dua pilihan batch jika jumlah kebutuhan berada di antara ukuran loyang, atau isi sendiri jumlah loyangnya. Isi 0 jika produk tidak dibuat, dan tambah loyang jika pembeli melebihi perkiraan. Saat bahan kurang, tinjau alternatif atau simpan draf dengan peringatan. Di **Produksi**, konfirmasi hasil dan gram aktual per tahap. Stok bahan, roti siap jual, dan biaya bahan diperbarui bersama.
+4. Catat penjualan dan permintaan yang tidak terpenuhi jika diketahui. Staf dapat mengoreksi asal lot atau menghapus penjualan yang salah catat sebelum tutup hari. Di **Tutup hari**, cocokkan alokasi simpan, olah, alihkan, dan buang dengan sisa tiap produk. Biaya limbah mengikuti biaya bahan yang tercatat untuk lot yang dibuang.
 5. Jika akan mengolah sisa, buat produk berjenis **Olahan** dan pilih satuannya di **Produk & resep**. Saat tutup hari, pilih produk tujuan untuk sisa yang masuk **Olah**. Konfirmasi hasil di **Olahan sisa** setelah pengolahan selesai dan catat penjualan atau pengeluaran lain. Di **Laporan harian**, periksa produksi, pemakaian bahan, pemilahan, hasil olahan, dan stok keluar.
 
 Petunjuk per langkah tersedia melalui **Buka panduan** di Dasbor.

@@ -1,11 +1,22 @@
 import {
-  batchChoices, canEditPlan, draftTrays, maxDraftTrays, summarizePlan, type DraftSelection, type TraySelection,
+  batchChoices, canEditPlan, draftTrays, maxDraftTrays, productionNeed, summarizePlan, type DraftSelection, type TraySelection,
 } from "../../../../shared/planning";
 import type { ProductionDay, ProductionProduct } from "../../../../shared/production";
+import { formatNumber } from "../../../lib/format";
 
-type PlanChoices = { activeCode: string; selection: TraySelection };
-export type PendingPlan = PlanChoices & { businessDate: string };
+/** Chosen trays, with the saved plan of each product at the moment of choosing. */
+export type PlanChoices = {
+  businessDate: string; activeCode: string; selection: TraySelection; basis: Record<string, string>;
+};
 type PlanDraft = PlanChoices & { acknowledgedWarning: string | null };
+
+function savedState({ plan }: ProductionProduct) {
+  return plan ? `${plan.plannedTrays}/${plan.usedTrays}` : "";
+}
+
+export function planBasis(day: ProductionDay) {
+  return Object.fromEntries(day.products.map(product => [product.code, savedState(product)]));
+}
 
 function initialTrays(product: ProductionProduct) {
   if (product.plan) return draftTrays(product);
@@ -13,28 +24,60 @@ function initialTrays(product: ProductionProduct) {
   return Math.min(maxDraftTrays(product), smallerBatch);
 }
 
-export function startPlan(day: ProductionDay, productCode: string | null, pending: PendingPlan | null): PlanDraft {
-  const saved: PlanChoices = pending?.businessDate === day.businessDate
-    ? pending : { activeCode: "", selection: {} };
-  const selection: TraySelection = {};
-  for (const product of day.products.filter(canEditPlan)) {
-    selection[product.code] = saved.selection[product.code] ?? initialTrays(product);
-  }
-  const requested = productCode ?? saved.activeCode;
+/**
+ * Drops a choice once its plan changed on another page or device. Otherwise trays that were recorded
+ * in the meantime would be planned a second time, and a newer decision would be overwritten.
+ */
+export function currentSelection(day: ProductionDay, choices: PlanChoices | null): TraySelection {
+  const { selection = {}, basis = {} } = choices?.businessDate === day.businessDate ? choices : {};
+  return Object.fromEntries(day.products.filter(canEditPlan).map((product) => {
+    const chosen = basis[product.code] === savedState(product) ? selection[product.code] : undefined;
+    return [product.code, chosen ?? initialTrays(product)];
+  }));
+}
+
+export function startPlan(day: ProductionDay, productCode: string | null, pending: PlanChoices | null): PlanDraft {
+  const requested = productCode ?? pending?.activeCode;
   const active = day.products.find(product => product.code === requested) ?? day.products[0];
-  return { activeCode: active?.code ?? "", selection, acknowledgedWarning: null };
+  return {
+    businessDate: day.businessDate, activeCode: active?.code ?? "",
+    selection: currentSelection(day, pending), basis: planBasis(day), acknowledgedWarning: null,
+  };
+}
+
+/** Names the plans that saving would change and the products it would leave unmade, so neither happens unnoticed. */
+function describeChanges(products: ProductionProduct[], selections: DraftSelection[]) {
+  return products.flatMap((product) => {
+    const selection = selections.find(({ productCode }) => productCode === product.code);
+    if (!selection) return [];
+    const { previousTrays, trays } = selection;
+    if (previousTrays === null) {
+      const need = productionNeed(product) ?? 0;
+      return trays === 0 && need > 0 ? [`${product.name} tidak dibuat, kurang ${formatNumber(need)} roti.`] : [];
+    }
+    const total = selection.usedTrays + trays;
+    return total === previousTrays ? []
+      : [`${product.name} dari ${formatNumber(previousTrays)} menjadi ${formatNumber(total)} loyang.`];
+  });
 }
 
 export function assessPlan(day: ProductionDay, selection: TraySelection, acknowledgedWarning: string | null) {
   const summary = summarizePlan(day, selection);
   const warning = summary.hasShortage ? JSON.stringify([summary.missingRecipe, summary.shortages]) : null;
   const acknowledgeShortage = warning !== null && warning === acknowledgedWarning;
-  const selections: DraftSelection[] = day.products.filter(canEditPlan).map(product => ({
+  // 0 trays without a shown need is not a choice. Another device may raise the forecast before this page is saved.
+  const decided = day.products.filter(product =>
+    canEditPlan(product) && (product.plan || selection[product.code] || productionNeed(product)));
+  const selections: DraftSelection[] = decided.map(product => ({
     productCode: product.code, trays: selection[product.code] ?? draftTrays(product),
     previousTrays: product.plan?.plannedTrays ?? null, usedTrays: product.plan?.usedTrays ?? 0,
   }));
-  const changesSavedPlan = selections.some(({ previousTrays, usedTrays, trays }) =>
-    previousTrays !== null && previousTrays !== usedTrays + trays);
   const ready = !day.closed && selections.length > 0 && !summary.capacityExceeded && (!warning || acknowledgeShortage);
-  return { summary, warning, ready, changesSavedPlan, payload: { selections, acknowledgeShortage } };
+  // An alternative serves the forecast, so it has nothing to offer once only extra trays are planned.
+  const needsAlternative = (summary.hasShortage || summary.capacityExceeded)
+    && day.products.some(product => canEditPlan(product) && productionNeed(product));
+  return {
+    summary, warning, ready, needsAlternative, changes: describeChanges(day.products, selections),
+    payload: { selections, acknowledgeShortage },
+  };
 }

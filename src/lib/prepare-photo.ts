@@ -3,7 +3,9 @@ import { MAX_PHOTO_BYTES } from "../../shared/catalog";
 export async function preparePhoto(file: File) {
   if (!["image/jpeg", "image/png"].includes(file.type)) throw new Error("Pilih foto JPG atau PNG.");
   if (file.size > 10_000_000) throw new Error("Pilih foto dengan ukuran maksimal 10 MB.");
-  const picture = await createImageBitmap(file);
+  const picture = await createImageBitmap(file).catch(() => {
+    throw new Error("Foto tidak dapat dibaca. Pilih berkas JPG atau PNG lain.");
+  });
   try {
     const canvas = document.createElement("canvas");
     const scale = Math.min(1, 960 / Math.max(picture.width, picture.height));

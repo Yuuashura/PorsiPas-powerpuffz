@@ -9,10 +9,16 @@ export type BreadLot = {
 
 export type LotPortion = { lotId: string; units: number };
 
-export type SaleSources = {
-  lots: BreadLot[];
-  sales: { id: string; units: number; recordedAt: string; portions: LotPortion[] }[];
+export type RecordedSale = {
+  id: string;
+  units: number;
+  recordedAt: string;
+  /** A stock-out was noted at or after this sale, so it cannot be true if the sale never happened. */
+  precedesStockout: boolean;
+  portions: LotPortion[];
 };
+
+export type SaleSources = { lots: BreadLot[]; sales: RecordedSale[] };
 
 export function takeFifo(lots: BreadLot[], units: number): LotPortion[] {
   let remaining = units;
@@ -24,6 +30,23 @@ export function takeFifo(lots: BreadLot[], units: number): LotPortion[] {
     if (!remaining) break;
   }
   return portions;
+}
+
+/** Cost of the oldest units, or null when a lot has no cost or the lots hold too few units. */
+export function fifoCostIdr(lots: BreadLot[], units: number) {
+  let costIdr = 0;
+  let countedUnits = 0;
+  for (const { lotId, units: count } of takeFifo(lots, units)) {
+    const lotCostIdr = lots.find(({ id }) => id === lotId)?.unitCostIdr;
+    if (lotCostIdr == null) return null;
+    costIdr += lotCostIdr * count;
+    countedUnits += count;
+  }
+  return countedUnits === units ? costIdr : null;
+}
+
+export function removePortions(lots: BreadLot[], portions: LotPortion[]) {
+  return restorePortions(lots, portions.map(({ lotId, units }) => ({ lotId, units: -units })));
 }
 
 export function restorePortions(lots: BreadLot[], portions: LotPortion[]) {

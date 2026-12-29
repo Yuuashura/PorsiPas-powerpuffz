@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import type { DayReport, ReportData } from "../../../../shared/reports";
-import { closingActions } from "../../../../shared/closing";
+import { dailyWaste, type DayReport, type ReportData } from "../../../../shared/reports";
+import { closingActions, type ClosingItem } from "../../../../shared/closing";
 import { OperationalChart } from "../../../components/operational-chart";
-import { PageState } from "../../../components/page-state";
+import { ReportState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
 import { useApiData } from "../../../lib/api";
 import { formatDate, formatMoney, formatNumber } from "../../../lib/format";
@@ -23,7 +23,7 @@ function SurplusChart({ outcomes, remaining }: { outcomes: DayReport["outcomes"]
   return (
     <>
       <OperationalChart label="Grafik pembagian sisa roti" points={points} orientation="horizontal" maximum={remaining} />
-      <details className="chart-breakdown">
+      <details className="chart-breakdown animated-details">
         <summary>Rincian pemilahan</summary>
         <dl>{points.map(({ title, units }) => (
           <div key={title}><dt>{title}</dt><dd>{formatNumber(units)} roti</dd></div>
@@ -33,15 +33,38 @@ function SurplusChart({ outcomes, remaining }: { outcomes: DayReport["outcomes"]
   );
 }
 
+const costLabel = (costIdr: number | null) => costIdr === null ? "biaya belum tersedia" : formatMoney(costIdr);
+
+function WasteAmount({ units, costIdr }: { units: number; costIdr: number | null }) {
+  return <span>{formatNumber(units)} roti · {costLabel(costIdr)}</span>;
+}
+
+/** Only needed when part of the waste comes from the morning check. The summary above already covers closing alone. */
+function WasteSources({ items, waste, closed }: { items: ClosingItem[]; waste: ReturnType<typeof dailyWaste>; closed: boolean }) {
+  if (!waste.morning.units) return null;
+  return (
+    <section className="panel operation-editor">
+      <h2>Asal roti yang dibuang</h2>
+      <ul className="stock-history">
+        {items.filter(({ morningWasteUnits }) => morningWasteUnits > 0).map(({ product, morningWasteUnits, morningWasteCostIdr }) =>
+          <li key={product.code}><strong>{product.name}, tidak layak saat pagi</strong>
+            <WasteAmount units={morningWasteUnits} costIdr={morningWasteCostIdr} /></li>)}
+        <li><strong>Pemilahan tutup hari</strong>{closed ? <WasteAmount {...waste.closing} /> : <span>Belum tutup hari</span>}</li>
+      </ul>
+    </section>
+  );
+}
+
 function DayResults({ report }: { report: DayReport }) {
-  const { day, planned, outcomes, wasteCostIdr, processedBatches, processedExits } = report;
+  const { day, planned, outcomes, processedBatches, processedExits } = report;
+  const waste = dailyWaste(report);
   const sold = day.items.reduce((sum, item) => sum + item.soldUnits, 0);
   const remaining = day.items.reduce((sum, item) => sum + item.remainingUnits, 0);
   const numbers = [
     { label: "Terjual", units: sold, detail: "penjualan tercatat" },
     { label: "Surplus", units: remaining, detail: "sebelum pemilahan" },
     { label: "Diolah", units: outcomes.processed, detail: "roti sumber olahan" },
-    { label: "Dibuang", units: outcomes.discarded, detail: wasteCostIdr === null ? "biaya belum tersedia" : formatMoney(wasteCostIdr) },
+    { label: "Dibuang", units: waste.units, detail: costLabel(waste.costIdr) },
   ];
   return (
     <>
@@ -70,6 +93,7 @@ function DayResults({ report }: { report: DayReport }) {
             : <p className="notice">Hari masih berjalan. Pemilahan muncul setelah tutup hari.</p>}
         </section>
       </div>
+      <WasteSources items={day.items} waste={waste} closed={day.closed} />
       <MaterialUsage items={day.materialUsage} />
       <section className="panel operation-editor">
         <h2>Hasil dan stok keluar olahan</h2>
@@ -95,7 +119,7 @@ export function ReportsPage() {
   return (
     <>
       <header className="page-heading"><div><h1>Laporan operasional</h1><p>Lihat penjualan, sisa produksi, pengolahan, dan limbah aktual.</p></div></header>
-      {error || !data ? <PageState error={error} retry={reload} /> : (
+      {error || !data ? <ReportState error={error} retry={reload} dated={date !== null} /> : (
         <div className="operation-flow">
           {data.dates.length > 0 && <div className="forecast-selector">
             <label htmlFor="report-date">Tanggal operasional</label>

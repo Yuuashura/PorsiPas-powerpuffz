@@ -24,7 +24,7 @@ export function Dashboard({ data }: { data: DashboardData }) {
 
   return (
     <>
-      <DashboardHeading nextAction={next}
+      <DashboardHeading nextAction={next} products={scheduled}
         description={`${data.businessDate ? formatDate(data.businessDate) : "Belum ada hari operasional"} · ${scheduled.length} produk masuk rencana`} />
       {!data.closed && <SetupGuide setup={data.setup} />}
       <DailyFlowGuide nextPath={next.path} closed={data.closed} />

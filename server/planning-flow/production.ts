@@ -3,7 +3,7 @@ import type { DashboardData, PlannedProduct } from "../../shared/contracts";
 import { productionNeed } from "../../shared/planning";
 import type { OperationDay } from "../../shared/operations";
 import { remainingPlanTrays } from "../../shared/production";
-import { readProcessedProducts } from "./olahan";
+import { readProcessedProducts } from "./processed-stock";
 import { readForecasts } from "./forecast";
 import { readOperationDay } from "./operations";
 import { readProductionPlans } from "./production-stages";
@@ -54,7 +54,7 @@ export async function readDashboard(pool: Pool, bakeryId: string): Promise<Dashb
 
   const products = day?.products ?? [];
   const forecastsByCode = new Map(forecast?.products.map(({ code, estimateUnits }) => [code, estimateUnits]));
-  const plansByCode = new Map(productionPlans.map((item) => [item.productCode, item]));
+  const plannedCodes = new Set(productionPlans.map(({ productCode }) => productCode));
   return {
     ...workspace, products: plan.rows.map((product) => ({
       ...product,
@@ -63,8 +63,8 @@ export async function readDashboard(pool: Pool, bakeryId: string): Promise<Dashb
     workflow: {
       hasForecast: (forecast?.products ?? []).some(({ estimateUnits }) => estimateUnits !== null),
       needsPlanning: products.some((product) => {
-        const existing = plansByCode.get(product.code);
-        if (existing?.closed || existing?.plannedTrays) return false;
+        // A saved plan is a decision, including one of 0 trays.
+        if (plannedCodes.has(product.code)) return false;
         return (productionNeed({ ...product, forecastUnits: forecastsByCode.get(product.code) ?? null }) ?? 0) > 0;
       }),
       remainingTrays: productionPlans.reduce((total, item) => total + (item.closed ? 0 : remainingPlanTrays(item)), 0),

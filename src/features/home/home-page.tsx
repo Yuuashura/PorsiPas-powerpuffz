@@ -1,0 +1,139 @@
+import { useEffect, type ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { BreadTray } from "../../components/bread-tray";
+import { DoughText } from "../../components/dough-text";
+import { dailySteps } from "../planning-flow/daily-steps";
+import { adminContacts } from "./admin-contacts";
+import { productionExample } from "./production-example";
+import { useSeen } from "./use-seen";
+import "./home.css";
+
+const contacts = adminContacts({
+  whatsapp: import.meta.env.VITE_ADMIN_WHATSAPP, email: import.meta.env.VITE_ADMIN_EMAIL,
+});
+
+const sections = [
+  { id: "beranda", label: "Beranda" },
+  { id: "contoh", label: "Contoh" },
+  { id: "alur", label: "Alur" },
+  { id: "tentang", label: "Tentang" },
+  { id: "kontak", label: "Kontak" },
+];
+
+function HomeHeader() {
+  return (
+    <header className="home-header">
+      <Link className="brand" to="/"><span className="brand-mark" aria-hidden="true" />PorsiPas</Link>
+      <nav aria-label="Menu beranda">
+        {sections.map(({ id, label }) => <a href={`#${id}`} key={id}><DoughText>{label}</DoughText></a>)}
+      </nav>
+      <div className="home-header__access">
+        <Link className="button button--outline" to="/masuk">Masuk</Link>
+        <Link className="button button--primary" to="/daftar">Daftar</Link>
+      </div>
+    </header>
+  );
+}
+
+function HeroBanner() {
+  return (
+    <section className="home-hero" id="beranda">
+      <div className="home-hero__text">
+        <h1>Berapa roti yang perlu dibuat hari ini?</h1>
+        <p>PorsiPas membantu pemilik bakery menghitungnya dari catatan penjualan, stok pagi, kapasitas oven, dan bahan yang ada.
+          Tujuannya mengurangi roti sisa tanpa membuat pembeli kehabisan.</p>
+        <div className="home-actions">
+          <Link className="button button--primary" to="/daftar">Daftarkan bakery</Link>
+          <a className="button button--outline" href="#contoh">Lihat contoh hitungan</a>
+        </div>
+      </div>
+      <BreadTray />
+    </section>
+  );
+}
+
+function ProductionExample() {
+  const { soldPerDay, forecastUnits, availableUnits, neededUnits, unitsPerTray, choices } = productionExample;
+  const section = useSeen<HTMLElement>();
+  return (
+    <section className="home-example home-reveal" id="contoh" ref={section}>
+      <div>
+        <h2>Contoh hitungan Unyil Cokelat</h2>
+        <p>Angka penjualan dan stok ini contoh. Hasilnya dihitung dengan rumus yang sama seperti di aplikasi.</p>
+      </div>
+      <dl>
+        <div><dt>Terjual selama tujuh hari terakhir</dt><dd>{soldPerDay.join(", ")}</dd></div>
+        <div><dt>Perkiraan permintaan, hari terbaru berbobot lebih besar</dt><dd>{forecastUnits} roti</dd></div>
+        <div><dt>Stok pagi yang masih layak dijual</dt><dd>{availableUnits} roti</dd></div>
+        <div className="home-example__result"><dt>Perlu dibuat</dt><dd>{neededUnits} roti</dd></div>
+        {choices.map(({ trays, produced, shortage, surplus }) => (
+          <div key={trays}>
+            <dt>Pilihan {trays} loyang, isi {unitsPerTray} roti per loyang</dt>
+            <dd>{produced} roti, {shortage > 0 ? `kurang ${shortage}` : `lebih ${surplus}`}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function DailyFlow() {
+  const section = useSeen<HTMLElement>();
+  return (
+    <section className="home-flow home-reveal" id="alur" ref={section}>
+      <h2>Satu hari di PorsiPas</h2>
+      <ol>
+        {dailySteps.map(({ path, label, detail }) => <li key={path}><strong>{label}</strong><span>{detail}</span></li>)}
+      </ol>
+      <p>Stok bahan berkurang saat hasil produksi dikonfirmasi. Roti yang tersisa bisa disimpan, diolah, dialihkan, atau dibuang,
+        lalu semuanya tercatat di laporan harian.</p>
+    </section>
+  );
+}
+
+function AboutAndContact() {
+  const section = useSeen<HTMLDivElement>();
+  return (
+    <div className="home-about home-reveal" ref={section}>
+      <section id="tentang">
+        <h2>Tentang PorsiPas</h2>
+        <p>PorsiPas dibuat untuk pemilik dan pengelola UMKM bakery yang memanggang rotinya sendiri. Setiap bakery punya ruang kerja
+          dan data terpisah.</p>
+        <p>Aplikasi ini tidak menggantikan kasir. Perkiraannya adalah taksiran, lalu kamu memilih atau mengisi sendiri jumlah loyangnya.</p>
+      </section>
+      <section id="kontak">
+        <h2>Kontak admin</h2>
+        <p>Hubungi admin jika akunmu dinonaktifkan atau kode verifikasi tidak sampai. Untuk membuat akun,
+          cukup <Link to="/daftar">daftarkan bakery</Link> dengan emailmu.</p>
+        {contacts.length ? (
+          <ul>
+            {contacts.map(({ label, value, href }) => <li key={label}><span>{label}</span><a href={href}>{value}</a></li>)}
+          </ul>
+        ) : <p>Kontak admin belum diisi.</p>}
+      </section>
+    </div>
+  );
+}
+
+/** The page explains the product, so it stays readable while the session or database is unavailable. */
+export function HomePage({ notice }: { notice?: ReactNode }) {
+  const { hash } = useLocation();
+  useEffect(() => { document.title = "PorsiPas · Perencanaan produksi bakery"; }, []);
+  // The browser looks for the hash target before the session check has rendered this page.
+  useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView(); }, [hash]);
+
+  return (
+    <div className="home planning-theme">
+      <a className="skip-link" href="#main-content">Lewati ke konten</a>
+      <HomeHeader />
+      {notice && <div className="home-notice">{notice}</div>}
+      <main id="main-content" tabIndex={-1}>
+        <HeroBanner />
+        <ProductionExample />
+        <DailyFlow />
+        <AboutAndContact />
+      </main>
+      <footer className="home-footer">PorsiPas dibuat oleh tim POWERPUFFZ.</footer>
+    </div>
+  );
+}

@@ -1,11 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import type { BreadLot, SaleSources } from "../../../../shared/bread-stock";
 import { isOperationCount, MAX_OPERATION_UNITS, type DayProduct, type OperationDay } from "../../../../shared/operations";
 import { PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
 import { ProductPicker } from "../../../components/product-picker";
-import { QuantityInput } from "../../../components/quantity-field";
+import { QuantityField } from "../../../components/quantity-field";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
 import { useApiData } from "../../../lib/api";
@@ -36,23 +36,25 @@ function SaleEditor({ date, product, onSaved, lots, timezone }: SaleEditorProps 
     <form className="operation-editor" onSubmit={submit} aria-busy={sending}>
       <h2>Catat penjualan</h2>
       <ProductIdentity product={product} />
-      <label htmlFor="sale-quantity">Jumlah terjual</label>
-      <div className="quantity-input">
-        <QuantityInput id="sale-quantity" min={1}
-          max={Math.min(product.availableUnits, MAX_OPERATION_UNITS)} required disabled={sending}
-          value={quantity} onChange={(event) => setQuantity(event.target.value)} aria-describedby="sale-stock" />
-        <span aria-hidden="true">roti</span>
-      </div>
+      <QuantityField label="Jumlah terjual" unit="roti" min={1} max={Math.min(product.availableUnits, MAX_OPERATION_UNITS)}
+        readOnly={sending} value={quantity} onChange={(event) => setQuantity(event.target.value)} aria-describedby="sale-stock" />
       <div className="notice" id="sale-stock">
         <h3>{valid ? `Sisa stok ${formatNumber(product.availableUnits - units)} roti` : `${formatNumber(product.availableUnits)} roti tersedia`}</h3>
         <p>Maksimal sejumlah stok siap jual produk ini.</p>
       </div>
       <FifoPreview lots={lots} units={valid ? units : 0} timezone={timezone} />
-      <button className="button button--primary" type="submit" disabled={!valid || sending}>
+      <button className="button button--primary" type="submit" disabled={sending}>
         {sending ? "Menyimpan…" : "Simpan penjualan"}
       </button>
     </form>
   );
+}
+
+function MoreTrays({ product }: { product: DayProduct }) {
+  if (product.availableUnits > 0 || product.planClosed) return null;
+  return <p>
+    Masih ada pembeli? <Link className="text-action" to={`/rencana-produksi?produk=${encodeURIComponent(product.code)}`}>Tambah loyang</Link>
+  </p>;
 }
 
 function StockoutEditor({ date, product, onSaved }: SaleEditorProps) {
@@ -80,22 +82,18 @@ function StockoutEditor({ date, product, onSaved }: SaleEditorProps) {
     <form className="operation-editor" onSubmit={submit} aria-busy={sending}>
       <h2>Catat stok habis</h2>
       <ProductIdentity product={product} />
-      <label htmlFor="unmet-quantity">Permintaan yang belum terpenuhi</label>
-      <div className="quantity-input">
-        <QuantityInput id="unmet-quantity" max={MAX_OPERATION_UNITS}
-          value={quantity} disabled={sending} placeholder="Belum diketahui" aria-describedby="unmet-help"
-          onChange={(event) => setQuantity(event.target.value)} />
-        <span aria-hidden="true">roti</span>
-      </div>
-      <p id="unmet-help" className="muted">Isi 0 jika dipastikan semua permintaan terlayani. Biarkan kosong jika jumlahnya belum diketahui.</p>
+      <QuantityField label="Permintaan yang belum terpenuhi" unit="roti" max={MAX_OPERATION_UNITS} required={false}
+        readOnly={sending} placeholder="Belum diketahui" value={quantity} onChange={(event) => setQuantity(event.target.value)}
+        hint="Isi 0 jika dipastikan semua permintaan terlayani. Biarkan kosong jika jumlahnya belum diketahui." />
       <div className="notice">
         <h3>Data permintaan {formatNumber(product.soldUnits + (valid ? unmetUnits ?? 0 : 0))} roti</h3>
         <p>{unmetUnits === null ? "Penjualan tercatat dipakai sebagai batas bawah karena permintaan tambahan belum diketahui."
           : `${formatNumber(product.soldUnits)} terjual + ${formatNumber(unmetUnits)} belum terpenuhi.`}</p>
       </div>
-      <button className="button button--primary" type="submit" disabled={!valid || sending}>
+      <button className="button button--primary" type="submit" disabled={sending}>
         {sending ? "Menyimpan…" : "Simpan catatan"}
       </button>
+      <MoreTrays product={product} />
     </form>
   );
 }
@@ -133,22 +131,41 @@ type SelectedSaleProps = { day: OperationDay; product: DayProduct; refresh: () =
 
 function SelectedSale(props: SelectedSaleProps) {
   const { day, product } = props;
+  const panel = useRef<HTMLElement>(null);
   return (
-    <section className="panel" aria-label="Pencatatan penjualan">
+    <section className="panel" aria-label="Pencatatan penjualan" ref={panel} tabIndex={-1}>
       {day.closed ? <p className="notice">Hari sudah ditutup.</p> : !product.morningConfirmed ? (
         <div className="notice">
           <h2>Konfirmasi stok pagi dulu</h2>
           <p>Penjualan dibuka setelah stok produk diperiksa.</p>
           <Link to="/stok-pagi">Periksa stok pagi</Link>
         </div>
-      ) : <ActiveSale {...props} />}
+      ) : <ActiveSale {...props} returnFocus={() => panel.current?.focus()} />}
     </section>
   );
 }
 
-function ActiveSale({ day, product, refresh, timezone }: SelectedSaleProps) {
+/** Bread that arrived after a stock-out may have reached the waiting customers, who would then count twice in the forecast. */
+function StockoutReview({ product, editing, toggle }: { product: DayProduct; editing: boolean; toggle: () => void }) {
+  if (!product.availableUnits || !product.stockout) return null;
+  const unmetUnits = product.unmetUnits ?? 0;
+  return (
+    <div>
+      {!editing && unmetUnits > 0 && <p className="notice">
+        {formatNumber(unmetUnits)} permintaan yang belum terpenuhi masih dihitung. Perbarui jika pembelinya sudah dilayani.
+      </p>}
+      <button type="button" className="text-action" onClick={toggle}>
+        {editing ? "Kembali ke pencatatan penjualan" : "Perbarui permintaan yang belum terpenuhi"}
+      </button>
+    </div>
+  );
+}
+
+function ActiveSale({ day, product, refresh, timezone, returnFocus }: SelectedSaleProps & { returnFocus: () => void }) {
   const showToast = useToast();
   const [editingStockout, setEditingStockout] = useState(false);
+  // A new form after each deletion, because the id of a deleted sale cannot be used again.
+  const [deletions, setDeletions] = useState(0);
   const endpoint = `/api/operation-days/${day.businessDate}/sale-sources/${encodeURIComponent(product.code)}`;
   const { data, error, reload } = useApiData<SaleSources>(endpoint);
 
@@ -160,15 +177,16 @@ function ActiveSale({ day, product, refresh, timezone }: SelectedSaleProps) {
 
   return (
     <>
-      {product.availableUnits === 0 || editingStockout ? (
+      {product.availableUnits === 0 || (editingStockout && product.stockout) ? (
         <StockoutEditor date={day.businessDate} product={product} onSaved={saved} />
-      ) : <SaleEditor date={day.businessDate} product={product} onSaved={saved} lots={data?.lots ?? []} timezone={timezone} />}
-      {product.availableUnits > 0 && product.stockout && (
-        <button type="button" className="text-action" onClick={() => setEditingStockout(!editingStockout)}>
-          {editingStockout ? "Kembali ke pencatatan penjualan" : "Perbarui permintaan yang belum terpenuhi"}
-        </button>
-      )}
-      {data && <SaleCorrections data={data} endpoint={endpoint} reload={reload} timezone={timezone} />}
+      ) : <SaleEditor key={deletions} date={day.businessDate} product={product} onSaved={saved} lots={data?.lots ?? []} timezone={timezone} />}
+      <StockoutReview product={product} editing={editingStockout} toggle={() => setEditingStockout(!editingStockout)} />
+      {data && <SaleCorrections data={data} endpoint={endpoint} reload={reload} timezone={timezone}
+        date={day.businessDate} onDeleted={(message) => {
+          returnFocus();
+          setDeletions(deletions + 1);
+          saved(message);
+        }} />}
       {error && <p className="notice notice--error" role="alert">{error}</p>}
     </>
   );
