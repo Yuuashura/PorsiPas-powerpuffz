@@ -18,7 +18,10 @@
   text-wrap: balance;
 }
 
+/* A marker stroke behind the heading shows where the menu link has landed. Inline, so it follows the words onto a second line. */
 .home h2 {
+  display: inline;
+  background: linear-gradient(var(--butter) 0 0) no-repeat 0 78% / 0 0.42em;
   font-size: clamp(1.6rem, 3vw, 2.4rem);
   font-weight: 750;
   line-height: 1.1;
@@ -211,7 +214,7 @@
 .home-about p {
   max-width: 56ch;
   margin-top: 14px;
-  color: #efe5cc;
+  color: var(--on-dark-muted);
 }
 
 .home-about ul {
@@ -231,10 +234,10 @@
 
 .home-about li span {
   min-width: 5.5rem;
-  color: #efe5cc;
+  color: var(--on-dark-muted);
 }
 
-.home-about a {
+.home-about section a {
   font-weight: 700;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -252,12 +255,6 @@
 
 .home-about a:focus-visible {
   outline-color: var(--butter);
-}
-
-/* A marker stroke behind the heading shows where the menu link has landed. Inline, so it follows the words onto a second line. */
-.home h2 {
-  display: inline;
-  background: linear-gradient(var(--butter) 0 0) no-repeat 0 78% / 0 0.42em;
 }
 
 .home-about h2 {

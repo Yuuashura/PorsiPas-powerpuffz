@@ -247,14 +247,14 @@
     transform: none;
   }
 
-  .workspace-menu-drawer:not([open]),
-  .workspace-menu-drawer:not([open])::backdrop {
-    pointer-events: none;
-  }
-
   .workspace-menu-drawer::backdrop {
     opacity: 0;
     transition: opacity var(--drawer-motion);
+  }
+
+  .workspace-menu-drawer:not([open]),
+  .workspace-menu-drawer:not([open])::backdrop {
+    pointer-events: none;
   }
 
   .workspace-menu-drawer[open]::backdrop {

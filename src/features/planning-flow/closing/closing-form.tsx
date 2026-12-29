@@ -59,11 +59,35 @@ function AllocationPanel({ day, draft, attempted, busy, setEdits }: {
   );
 }
 
-export function ClosingForm({ day, error, loading, reload }: { day: ClosingData; error: string; loading: boolean; reload: () => void }) {
+/** A closed day cannot be opened again, so this asks first. Bread set aside for processing is recorded on its own page. */
+function useDayClosing(businessDate: string, reload: () => void) {
   const navigate = useNavigate();
   const confirm = useConfirmAction();
   const showToast = useToast();
   const { send, sending, failed, clearFailure } = useJsonAction();
+
+  async function closeDay(selections: ClosingDraft["selections"]) {
+    if (!await confirm({
+      title: "Tutup hari ini?",
+      description: "Rencana yang tersisa akan ditutup. Hasil olahan dapat dicatat setelah pengolahan selesai.",
+      confirmLabel: "Konfirmasi tutup hari",
+    })) return;
+    const result = await send<{ processedUnits: number }>(`/api/closing/${businessDate}`, { selections });
+    if (!result) return;
+    if (result.processedUnits > 0) {
+      showToast("success", "Hari ditutup. Sisa roti masuk antrean olahan.");
+      navigate(processedPath(businessDate));
+    } else {
+      showToast("success", "Hari berhasil ditutup.");
+      reload();
+    }
+  }
+
+  return { closeDay, sending, failed, clearFailure };
+}
+
+export function ClosingForm({ day, error, loading, reload }: { day: ClosingData; error: string; loading: boolean; reload: () => void }) {
+  const { closeDay, sending, failed, clearFailure } = useDayClosing(day.businessDate, reload);
   const [edits, setEdits] = useState<ClosingEdits>({});
   const [attempted, setAttempted] = useState(false);
   const draft = deriveClosingDraft(day, edits);
@@ -78,16 +102,7 @@ export function ClosingForm({ day, error, loading, reload }: { day: ClosingData;
       event.currentTarget.querySelector<HTMLInputElement>('input[data-incomplete="true"]')?.focus();
       return;
     }
-    if (!await confirm({
-      title: "Tutup hari ini?",
-      description: "Rencana yang tersisa akan ditutup. Hasil olahan dapat dicatat setelah pengolahan selesai.",
-      confirmLabel: "Konfirmasi tutup hari",
-    })) return;
-    const result = await send<{ processedUnits: number }>(`/api/closing/${day.businessDate}`, { selections: draft.selections });
-    if (!result) return;
-    showToast("success", result.processedUnits > 0 ? "Hari ditutup. Sisa roti masuk antrean olahan." : "Hari berhasil ditutup.");
-    if (result.processedUnits > 0) navigate(processedPath(day.businessDate));
-    else reload();
+    await closeDay(draft.selections);
   }
 
   return (

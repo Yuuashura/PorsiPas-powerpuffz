@@ -7,18 +7,18 @@
   margin: 0;
   padding: 18px 24px;
   border-radius: var(--radius);
-  color: white;
+  color: var(--on-dark);
   background: var(--blue-dark);
 }
 
 .production-summary > div + div {
   padding-left: 23px;
-  border-left: 1px solid #5072c5;
+  border-left: 1px solid var(--summary-line);
 }
 
 .production-summary dt {
   margin: 0 0 5px;
-  color: #e1ebff;
+  color: var(--summary-label);
   font-size: 15px;
   font-weight: 550;
 }
@@ -79,7 +79,7 @@
   padding: 10px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: white;
+  background: var(--surface);
 }
 
 .product-photo {
@@ -91,7 +91,7 @@
   aspect-ratio: 1.6;
   flex: none;
   border-radius: 8px;
-  background: #ddeaff;
+  background: var(--photo);
 }
 
 .product-photo img {
@@ -228,11 +228,11 @@
 }
 
 .dashboard-banner .button--outline:hover {
-  background: rgb(255 255 255 / 14%);
+  background: color-mix(in srgb, currentcolor 14%, transparent);
 }
 
 .dashboard-banner :focus-visible {
-  outline-color: #f3c75d;
+  outline-color: var(--focus-on-dark);
 }
 
 .dashboard-banner {

@@ -1,60 +1,56 @@
 .planning-theme {
-  --page: #f6f3ea;
+  --page: var(--canvas);
   --surface: #fffdf7;
   --soft: #f9f6ed;
   --ink: #201d17;
   --muted: #595449;
   --line: #29251c;
   --field-line: var(--line);
-  --navy: #201d17;
-  --blue: #201d17;
+  --navy: var(--ink);
+  --blue: var(--ink);
   --crust: #a4561f;
 
   /* Uneven corners make a straight 2px border look drawn by hand. */
   --sketch: 255px 14px 225px 14px / 14px 225px 14px 255px;
   --sketch-panel: 240px 6px 200px 6px / 6px 200px 6px 240px;
-  --blue-dark: #201d17;
+  --blue-dark: var(--ink);
   --tint: #eee9db;
-  --nav-text: #595449;
+  --nav-text: var(--muted);
   --nav-hover: var(--tint);
   --nav-current: #e7deca;
+  --nav-line: var(--line);
   --sidebar-current-text: var(--ink);
   --sidebar-highlight-radius: 0px;
   --green: #24472a;
   --green-bg: #e6ecdd;
   --red: #851f21;
   --red-bg: #f9e4dd;
+  --amber: #654808;
+  --amber-bg: #f8ebcc;
+  --focus: #765023;
+  --focus-on-dark: var(--focus);
+  --summary-line: var(--line);
+  --summary-label: var(--muted);
+  --on-dark-muted: #efe5cc;
+  --done: #426348;
+  --done-on-dark: #c4e0bd;
 
   background: var(--page);
   color: var(--ink);
 }
 
 @scope (.planning-theme) {
-  :focus-visible,
-  .quantity-input:focus-within {
-    outline-color: #765023;
-  }
-
   .sidebar {
     background: var(--surface);
     color: var(--ink);
     border-color: var(--line);
   }
 
-  .sidebar :focus-visible {
-    outline-color: #765023;
-  }
-
   .brand {
     color: var(--ink);
   }
 
-  .workspace {
-    border-color: var(--line);
-  }
-
   .topbar {
-    background: var(--surface);
     color: var(--ink);
   }
 
@@ -93,11 +89,11 @@
   }
 
   .menu-complete {
-    color: #426348;
+    color: var(--done);
   }
 
   .navigation a[aria-current="page"] .menu-complete {
-    color: #c4e0bd;
+    color: var(--done-on-dark);
   }
 
   .page-heading h1 {
@@ -149,6 +145,13 @@
     color: var(--surface);
   }
 
+  .button:is(:disabled, [aria-disabled="true"]) {
+    border-color: var(--muted);
+    background: var(--tint);
+    box-shadow: none;
+    color: var(--muted);
+  }
+
   .button:not(:disabled, [aria-disabled="true"]):hover {
     box-shadow: 5px 5px 0 var(--shadow, var(--line));
     translate: -2px -2px;
@@ -157,13 +160,6 @@
   .button:not(:disabled, [aria-disabled="true"]):active {
     box-shadow: 0 0 0 var(--shadow, var(--line));
     translate: 3px 3px;
-  }
-
-  .button:is(:disabled, [aria-disabled="true"]) {
-    border-color: var(--muted);
-    background: var(--tint);
-    box-shadow: none;
-    color: var(--muted);
   }
 
   .catalog-card:hover {
@@ -208,16 +204,6 @@
     border: 1px solid currentcolor;
   }
 
-  .panel,
-  .state-panel,
-  .product-card {
-    background: var(--surface);
-  }
-
-  .panel {
-    min-width: 0;
-  }
-
   .production-summary {
     margin-top: 18px;
     border: 2px solid var(--line);
@@ -226,12 +212,7 @@
     color: var(--ink);
   }
 
-  .production-summary > div + div {
-    border-color: var(--line);
-  }
-
   .production-summary dt {
-    color: var(--muted);
     font-size: 0.95rem;
   }
 
@@ -244,10 +225,9 @@
     color: var(--green);
   }
 
-  .stock-badge--empty,
   .forecast-notice {
-    background: #f8ebcc;
-    color: #654808;
+    background: var(--amber-bg);
+    color: var(--amber);
   }
 
   .catalog-filters [aria-pressed="true"] {

@@ -34,7 +34,7 @@
     position: absolute;
     z-index: -1;
     position-anchor: --selected-row;
-    inset: anchor(top, 0px) anchor(right, 100%) anchor(bottom, 100%) anchor(left, 0px);
+    inset: anchor(top, 0%) anchor(right, 100%) anchor(bottom, 100%) anchor(left, 0%);
     background: var(--tint);
     content: "";
   }

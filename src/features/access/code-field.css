@@ -40,17 +40,17 @@
   box-shadow: 0 0 0 3px var(--butter);
 }
 
-.code-boxes > input[aria-invalid="true"] ~ .code-boxes__box {
-  border-color: var(--red);
-  background-color: var(--red-bg);
-  color: var(--red);
-}
-
 .code-boxes[data-confirmed="true"] > .code-boxes__box {
   border-color: var(--box-done);
   background-size: 100% 100%;
   box-shadow: none;
-  color: white;
+  color: var(--on-dark);
+}
+
+.code-boxes > input[aria-invalid="true"] ~ .code-boxes__box {
+  border-color: var(--red);
+  background-color: var(--red-bg);
+  color: var(--red);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -59,23 +59,6 @@
       border-color 140ms ease-out,
       box-shadow 140ms ease-out,
       background-color 140ms ease-out;
-  }
-
-  .code-boxes__box[data-filled="true"] {
-    animation: digit-lands 160ms ease-out;
-  }
-
-  .code-boxes:has(> input[aria-invalid="true"]) {
-    animation: code-refused 420ms ease-out;
-  }
-
-  /* Each box fills exactly when the one before it is full, so green runs through the row as one stroke. Then the row settles. */
-  .code-boxes[data-confirmed="true"] {
-    animation: code-accepted 300ms ease-out 720ms;
-  }
-
-  .code-boxes[data-confirmed="true"] > .code-boxes__box {
-    animation: box-fills 110ms linear calc(var(--box, 0) * 110ms) backwards;
   }
 
   .code-boxes__box:nth-of-type(2) {
@@ -96,6 +79,23 @@
 
   .code-boxes__box:nth-of-type(6) {
     --box: 5;
+  }
+
+  .code-boxes__box[data-filled="true"] {
+    animation: digit-lands 160ms ease-out;
+  }
+
+  .code-boxes:has(> input[aria-invalid="true"]) {
+    animation: code-refused 420ms ease-out;
+  }
+
+  /* Each box fills exactly when the one before it is full, so green runs through the row as one stroke. Then the row settles. */
+  .code-boxes[data-confirmed="true"] {
+    animation: code-accepted 300ms ease-out 720ms;
+  }
+
+  .code-boxes[data-confirmed="true"] > .code-boxes__box {
+    animation: box-fills 110ms linear calc(var(--box, 0) * 110ms) backwards;
   }
 }
 

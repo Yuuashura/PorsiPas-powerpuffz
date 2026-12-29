@@ -5,14 +5,16 @@
   --font-heading: "Bricolage Grotesque Variable", var(--font-text);
 
   font-family: var(--font-text);
-  color: #142647;
-  background: #f6f3ea;
+  color: var(--ink);
+  background: var(--canvas);
   font-synthesis: none;
 
+  --canvas: #f6f3ea;
   --page: #f2f6fe;
   --surface: #fff;
   --soft: #f7faff;
   --ink: #142647;
+  --on-dark: #fff;
   --muted: #4a607e;
   --line: #d8e4f6;
 
@@ -22,6 +24,7 @@
   --nav-text: #dae6ff;
   --nav-hover: #1d386d;
   --nav-current: #2455c7;
+  --nav-line: #2b4474;
   --blue: #174aca;
   --blue-dark: #163b91;
   --tint: #e8f0ff;
@@ -30,9 +33,22 @@
   --green-bg: #e4f4ea;
   --red: #973737;
   --red-bg: #fae8e7;
+  --amber: #754318;
+  --amber-bg: #fff0da;
+  --focus: #326eef;
+  --focus-on-dark: #f3c75d;
+  --summary-line: #5072c5;
+  --summary-label: #e1ebff;
+  --float-shadow: rgb(0 0 0 / 12%);
   --sidebar-width: 256px;
   --radius: 12px;
   --gutter: clamp(20px, 2.5vw, 36px);
+
+  /* Shows until the photo itself has loaded. */
+  --photo: #ddeaff;
+
+  /* Outline buttons and the skip link stay pure white in both modes. */
+  --raised: #fff;
 
   line-height: 1.5;
 }
@@ -104,12 +120,12 @@ button:is(:disabled, [aria-disabled="true"]) {
 }
 
 :focus-visible {
-  outline: 3px solid #326eef;
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 
 .sidebar :focus-visible {
-  outline-color: #f3c75d;
+  outline-color: var(--focus-on-dark);
 }
 
 .muted {
@@ -129,7 +145,7 @@ small {
   padding: 10px 16px;
   border-radius: 8px;
   color: var(--navy);
-  background: white;
+  background: var(--raised);
 }
 
 .skip-link:focus {

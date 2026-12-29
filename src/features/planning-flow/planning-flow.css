@@ -23,6 +23,23 @@
     text-decoration: underline;
   }
 
+  .daily-step-position {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin: -6px 0 12px;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  .daily-step-position a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    text-decoration: underline;
+  }
+
   .daily-flow-guide {
     margin-block: 16px;
   }
@@ -69,23 +86,6 @@
   .daily-flow-guide__number {
     text-align: center;
     font-weight: 700;
-  }
-
-  .daily-step-position {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 12px;
-    margin: -6px 0 12px;
-    color: var(--muted);
-    font-size: 0.9rem;
-  }
-
-  .daily-step-position a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    text-decoration: underline;
   }
 
   .closing-mobile-label {
@@ -194,32 +194,6 @@
     border: 1px solid var(--line);
   }
 
-  .recipe-line {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 10px;
-    align-items: start;
-    padding: 8px 0;
-  }
-
-  .recipe-line .stacked-field {
-    gap: 0;
-  }
-
-  .recipe-line label {
-    margin: 0;
-  }
-
-  .recipe-line .quantity-input input {
-    appearance: textfield;
-    text-align: end;
-    padding-inline-end: 4px;
-  }
-
-  .recipe-line .quantity-input input::-webkit-inner-spin-button {
-    appearance: none;
-  }
-
   .sale-corrections {
     display: grid;
     gap: 8px;
@@ -242,7 +216,7 @@
     margin-top: 8px;
   }
 
-  .production-editor .stage-counts + h3 {
+  .stage-counts + h3 {
     margin-top: 12px;
   }
 
@@ -396,6 +370,32 @@
 
   .allocation-target[data-active="false"] {
     display: none;
+  }
+
+  .recipe-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    padding: 8px 0;
+  }
+
+  .recipe-line .stacked-field {
+    gap: 0;
+  }
+
+  .recipe-line label {
+    margin: 0;
+  }
+
+  .recipe-line .quantity-input input {
+    appearance: textfield;
+    text-align: end;
+    padding-inline-end: 4px;
+  }
+
+  .recipe-line .quantity-input input::-webkit-inner-spin-button {
+    appearance: none;
   }
 
   @container page (width < 745px) {

@@ -22,7 +22,7 @@
   height: fit-content;
   flex-direction: column;
   padding: 22px 12px 26px;
-  color: white;
+  color: var(--on-dark);
   background: var(--navy);
 }
 
@@ -46,7 +46,7 @@
   gap: 1px;
   margin: 27px 9px 16px;
   padding-bottom: 17px;
-  border-bottom: 1px solid #2b4474;
+  border-bottom: 1px solid var(--nav-line);
 }
 
 .workspace strong {
@@ -85,7 +85,7 @@
 }
 
 .navigation a[aria-current="page"] {
-  color: white;
+  color: var(--on-dark);
   background: var(--nav-current);
   font-weight: 650;
 }
@@ -109,7 +109,7 @@
   .sidebar .navigation a[aria-current="page"] {
     anchor-name: --sidebar-current;
     background: transparent;
-    color: var(--sidebar-current-text, white);
+    color: var(--sidebar-current-text, var(--on-dark));
   }
 
   .sidebar .navigation a[aria-current="page"] .menu-complete {
@@ -121,7 +121,7 @@
     content: "";
     position: absolute;
     position-anchor: --sidebar-current;
-    inset: anchor(top, 0px) anchor(right, 100%) anchor(bottom, 100%) anchor(left, 0px);
+    inset: anchor(top, 0%) anchor(right, 100%) anchor(bottom, 100%) anchor(left, 0%);
     border-radius: var(--sidebar-highlight-radius, 8px);
     pointer-events: none;
   }
@@ -292,7 +292,7 @@ body:has(.workspace-menu-drawer[open]) {
   padding: 12px var(--gutter);
   border-bottom: 1px solid var(--line);
   color: var(--muted);
-  background: white;
+  background: var(--surface);
   font-size: 15px;
   font-weight: 600;
 }

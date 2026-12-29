@@ -88,8 +88,8 @@
   overflow-wrap: anywhere;
 }
 
-.activity-history li > .muted,
-.activity-history > .muted {
+.activity-history > .muted,
+.activity-history li > .muted {
   margin: 0;
   font-size: 0.9rem;
 }
