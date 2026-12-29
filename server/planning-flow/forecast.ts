@@ -1,9 +1,11 @@
 import type { Pool, PoolClient } from "pg";
 import type { Product } from "../../shared/contracts";
-import { FORECAST_HISTORY_DAYS, forecastDemand, type DemandRecord, type ForecastDay } from "../../shared/forecast";
+import { EARLIEST_HISTORY_DATE, FORECAST_HISTORY_DAYS, forecastDemand, type DemandRecord, type ForecastDay } from "../../shared/forecast";
 import { isRecordedUnitCount } from "../../shared/shifts";
 import { isBusinessDate } from "../http";
 import { dayError, withLockedDay } from "./day-transaction";
+
+const longDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "UTC" });
 
 type ForecastRow = Product & {
   businessDate: string;
@@ -69,13 +71,18 @@ function parseDemandRecord(row: Partial<DemandRecord> | null): DemandRecord | nu
   return { businessDate, soldUnits, stockout, unmetUnits };
 }
 
-export function parseImportedHistory(input: unknown): DemandRecord[] | null {
-  if (!Array.isArray(input) || !input.length || input.length > FORECAST_HISTORY_DAYS) return null;
+/** Returns history that can be stored, or the reason it is refused. */
+export function parseImportedHistory(input: unknown): DemandRecord[] | string {
+  if (!Array.isArray(input) || !input.length || input.length > FORECAST_HISTORY_DAYS) {
+    return `Isi 1 sampai ${FORECAST_HISTORY_DAYS} catatan penjualan.`;
+  }
   const dates = new Set<string>();
   const history: DemandRecord[] = [];
   for (const row of input) {
     const record = parseDemandRecord(row);
-    if (!record || dates.has(record.businessDate)) return null;
+    if (!record) return "Periksa tanggal dan jumlah penjualan pada setiap catatan.";
+    if (record.businessDate < EARLIEST_HISTORY_DATE) return "Tanggal riwayat paling awal adalah 1 Januari tahun 2000.";
+    if (dates.has(record.businessDate)) return "Satu tanggal tidak boleh diisi lebih dari sekali.";
     dates.add(record.businessDate);
     history.push(record);
   }
@@ -88,12 +95,15 @@ export function saveImportedHistory(pool: Pool, bakeryId: string, businessDate: 
     if (history.some((entry) => entry.businessDate >= businessDate)) return dayError(400, "Isi tanggal sebelum hari operasional ini.");
     const product = await readForecasts(client, bakeryId, businessDate, code);
     if (!product?.products.length) return dayError(404, "Produk tidak ditemukan pada hari ini.");
-    const usedDates = await client.query(
-      `SELECT business_date FROM daily_product_results
-       WHERE bakery_id = $1 AND product_code = $2 AND business_date = ANY($3::date[])`,
+    const { rows: usedDates } = await client.query<{ businessDate: string }>(
+      `SELECT business_date::text AS "businessDate" FROM daily_product_results
+       WHERE bakery_id = $1 AND product_code = $2 AND business_date = ANY($3::date[]) ORDER BY business_date`,
       [bakeryId, code, history.map((entry) => entry.businessDate)],
     );
-    if (usedDates.rowCount) return dayError(409, "Tanggal riwayat sudah memiliki catatan operasional.");
+    if (usedDates.length) {
+      const dates = usedDates.map(({ businessDate }) => longDate.format(new Date(businessDate)));
+      return dayError(409, `Sudah ada catatan operasional pada ${dates.join(", ")}. Hapus tanggal itu dari riwayat.`);
+    }
     await client.query(
       `INSERT INTO sales_history_imports (bakery_id, product_code, business_date, sold_units, stockout, unmet_units)
        SELECT $1, $2, "businessDate", "soldUnits", stockout, "unmetUnits"

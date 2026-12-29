@@ -1,30 +1,23 @@
-import express, { type ErrorRequestHandler } from "express";
+import express from "express";
 import type { Pool } from "pg";
 import { isRecordedUnitCount } from "../shared/shifts";
+import { mountAccounts } from "./accounts";
 import { mountCatalog } from "./catalog";
 import { confirmDrying, readDrying } from "./drying";
-import { isBusinessDate, sendOperationResult } from "./http";
+import { handleApiError, isBusinessDate, sendOperationResult } from "./http";
 import { mountInventoryRoutes } from "./inventory-routes";
 import { mountPlanningFlow } from "./planning-flow/routes";
 import { readProductionReport } from "./reports";
 import { mountShiftRoutes } from "./shift-routes";
-import { mountBakeryProfile, mountWorkspaceAccess, operationMode, workspaceId } from "./workspace";
-
-const handleApiError: ErrorRequestHandler = (error, _request, response, next) => {
-  if (response.headersSent) return next(error);
-  if (error.status === 400 || error.status === 413) {
-    response.status(error.status).json({ message: "Data yang dikirim tidak valid." });
-    return;
-  }
-  console.error("PorsiPas API:", error.message);
-  response.status(503).json({ message: "Database belum dapat diakses. Coba lagi setelah PostgreSQL berjalan." });
-};
+import { mountBakeryProfile, mountSessions, operationMode, requireBakery, workspaceId } from "./workspace";
 
 export function createApi(pool: Pool) {
   const api = express.Router();
   api.use("/catalog", express.json({ limit: "800kb" }));
   api.use(express.json({ limit: "64kb" }));
-  mountWorkspaceAccess(api, pool);
+  mountSessions(api, pool);
+  mountAccounts(api, pool);
+  api.use(requireBakery);
   mountBakeryProfile(api, pool);
   mountInventoryRoutes(api, pool);
 

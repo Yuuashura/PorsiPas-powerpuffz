@@ -1,0 +1,119 @@
+.home { --home-gutter: max(var(--gutter), (100% - 1180px) / 2); min-height: 100vh; overflow-wrap: anywhere; }
+.home :is(h1, h2, p, dl, ol, ul) { margin: 0; }
+.home h1 { font-size: clamp(2.1rem, 5vw, 3.9rem); font-weight: 750; line-height: 1.1; letter-spacing: -0.04em; text-wrap: balance; }
+.home h2 { font-size: clamp(1.3rem, 2.4vw, 1.85rem); font-weight: 700; line-height: 1.2; letter-spacing: -0.025em; }
+/* This page has no sticky bar, so a menu link can bring its heading right to the top. */
+.home section { scroll-margin-top: -56px; }
+
+.home-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+  padding: 12px var(--home-gutter);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.home-header .brand { min-height: 44px; margin: 0 auto 0 0; }
+.home-header nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
+.home-header nav a { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.9rem; }
+.home-header nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.home-notice { padding: 14px var(--home-gutter); }
+
+.home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: clamp(28px, 5vw, 76px);
+  align-items: center;
+  min-height: min(43rem, 84svh);
+  padding: clamp(36px, 5vw, 72px) var(--home-gutter);
+  overflow: clip;
+  background: var(--ink);
+}
+.home-hero__text > p { max-width: 54ch; margin-top: 22px; color: #efe5cc; }
+/* The tray runs past the page edge, like one that is still being pulled out of the oven. */
+.home-hero > .bread-tray { width: 116%; rotate: -4deg; }
+.home-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+
+.home-example {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 24px clamp(28px, 5vw, 72px);
+  padding: clamp(36px, 5vw, 64px) var(--home-gutter);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.home-example p { margin-top: 12px; color: var(--muted); font-size: 0.9rem; }
+.home-example dl > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 24px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.home-example dl > div:first-child { padding-top: 0; }
+.home-example dl > div:last-child { padding-bottom: 0; border-bottom: 0; }
+.home-example dt { flex: 1 1 14rem; font-size: 0.95rem; }
+.home-example dd { margin: 0; font-weight: 700; }
+.home-example__result { align-items: baseline; }
+.home-example__result dt { font-weight: 700; }
+.home-example__result dd { font-size: clamp(1.7rem, 4vw, 2.6rem); line-height: 1.1; }
+
+.home-flow { padding: clamp(36px, 5vw, 64px) var(--home-gutter); }
+.home-flow ol {
+  columns: 2 20rem;
+  column-gap: clamp(28px, 5vw, 72px);
+  margin: 20px 0;
+  padding-left: 2rem;
+  list-style: decimal;
+}
+.home-flow li { break-inside: avoid; padding: 8px 0 8px 6px; }
+.home-flow li::marker { font-weight: 700; }
+.home-flow li span { display: block; color: var(--muted); font-size: 0.9rem; }
+.home-flow > p { max-width: 68ch; }
+
+.home-about {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 36px clamp(28px, 5vw, 72px);
+  padding: clamp(36px, 5vw, 64px) var(--home-gutter);
+  background: var(--ink);
+  color: var(--surface);
+}
+.home-about p { max-width: 56ch; margin-top: 12px; color: #efe5cc; }
+.home-about ul { display: grid; gap: 4px; margin-top: 16px; padding: 0; list-style: none; }
+.home-about li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
+.home-about li span { min-width: 5.5rem; color: #efe5cc; }
+.home-about a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.home-about a:hover { text-decoration-thickness: 3px; }
+.home-about a:focus-visible { outline-color: #d4b98a; }
+
+.home-footer { padding: 18px var(--home-gutter); color: var(--muted); font-size: 0.85rem; }
+
+@media (max-width: 780px) {
+  .home-header nav { order: 1; flex-basis: 100%; justify-content: space-between; gap: 0 12px; }
+  .home-hero { min-height: 0; }
+  .home-hero, .home-example { grid-template-columns: minmax(0, 1fr); }
+  .home-hero > .bread-tray { width: 108%; }
+}
+
+/* Printing skips this block, because a section that was never scrolled into view would come out blank. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .home-hero__text { animation: page-arrive 420ms cubic-bezier(0.2, 0.78, 0.3, 1); }
+
+  /* Everything waits for its section to scroll into view, then arrives in reading order. */
+  .home-reveal:not([data-seen]) :is(dl > div, li, h2, p) { opacity: 0; }
+  .home-reveal[data-seen] :is(dl > div, li, h2, p) {
+    animation: card-arrive 420ms cubic-bezier(0.2, 0.8, 0.25, 1) calc(var(--order, 0) * 90ms) backwards;
+  }
+  .home-reveal :nth-child(2) { --order: 1; }
+  .home-reveal :nth-child(3) { --order: 2; }
+  .home-reveal :nth-child(4) { --order: 3; }
+  .home-reveal :nth-child(5) { --order: 4; }
+  .home-reveal :nth-child(6) { --order: 5; }
+  .home-reveal[data-seen] .home-example__result dd {
+    transform-origin: right bottom;
+    animation: photo-lands 420ms cubic-bezier(0.25, 0.9, 0.35, 1.1) 480ms backwards;
+  }
+}

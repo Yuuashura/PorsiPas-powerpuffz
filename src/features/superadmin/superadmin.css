@@ -1,0 +1,24 @@
+.superadmin-layout { min-height: 100vh; }
+.superadmin-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 12px var(--gutter);
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+.superadmin-bar .brand { margin: 0; }
+.superadmin-bar__email { margin-inline-start: auto; min-width: 0; overflow-wrap: anywhere; font-size: 0.875rem; }
+.account-list { margin: 12px 0 0; padding: 0; list-style: none; }
+.account-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line);
+}
+.account-list__identity { display: grid; flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.account-list__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.account-list form { flex: 1 0 100%; }

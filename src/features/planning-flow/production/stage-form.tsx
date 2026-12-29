@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
 import type { ProductionProduct } from "../../../../shared/production";
-import { QuantityInput } from "../../../components/quantity-field";
+import { QuantityField } from "../../../components/quantity-field";
 import { formatMoney, formatNumber } from "../../../lib/format";
 import { notifyMaterialStockChange } from "../../../lib/material-stock-change";
 import { useOperationWrite } from "../operations/use-operation-day";
@@ -37,7 +37,7 @@ export function StageForm({ product, date, remainingTrays, onSaved }: {
   const { save, sending } = useOperationWrite(date);
   const [draft, setDraft] = useState(newStage);
   const assessment = assessStage(product, remainingTrays, draft);
-  const { payload, capacity, fields } = assessment;
+  const { payload, capacity, fields, usesNothing, missingSetup } = assessment;
   const confirmLabel = payload ? `Konfirmasi ${formatNumber(payload.units)} roti` : "Konfirmasi tahap";
 
   function editUsage(code: string, grams: string) {
@@ -55,34 +55,28 @@ export function StageForm({ product, date, remainingTrays, onSaved }: {
 
   return (
     <form className="operation-editor" onSubmit={submit} aria-busy={sending}>
-      <fieldset disabled={sending}>
+      <fieldset>
         <div className="stage-counts">
-          <label>Loyang tahap ini
-            <QuantityInput min={1} max={remainingTrays} required
-              value={draft.trays} onChange={(event) => setDraft({ ...draft, trays: event.target.value })} />
-          </label>
-          <label>Tambahan roti jadi
-            <QuantityInput max={Math.min(capacity, MAX_OPERATION_UNITS)} required
-              placeholder={String(capacity)} value={draft.units}
-              onChange={(event) => setDraft({ ...draft, units: event.target.value })} />
-          </label>
+          <QuantityField label="Loyang tahap ini" min={1} max={remainingTrays} readOnly={sending}
+            value={draft.trays} onChange={(event) => setDraft({ ...draft, trays: event.target.value })} />
+          <QuantityField label="Tambahan roti jadi" readOnly={sending} max={Math.min(capacity || MAX_OPERATION_UNITS, MAX_OPERATION_UNITS)}
+            hint={capacity ? `Maksimal ${formatNumber(capacity)} roti untuk ${formatNumber(Number(draft.trays))} loyang` : undefined} value={draft.units}
+            onChange={(event) => setDraft({ ...draft, units: event.target.value })} />
         </div>
         <h3>Pemakaian bahan aktual</h3>
         {fields.length ? (
           <div className="stage-materials">
-            {fields.map(({ code, name, stockGrams, value }) => (
-              <div key={code} className="stage-material">
-                <label htmlFor={`usage-${code}`}>{name}</label>
-                <small id={`stock-${code}`}>{formatNumber(stockGrams)} g tersedia</small>
-                <QuantityInput id={`usage-${code}`} max={Math.min(stockGrams, MAX_OPERATION_UNITS)} required aria-describedby={`stock-${code}`}
-                  value={value} onChange={(event) => editUsage(code, event.target.value)} />
-              </div>
+            {fields.map(({ code, name, stockGrams, value }, index) => (
+              <QuantityField key={code} label={name} hint={`${formatNumber(stockGrams)} g tersedia`} unit="g"
+                max={Math.min(stockGrams, MAX_OPERATION_UNITS)} value={value} readOnly={sending}
+                rule={() => index === 0 && usesNothing ? "Isi gram untuk minimal satu bahan." : ""}
+                onChange={(event) => editUsage(code, event.target.value)} />
             ))}
           </div>
-        ) : <p className="notice">Produk ini belum memiliki resep bahan.</p>}
+        ) : <p className="notice">Produk ini belum memiliki resep bahan. <Link to={`/produk/${product.code}`}>Isi resep</Link></p>}
       </fieldset>
       <StageSummary assessment={assessment} availableUnits={product.availableUnits} />
-      <button className="button button--primary" type="submit" disabled={!payload || sending}>
+      <button className="button button--primary" type="submit" disabled={missingSetup || sending}>
         {sending ? "Menyimpan…" : confirmLabel}
       </button>
     </form>

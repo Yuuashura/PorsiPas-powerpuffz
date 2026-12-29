@@ -2,7 +2,7 @@ import { StrictMode, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import type { ProductionDashboard } from "../shared/shifts";
-import type { Workspace } from "../shared/workspace";
+import type { Session, Workspace } from "../shared/workspace";
 import { ToastProvider, useToast } from "./components/action-toast";
 import { PageState } from "./components/page-state";
 import { getWorkspacePageTitle, WorkspaceNavigation } from "./components/workspace-navigation";
@@ -14,11 +14,13 @@ import { ProductPage } from "./features/catalog/product-page";
 import { Dashboard } from "./features/dashboard/dashboard";
 import { DryingPage } from "./features/drying/drying-page";
 import { GuidePage } from "./features/guide/guide-page";
+import { HomePage } from "./features/home/home-page";
 import { InventoryPage } from "./features/inventory/inventory-page";
 import { MaterialCreatePage } from "./features/inventory/material-setup";
 import { PlanningWorkspace } from "./features/planning-flow/planning-workspace";
 import { ProductionPage } from "./features/production/production-page";
 import { ReportsPage } from "./features/reports/reports-page";
+import { SuperadminPage } from "./features/superadmin/superadmin-page";
 import { AccessPage } from "./features/workspace/access-page";
 import { ProfilePage } from "./features/workspace/profile-page";
 import { useApiData } from "./lib/api";
@@ -65,30 +67,41 @@ function WorkspaceApp({ workspace, onSessionChange, onLogout }: {
   );
 }
 
+/** An undefined session has not been checked yet. The home page explains the product, so it does not wait for the database. */
+function SignedOutPage({ session, error, reload }: { session: null | undefined; error: string; reload: () => void }) {
+  const { pathname, key } = useLocation();
+  const atHome = pathname === "/";
+  const status = <main className="planning-theme session-check"><PageState error={error} retry={reload} /></main>;
+  if (error) return atHome ? <HomePage notice={<PageState error={error} retry={reload} />} /> : status;
+  if (session === undefined) return status;
+  return atHome ? <HomePage /> : <AccessPage key={key} onSignedIn={reload} />;
+}
+
 function WorkspaceGate() {
-  const { data: workspace, error, reload: reloadSession, setData: setWorkspace } = useApiData<Workspace | null>("/api/session");
+  const { data: session, error, reload: reloadSession, setData: setSession } = useApiData<Session | null>("/api/session");
   const navigate = useNavigate();
   const location = useLocation();
   const showToast = useToast();
-  const accessRoute = location.pathname === "/masuk" || location.pathname === "/siapkan";
+  const accessRoute = location.pathname === "/masuk";
   useEffect(() => {
     window.addEventListener("porsipas-session-expired", reloadSession);
     return () => window.removeEventListener("porsipas-session-expired", reloadSession);
   }, [reloadSession]);
 
-  if (error || workspace === undefined) return <PageState error={error} retry={reloadSession} />;
-  if (!workspace) return <AccessPage key={location.key} onSignedIn={() => {
-    reloadSession();
-    navigate(accessRoute ? "/" : `${location.pathname}${location.search}`, { replace: true });
-  }} />;
-  if (accessRoute) return <Navigate to="/" replace />;
-  const WorkspaceView = workspace.operationMode === "planning" ? PlanningWorkspace : WorkspaceApp;
-  return <WorkspaceView key={workspace.bakeryId} workspace={workspace} onSessionChange={reloadSession} onLogout={() => {
-    setWorkspace(null);
+  function handleLogout() {
+    setSession(null);
     reloadSession();
     showToast("success", "Kamu sudah keluar dari PorsiPas.");
     navigate("/masuk", { replace: true });
-  }} />;
+  }
+
+  if (!session) return <SignedOutPage session={session} error={error} reload={reloadSession} />;
+  if (error) return <PageState error={error} retry={reloadSession} />;
+  const superadmin = session.role === "superadmin";
+  if (accessRoute || (superadmin && location.pathname !== "/")) return <Navigate to="/" replace />;
+  if (superadmin) return <SuperadminPage email={session.email} onLogout={handleLogout} />;
+  const WorkspaceView = session.operationMode === "planning" ? PlanningWorkspace : WorkspaceApp;
+  return <WorkspaceView key={session.bakeryId} workspace={session} onSessionChange={reloadSession} onLogout={handleLogout} />;
 }
 
 const root = document.getElementById("root");

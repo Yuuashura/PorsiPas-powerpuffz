@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { MAX_RECORDED_UNIT_COUNT, type ProductionDashboard, type ProductionProduct } from "../../../shared/shifts";
 import { shiftStatus } from "../shift-status";
 import { useToast } from "../../components/action-toast";
+import { SelectField } from "../../components/form-field";
 import { PageHeading } from "../../components/page-heading";
 import { ProductIdentity } from "../../components/product-identity";
 import { QuantityField } from "../../components/quantity-field";
@@ -30,12 +31,10 @@ function ProductionForm({ businessDate, shiftNumber, products, onSaved }: {
       }
     }}>
       <h2>Catat roti yang selesai dibuat</h2>
-      <label className="stacked-field">Jenis roti
-        <select name="product" required defaultValue="">
-          <option value="" disabled>Pilih roti</option>
-          {products.map(({ product }) => <option key={product.code} value={product.code}>{product.name}</option>)}
-        </select>
-      </label>
+      <SelectField label="Jenis roti" name="product" required defaultValue="">
+        <option value="" disabled>Pilih roti</option>
+        {products.map(({ product }) => <option key={product.code} value={product.code}>{product.name}</option>)}
+      </SelectField>
       <QuantityField label="Jumlah roti jadi (buah)" name="units" min={1} max={MAX_RECORDED_UNIT_COUNT} />
       <button className="button button--primary" type="submit" disabled={sending}>
         {sending ? "Menyimpan…" : "Simpan hasil produksi"}

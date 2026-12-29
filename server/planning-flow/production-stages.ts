@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from "pg";
+import { MAX_POSTGRES_INTEGER } from "../../shared/counts";
 import {
-  assessStageUsage, remainingPlanTrays,
+  assessStageUsage, costPerBreadIdr, remainingPlanTrays,
   type ProductionStage, type ProductionDay, type ProductionPlan, type RecipeMaterial,
 } from "../../shared/production";
 import { dayError, withLockedDay } from "./day-transaction";
@@ -95,7 +96,7 @@ async function storeStage(
 ) {
   const snapshot = materials.map(({ code, name, costPerKgIdr, stockGrams }) =>
     ({ code, name, costPerKgIdr, beforeGrams: stockGrams, grams: stage.usage[code] }));
-  const unitCostIdr = stage.units > 0 ? Math.round(materialCostIdr / stage.units) : null;
+  const unitCostIdr = costPerBreadIdr(materialCostIdr, stage.units);
   if (stage.units > 0) {
     const lots = await readBreadLots(client, bakeryId, date, stage.productCode);
     await ensureLegacyLot(client, bakeryId, date, stage.productCode, lots);
@@ -177,6 +178,9 @@ export function confirmProductionStage(pool: Pool, bakeryId: string, date: strin
     const [shortage] = shortages;
     if (shortage) return dayError(409, `Stok ${shortage.name} kurang ${shortage.missingGrams} g.`);
     if (costIdr === null) return dayError(409, "Lengkapi harga bahan di persediaan sebelum mengonfirmasi produksi.");
+    if ((costPerBreadIdr(costIdr, stage.units) ?? 0) > MAX_POSTGRES_INTEGER) {
+      return dayError(400, "Biaya bahan per roti melebihi batas pencatatan. Periksa harga bahan, gram, dan jumlah roti jadi.");
+    }
     await storeStage(client, bakeryId, date, stage, materials, costIdr);
     return saved;
   });

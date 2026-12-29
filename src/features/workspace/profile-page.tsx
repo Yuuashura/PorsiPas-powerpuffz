@@ -1,13 +1,28 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { bakeryTimezones, type BakeryProfile, type Workspace } from "../../../shared/workspace";
+import { bakeryNameProblem, openingHoursProblem } from "../../../shared/field-rules";
+import { bakeryTimezones, MAX_DAILY_TRAYS, type BakeryProfile, type Workspace } from "../../../shared/workspace";
 import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
+import { SelectField, TextField } from "../../components/form-field";
 import { LogoutButton } from "../../components/logout-button";
 import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
 import { QuantityField } from "../../components/quantity-field";
 import { useApiData } from "../../lib/api";
 import { useJsonAction } from "../../lib/use-json-action";
+
+function OpeningHours({ profile }: { profile: BakeryProfile }) {
+  const [openingTime, setOpeningTime] = useState(profile.openingTime);
+  return (
+    <div className="stage-counts">
+      <TextField label="Jam buka" name="opening" type="time" required value={openingTime}
+        onChange={(event) => setOpeningTime(event.target.value)} />
+      <TextField label="Jam tutup" name="closing" type="time" required defaultValue={profile.closingTime}
+        rule={(closingTime) => openingTime && closingTime ? openingHoursProblem(openingTime, closingTime) : ""} />
+    </div>
+  );
+}
 
 function ProfileForm({ profile, onSaved, planning }: { profile: BakeryProfile; onSaved: () => void; planning: boolean }) {
   const confirm = useConfirmAction();
@@ -32,22 +47,15 @@ function ProfileForm({ profile, onSaved, planning }: { profile: BakeryProfile; o
       }
     }}>
       <h2>Informasi bakery</h2>
-      <label className="stacked-field">Nama bakery<input name="name" required maxLength={100} defaultValue={profile.name} /></label>
-      <label className="stacked-field">Zona waktu operasional
-        <select name="timezone" defaultValue={profile.timezone}>
-          {bakeryTimezones.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
-        </select>
-      </label>
-      <div className="stage-counts">
-        <label className="stacked-field">Jam buka<input name="opening" type="time" required defaultValue={profile.openingTime} /></label>
-        <label className="stacked-field">Jam tutup<input name="closing" type="time" required defaultValue={profile.closingTime} /></label>
-      </div>
-      {planning && <>
-        <QuantityField label="Kapasitas oven per hari (loyang)" name="capacity" min={1} max={10_000}
-          defaultValue={profile.trayCapacity ?? undefined} aria-describedby="oven-capacity-help" />
-        <p id="oven-capacity-help" className="muted">Total loyang yang bisa dipanggang untuk semua produk dalam sehari.
-          Jika oven memuat 4 loyang dan dipakai 3 kali, isi 12.</p>
-      </>}
+      <TextField label="Nama bakery" name="name" required rule={bakeryNameProblem} maxLength={100}
+        autoComplete="organization" defaultValue={profile.name} />
+      <SelectField label="Zona waktu operasional" name="timezone" required defaultValue={profile.timezone}>
+        {bakeryTimezones.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+      </SelectField>
+      <OpeningHours profile={profile} />
+      {planning && <QuantityField label="Kapasitas oven per hari (loyang)" name="capacity" min={1} max={MAX_DAILY_TRAYS}
+        defaultValue={profile.trayCapacity ?? undefined}
+        hint="Total loyang yang bisa dipanggang untuk semua produk dalam sehari. Jika oven memuat 4 loyang dan dipakai 3 kali, isi 12." />}
       <button className="button button--primary" type="submit" disabled={sending}>Simpan profil</button>
     </form>
   );
@@ -66,7 +74,7 @@ export function ProfilePage({ workspace, onChanged, onLogout }: {
           <ProfileForm profile={profile} onSaved={onChanged} planning={planning} />
           <section className="panel operation-editor">
             <h2>Ruang kerja</h2>
-            <p>{workspace.email ?? "Ruang kerja demo"}</p>
+            <p>{workspace.email}</p>
             <h3>Langkah penyiapan</h3>
             <Link className="button button--outline" to="/produk">Atur produk</Link>
             <Link className="button button--outline" to="/persediaan">Cek persediaan bahan</Link>

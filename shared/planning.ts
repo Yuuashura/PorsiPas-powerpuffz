@@ -3,12 +3,15 @@ import { MAX_PLANNED_TRAYS, remainingPlanTrays, type ProductionDay, type Product
 export type TraySelection = Record<string, number>;
 export type DraftSelection = { productCode: string; trays: number; previousTrays: number | null; usedTrays: number };
 
-export function productionNeed(product: Pick<ProductionProduct, "forecastUnits" | "soldUnits" | "availableUnits">) {
+type ProductDemand = Pick<ProductionProduct, "forecastUnits" | "soldUnits" | "availableUnits">;
+type BatchDemand = ProductDemand & Pick<ProductionProduct, "unitsPerTray">;
+
+export function productionNeed(product: ProductDemand) {
   return product.forecastUnits === null
     ? null : Math.max(0, product.forecastUnits - product.soldUnits - product.availableUnits);
 }
 
-function batchOutcome(product: ProductionProduct, trays: number) {
+export function batchOutcome(product: BatchDemand, trays: number) {
   const produced = trays * product.unitsPerTray;
   const available = product.availableUnits + produced;
   const demandLeft = Math.max(0, (product.forecastUnits ?? 0) - product.soldUnits);
@@ -19,7 +22,7 @@ function batchOutcome(product: ProductionProduct, trays: number) {
   };
 }
 
-export function batchChoices(product: ProductionProduct) {
+export function batchChoices(product: BatchDemand) {
   const need = productionNeed(product);
   if (need === null) return [];
   const ratio = need / product.unitsPerTray;
@@ -84,7 +87,8 @@ export function summarizePlan(day: ProductionDay, selection: TraySelection) {
     materials: requirements, shortages, hasShortage: shortages.length > 0 || missingRecipe.length > 0,
     missingRecipe,
     expectedDemand, fulfilled, surplus, usedTrays, pendingTrays,
-    capacityExceeded: day.trayCapacity !== null && usedTrays + pendingTrays > day.trayCapacity,
+    // Baking nothing more always fits, also after the oven capacity was lowered during the day.
+    capacityExceeded: day.trayCapacity !== null && pendingTrays > 0 && usedTrays + pendingTrays > day.trayCapacity,
   };
 }
 

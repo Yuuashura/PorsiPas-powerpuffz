@@ -1,6 +1,6 @@
 import { catalogCode } from "./catalog";
 import type { Product } from "./contracts";
-import { takeFifo, type BreadLot } from "./bread-stock";
+import { fifoCostIdr, type BreadLot } from "./bread-stock";
 import type { ProcessedStock } from "./processed-stock";
 import { isRecordedUnitCount } from "./shifts";
 
@@ -18,6 +18,8 @@ export type ClosingItem = {
   product: Product;
   morningUnits: number;
   morningConfirmed: boolean;
+  morningWasteUnits: number;
+  morningWasteCostIdr: number | null;
   producedUnits: number;
   soldUnits: number;
   remainingUnits: number;
@@ -54,16 +56,7 @@ export function allocatedUnits(allocation: Allocation) {
 function estimateDiscardedCost({ lots, unitCostIdr }: ClosingItem, discardedUnits: number) {
   if (discardedUnits <= 0) return 0;
   if (!lots?.length) return unitCostIdr === null ? null : unitCostIdr * discardedUnits;
-
-  let costIdr = 0;
-  let countedUnits = 0;
-  for (const { lotId, units } of takeFifo(lots, discardedUnits)) {
-    const lotCostIdr = lots.find(({ id }) => id === lotId)?.unitCostIdr;
-    if (lotCostIdr == null) return null;
-    costIdr += lotCostIdr * units;
-    countedUnits += units;
-  }
-  return countedUnits === discardedUnits ? costIdr : null;
+  return fifoCostIdr(lots, discardedUnits);
 }
 
 // Null means no processing. Undefined rejects a missing or malformed destination before any write.
@@ -89,6 +82,14 @@ export function totalAllocations(rows: Pick<ClosingItem, "allocation">[]) {
     for (const { key } of closingActions) units[key] += allocation[key];
   }
   return units;
+}
+
+/** Bread stored the day before that was no longer fit for sale in the morning. */
+export function totalMorningWaste(items: Pick<ClosingItem, "morningWasteUnits" | "morningWasteCostIdr">[]) {
+  return items.reduce<{ units: number; costIdr: number | null }>((total, { morningWasteUnits, morningWasteCostIdr }) => ({
+    units: total.units + morningWasteUnits,
+    costIdr: total.costIdr === null || morningWasteCostIdr === null ? null : total.costIdr + morningWasteCostIdr,
+  }), { units: 0, costIdr: 0 });
 }
 
 export function estimateWasteCostIdr(items: (ClosingItem & ClosingChoice)[]) {

@@ -1,5 +1,7 @@
 import type { Pool, PoolClient } from "pg";
-import { restorePortions, takeFifo, validPortions, type BreadLot, type LotPortion, type SaleSources } from "../../shared/bread-stock";
+import {
+  restorePortions, takeFifo, validPortions, type BreadLot, type LotPortion, type RecordedSale, type SaleSources,
+} from "../../shared/bread-stock";
 import { emptyAllocation, type Allocation } from "../../shared/closing";
 import { isOperationCount } from "../../shared/operations";
 import { dayError, withLockedDay } from "./day-transaction";
@@ -44,31 +46,33 @@ export async function ensureLegacyLot(client: PoolClient, bakeryId: string, date
   );
 }
 
-export async function carryMorningLots(client: PoolClient, bakeryId: string, date: string, code: string, units: number) {
-  if (!units) return;
-  const { rows: carried } = await client.query<BreadLot>(
+/** Bread stored yesterday, oldest first, then stock that was entered by hand when the product was registered. */
+export async function readMorningLots(client: PoolClient, bakeryId: string, date: string, code: string, openingUnits: number) {
+  const { rows: stored } = await client.query<BreadLot>(
     `SELECT id, origin_date::text AS "originDate", origin_at AS "originAt", source,
             stored_units AS "availableUnits", unit_cost_idr AS "unitCostIdr"
      FROM bread_lots WHERE bakery_id = $1 AND business_date = $2::date - 1 AND product_code = $3 AND stored_units > 0
      ORDER BY origin_date, origin_at, id`, [bakeryId, date, code],
   );
-  const portions = takeFifo(carried, units);
-  for (const portion of portions) {
-    const lot = carried.find(({ id }) => id === portion.lotId);
-    if (!lot) continue;
+  const enteredUnits = openingUnits - stored.reduce((sum, { availableUnits }) => sum + availableUnits, 0);
+  if (enteredUnits <= 0) return stored;
+  const { rows: entered } = await client.query<BreadLot>(
+    `SELECT 'opening' AS id, business_date::text AS "originDate", business_date::timestamp AT TIME ZONE 'Asia/Jakarta' AS "originAt",
+            'opening' AS source, $4::int AS "availableUnits", unit_cost_idr AS "unitCostIdr"
+     FROM daily_product_results WHERE bakery_id = $1 AND business_date = $2 AND product_code = $3`,
+    [bakeryId, date, code, enteredUnits],
+  );
+  return [...stored, ...entered];
+}
+
+export async function storeMorningLots(client: PoolClient, bakeryId: string, date: string, code: string, lots: BreadLot[]) {
+  for (const lot of lots.filter(({ availableUnits }) => availableUnits > 0)) {
     await client.query(
       `INSERT INTO bread_lots (bakery_id, business_date, product_code, id, origin_date, origin_at, source, available_units, unit_cost_idr)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [bakeryId, date, code, lot.id, lot.originDate, lot.originAt, lot.source, portion.units, lot.unitCostIdr],
+      [bakeryId, date, code, lot.id, lot.originDate, lot.originAt, lot.source, lot.availableUnits, lot.unitCostIdr],
     );
   }
-  const remaining = units - portions.reduce((sum, portion) => sum + portion.units, 0);
-  if (remaining > 0) await client.query(
-    `INSERT INTO bread_lots (bakery_id, business_date, product_code, id, origin_date, origin_at, source, available_units, unit_cost_idr)
-     SELECT $1, $2, $3, 'opening', $2, $2::date::timestamp AT TIME ZONE 'Asia/Jakarta', 'opening', $4, unit_cost_idr
-     FROM daily_product_results WHERE bakery_id = $1 AND business_date = $2 AND product_code = $3 ON CONFLICT DO NOTHING`,
-    [bakeryId, date, code, remaining],
-  );
 }
 
 export async function saveSalePortions(client: PoolClient, bakeryId: string, date: string, saleId: string, code: string,
@@ -92,15 +96,18 @@ export async function saveSalePortions(client: PoolClient, bakeryId: string, dat
   );
 }
 
-async function readSales(database: Pool | PoolClient, bakeryId: string, date: string, code: string, saleId?: string) {
-  const { rows } = await database.query<SaleSources["sales"][number]>(
+export async function readSales(database: Pool | PoolClient, bakeryId: string, date: string, code: string, saleId?: string) {
+  const { rows } = await database.query<RecordedSale>(
     `SELECT s.id, s.units, s.recorded_at AS "recordedAt",
+            COALESCE(r.stockout_at >= s.recorded_at, false) AS "precedesStockout",
             jsonb_agg(jsonb_build_object('lotId', source.lot_id, 'units', source.units) ORDER BY source.lot_id) AS portions
      FROM sale_entries s JOIN sale_lot_sources source
        ON (source.bakery_id, source.business_date, source.sale_id) = (s.bakery_id, s.business_date, s.id)
+     JOIN daily_product_results r
+       ON (r.bakery_id, r.business_date, r.product_code) = (s.bakery_id, s.business_date, s.product_code)
      WHERE s.bakery_id = $1 AND s.business_date = $2 AND s.product_code = $3
        AND ($4::uuid IS NULL OR s.id = $4)
-     GROUP BY s.id, s.units, s.recorded_at ORDER BY s.recorded_at DESC, s.id LIMIT 30`,
+     GROUP BY s.id, s.units, s.recorded_at, r.stockout_at ORDER BY s.recorded_at DESC, s.id`,
     [bakeryId, date, code, saleId ?? null],
   );
   return rows;

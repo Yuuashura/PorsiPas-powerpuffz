@@ -15,6 +15,8 @@ export function StockCountRow({ item, isDayClosing }: { item: ProductionProduct;
   const [dryingUnitsInput, setDryingUnitsInput] = useState("0");
   const physicalUnits = Number(physicalUnitsInput);
   const carriedUnits = getCarriedStockUnits(physicalUnits, Number(dryingUnitsInput));
+  const dryingProblem = () => physicalUnitsInput !== "" && carriedUnits < 0
+    ? `Tidak boleh melebihi stok fisik ${formatNumber(physicalUnits)} buah.` : "";
 
   return (
     <fieldset className="shift-count">
@@ -28,7 +30,7 @@ export function StockCountRow({ item, isDayClosing }: { item: ProductionProduct;
       {isDayClosing ? <span className="shift-count__result">Masuk olahan<br /><strong>{physicalUnitsInput === "" ? "—" : `${formatNumber(physicalUnits)} buah`}</strong></span>
         : <>
           <QuantityField label="Masuk olahan" aria-label={`Masuk olahan ${product.name}`} name={fieldNames.drying}
-            max={physicalUnits} value={dryingUnitsInput} onChange={(event) => setDryingUnitsInput(event.target.value)} />
+            max={MAX_RECORDED_UNIT_COUNT} rule={dryingProblem} value={dryingUnitsInput} onChange={(event) => setDryingUnitsInput(event.target.value)} />
           <span className="shift-count__result">Diteruskan<br /><strong>{physicalUnitsInput === "" || carriedUnits < 0 ? "—" : `${formatNumber(carriedUnits)} buah`}</strong></span>
         </>}
     </fieldset>

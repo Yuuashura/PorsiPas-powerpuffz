@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
+import { stockNoteProblem } from "../../../shared/field-rules";
 import {
   MAX_STOCK_GRAMS, MAX_STOCK_NOTE_LENGTH, type AdjustmentKind, type MaterialStock,
 } from "../../../shared/inventory";
 import { useConfirmAction } from "../../components/action-confirmation";
-import { QuantityInput } from "../../components/quantity-field";
+import { TextField } from "../../components/form-field";
+import { QuantityField } from "../../components/quantity-field";
 import { formatNumber } from "../../lib/format";
 import { useJsonAction } from "../../lib/use-json-action";
 import { assessAdjustment, newAdjustment } from "./adjustment-draft";
@@ -16,16 +18,13 @@ function AdjustmentFields({ draft, change, stockGrams, afterGrams, sending }: {
 }) {
   const isCorrection = draft.kind === "correction";
   return <>
-    <label htmlFor="stock-quantity">{isCorrection ? "Jumlah stok fisik (gram)" : "Jumlah bahan masuk (gram)"}</label>
-    <div className="quantity-input">
-      <QuantityInput id="stock-quantity" min={isCorrection ? 0 : 1}
-        max={isCorrection ? MAX_STOCK_GRAMS : MAX_STOCK_GRAMS - stockGrams}
-        required disabled={sending} value={draft.quantity} onChange={(event) => change({ ...draft, quantity: event.target.value })} />
-      <span aria-hidden="true">g</span>
-    </div>
-    <label htmlFor="stock-note">{isCorrection ? "Alasan koreksi" : "Catatan (opsional)"}</label>
-    <input id="stock-note" className="stock-note-input" required={isCorrection} disabled={sending}
-      placeholder={isCorrection ? undefined : "Misalnya dibeli di Pasar Pagi"}
+    <QuantityField label={isCorrection ? "Jumlah stok fisik (gram)" : "Jumlah bahan masuk (gram)"} unit="g"
+      min={isCorrection ? 0 : 1} max={isCorrection ? MAX_STOCK_GRAMS : MAX_STOCK_GRAMS - stockGrams} readOnly={sending}
+      rule={(quantity) => isCorrection && quantity !== "" && Number(quantity) === stockGrams
+        ? "Jumlah ini sama dengan stok tercatat, jadi tidak perlu dikoreksi." : ""}
+      value={draft.quantity} onChange={(event) => change({ ...draft, quantity: event.target.value })} />
+    <TextField label={isCorrection ? "Alasan koreksi" : "Catatan (opsional)"} required={isCorrection} readOnly={sending}
+      placeholder={isCorrection ? undefined : "Misalnya dibeli di Pasar Pagi"} rule={stockNoteProblem(isCorrection)}
       maxLength={MAX_STOCK_NOTE_LENGTH} value={draft.note} onChange={(event) => change({ ...draft, note: event.target.value })} />
     <div className="notice" role="status">
       {afterGrams !== null ? <p><strong>Stok setelah disimpan {formatNumber(afterGrams)} g.</strong></p>
@@ -73,11 +72,11 @@ export function StockAdjustmentForm({ material, onSaved, reload }: {
           <label><input type="radio" name="stock-action" checked={!isCorrection} onChange={() => chooseAdjustment("receipt")} />Catat bahan masuk</label>
           <label><input type="radio" name="stock-action" checked={isCorrection} onChange={() => chooseAdjustment("correction")} />Koreksi stok</label>
         </fieldset>
-        <AdjustmentFields draft={draft} change={setDraft} stockGrams={material.stockGrams} afterGrams={afterGrams} sending={sending} />
+        <AdjustmentFields key={draft.kind} draft={draft} change={setDraft} stockGrams={material.stockGrams} afterGrams={afterGrams} sending={sending} />
         {failed && (
           <button className="text-action" type="button" onClick={() => { clearFailure(); reload(); }}>Muat ulang stok</button>
         )}
-        <button className="button button--primary" type="submit" disabled={!adjustment || sending}>
+        <button className="button button--primary" type="submit" disabled={sending}>
           {sending ? "Menyimpan…" : saveLabel}
         </button>
       </form>

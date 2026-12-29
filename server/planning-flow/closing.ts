@@ -6,6 +6,7 @@ import {
 import { dayError, withLockedDay } from "./day-transaction";
 import { readBreadLots, settleBreadLots } from "./bread-stock";
 import { queueProcessedBatches, readProcessedProducts } from "./olahan";
+import { carriedOver } from "./operations";
 
 export function parseClosingSelections(value: unknown): ClosingSelection[] | null {
   if (!Array.isArray(value) || value.length === 0) return null;
@@ -30,12 +31,14 @@ export async function readClosing(
 ): Promise<ClosingData | null> {
   const { rows } = await database.query<{ businessDate: string; closed: boolean; wasteCostIdr: number | null; item: ClosingItem }>(
     `SELECT r.business_date::text AS "businessDate", d.closed_at IS NOT NULL AS closed,
-            d.waste_cost_idr AS "wasteCostIdr",
+            d.waste_cost_idr::float8 AS "wasteCostIdr",
             jsonb_build_object(
               'product', jsonb_build_object('code', p.code, 'name', p.name, 'kind', p.kind,
                 'variety', p.variety, 'photoIndex', p.photo_index, 'photoData', p.photo_data),
               'morningUnits', r.morning_units, 'producedUnits', r.produced_units, 'soldUnits', r.sold_units,
               'morningConfirmed', r.morning_confirmed_at IS NOT NULL,
+              'morningWasteUnits', waste.units,
+              'morningWasteCostIdr', CASE WHEN waste.units = 0 THEN 0 ELSE r.morning_waste_cost_idr END,
               'remainingUnits', r.remaining_units,
               'unitCostIdr', r.unit_cost_idr,
               'allocation', CASE WHEN r.stored_units IS NOT NULL THEN jsonb_build_object(
@@ -50,6 +53,9 @@ export async function readClosing(
      FROM daily_product_results r
      JOIN production_days d USING (bakery_id, business_date)
      JOIN products p ON (p.bakery_id, p.code) = (r.bakery_id, r.product_code)
+     CROSS JOIN LATERAL (
+       SELECT CASE WHEN r.morning_confirmed_at IS NOT NULL AND ${carriedOver} THEN r.opening_units - r.morning_units ELSE 0 END AS units
+     ) waste
      WHERE r.bakery_id = $1 AND r.business_date = COALESCE(
        $2::date, (SELECT max(business_date) FROM production_days WHERE bakery_id = $1)
      )

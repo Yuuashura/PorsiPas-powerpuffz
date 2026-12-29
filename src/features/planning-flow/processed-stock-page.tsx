@@ -4,6 +4,7 @@ import type { ProcessedBatch, ProcessedStock, ProcessedStockData } from "../../.
 import { MAX_RECORDED_UNIT_COUNT } from "../../../shared/shifts";
 import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
+import { SelectField } from "../../components/form-field";
 import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
 import { QuantityField } from "../../components/quantity-field";
@@ -57,9 +58,9 @@ function ProcessedExitForm({ product, onSaved }: { product: ProcessedStock; onSa
         onSaved(`Stok keluar ${product.name} tersimpan.`);
       }
     }}>
-      <label className="stacked-field">Jenis stok keluar
-        <select name="kind"><option value="sale">Penjualan</option><option value="other">Pengeluaran lain</option></select>
-      </label>
+      <SelectField label="Jenis stok keluar" name="kind" required>
+        <option value="sale">Penjualan</option><option value="other">Pengeluaran lain</option>
+      </SelectField>
       <QuantityField label={`Jumlah keluar (${product.unit})`} name="units" min={1}
         max={Math.min(product.availableUnits, MAX_RECORDED_UNIT_COUNT)} />
       <button className="button button--primary" type="submit" disabled={sending}>Catat stok keluar</button>

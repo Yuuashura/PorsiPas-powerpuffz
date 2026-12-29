@@ -1,10 +1,13 @@
 import type { Router } from "express";
 import type { Pool } from "pg";
-import { isCatalogCode, isCatalogName, normalizeCatalogCode } from "../shared/catalog";
-import { buildStockAdjustment, isStockGrams } from "../shared/inventory";
-import { isOperationId, sendOperationResult } from "./http";
+import { isCatalogCode, normalizeCatalogCode } from "../shared/catalog";
+import { catalogCodeProblem, materialNameProblem, stockNoteProblem } from "../shared/field-rules";
+import { buildStockAdjustment, isCostIdr, isStockGrams, MAX_COST_IDR } from "../shared/inventory";
+import { isOperationId, refuse, sendOperationResult, trimText } from "./http";
 import { adjustMaterialStock, readInventory, readMaterials, registerMaterial } from "./inventory";
 import { operationMode, workspaceId } from "./workspace";
+
+const invalidPrice = `Isi harga per kg dengan bilangan bulat 0 sampai ${MAX_COST_IDR.toLocaleString("id-ID")} rupiah.`;
 
 export function mountInventoryRoutes(api: Router, pool: Pool) {
   api.get("/inventory", async (_request, response) => {
@@ -16,17 +19,15 @@ export function mountInventoryRoutes(api: Router, pool: Pool) {
   });
 
   api.post("/inventory/materials", async (request, response) => {
-    const { name: submittedName, code: submittedCode, stockGrams, costPerKgIdr } = request.body ?? {};
-    const name = typeof submittedName === "string" ? submittedName.trim() : "";
-    const code = normalizeCatalogCode(submittedCode);
-    if (!isCatalogCode(code) || !isCatalogName(name) || !isStockGrams(stockGrams)) {
-      return response.status(400).json({ message: "Isi kode, nama, dan stok awal dalam gram utuh." });
-    }
+    const { name, code: submittedCode, stockGrams, costPerKgIdr } = request.body ?? {};
+    const problem = materialNameProblem(name) || catalogCodeProblem(submittedCode);
+    if (problem) return refuse(response, problem);
+    if (!isStockGrams(stockGrams)) return refuse(response, "Isi stok awal dalam gram utuh mulai dari 0.");
     const planning = operationMode(response) === "planning";
-    if (planning && !isStockGrams(costPerKgIdr)) {
-      return response.status(400).json({ message: "Masukkan harga bahan per kg dalam rupiah utuh." });
-    }
-    if (!await registerMaterial(pool, workspaceId(response), { code, name, stockGrams, costPerKgIdr: planning ? costPerKgIdr : null })) {
+    if (planning && !isCostIdr(costPerKgIdr)) return refuse(response, invalidPrice);
+    const code = normalizeCatalogCode(submittedCode);
+    if (!await registerMaterial(pool, workspaceId(response),
+      { code, name: trimText(name), stockGrams, costPerKgIdr: planning ? costPerKgIdr : null })) {
       return response.status(409).json({ message: "Kode bahan sudah digunakan." });
     }
     return response.status(201).json({ code });
@@ -35,7 +36,7 @@ export function mountInventoryRoutes(api: Router, pool: Pool) {
   api.put("/inventory/materials/:code/price", async (request, response) => {
     if (operationMode(response) !== "planning") return response.status(404).json({ message: "Halaman API tidak ditemukan." });
     const costPerKgIdr: unknown = request.body?.costPerKgIdr;
-    if (!isStockGrams(costPerKgIdr)) return response.status(400).json({ message: "Harga per kg harus berupa rupiah utuh." });
+    if (!isCostIdr(costPerKgIdr)) return refuse(response, invalidPrice);
     const updated = await pool.query(
       "UPDATE materials SET cost_per_kg_idr = $3 WHERE bakery_id = $1 AND code = $2",
       [workspaceId(response), request.params.code, costPerKgIdr],
@@ -45,15 +46,14 @@ export function mountInventoryRoutes(api: Router, pool: Pool) {
   });
 
   api.post("/inventory/adjustments", async (request, response) => {
-    const { id, materialCode, kind, grams, expectedGrams, note: submittedNote } = request.body ?? {};
-    if (!isOperationId(id) || !isCatalogCode(materialCode) || !isStockGrams(grams)
-      || (submittedNote !== undefined && typeof submittedNote !== "string")) {
-      return response.status(400).json({ message: "Pilih bahan dan isi jumlah stok dalam gram utuh." });
+    const { id, materialCode, kind, grams, expectedGrams, note } = request.body ?? {};
+    if (!isOperationId(id) || !isCatalogCode(materialCode) || !isStockGrams(grams)) {
+      return refuse(response, "Pilih bahan dan isi jumlah stok dalam gram utuh.");
     }
-    const adjustment = buildStockAdjustment({ id, materialCode, grams, note: submittedNote ?? "" }, kind, expectedGrams);
-    if (!adjustment) {
-      return response.status(400).json({ message: "Isi jumlah masuk lebih dari 0 atau sertakan alasan untuk koreksi stok." });
-    }
+    const noteProblem = stockNoteProblem(kind === "correction")(note);
+    if (noteProblem) return refuse(response, noteProblem);
+    const adjustment = buildStockAdjustment({ id, materialCode, grams, note: trimText(note) }, kind, expectedGrams);
+    if (!adjustment) return refuse(response, "Isi jumlah masuk lebih dari 0, atau muat ulang stok sebelum mengoreksi.");
     return sendOperationResult(response, await adjustMaterialStock(pool, workspaceId(response), adjustment));
   });
 }

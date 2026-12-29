@@ -1,8 +1,12 @@
 import type { Pool, PoolClient } from "pg";
 import type { DayProduct, MorningCount, OperationDay } from "../../shared/operations";
-import { takeFifo, validPortions, type LotPortion } from "../../shared/bread-stock";
-import { carryMorningLots, ensureLegacyLot, readBreadLots, saveSalePortions } from "./bread-stock";
+import { fifoCostIdr, removePortions, takeFifo, validPortions, type LotPortion } from "../../shared/bread-stock";
+import { ensureLegacyLot, readBreadLots, readMorningLots, readSales, saveSalePortions, storeMorningLots } from "./bread-stock";
 import { dayError, withLockedDay } from "./day-transaction";
+
+/** A product without a row for the day before has an opening stock that staff typed in, not bread that was stored. */
+export const carriedOver = `EXISTS (SELECT 1 FROM daily_product_results stored
+  WHERE (stored.bakery_id, stored.business_date, stored.product_code) = (r.bakery_id, r.business_date - 1, r.product_code))`;
 
 export async function readOperationDay(
   database: Pool | PoolClient, bakeryId: string, businessDate?: string,
@@ -12,9 +16,10 @@ export async function readOperationDay(
             jsonb_build_object(
               'code', p.code, 'name', p.name, 'kind', p.kind, 'variety', p.variety, 'photoIndex', p.photo_index,
               'unitsPerTray', COALESCE(plan.units_per_tray, p.units_per_tray), 'photoData', p.photo_data,
-              'openingUnits', r.opening_units, 'morningUnits', r.morning_units,
+              'openingUnits', r.opening_units, 'morningUnits', r.morning_units, 'carriedOver', ${carriedOver},
               'morningConfirmed', r.morning_confirmed_at IS NOT NULL, 'producedUnits', r.produced_units,
               'soldUnits', r.sold_units, 'stockout', r.stockout_at IS NOT NULL, 'unmetUnits', r.unmet_units,
+              'planClosed', plan.closed_at IS NOT NULL,
               'availableUnits', CASE WHEN d.closed_at IS NULL AND r.morning_confirmed_at IS NOT NULL
                 THEN r.remaining_units ELSE 0 END
             ) AS product
@@ -37,6 +42,20 @@ export async function readOperationDay(
 const saved = { status: 200 };
 const dayClosed = () => dayError(409, "Hari sudah ditutup.");
 
+/** The oldest bread is the first to be unfit, the same order that closing uses for discarded bread. */
+async function confirmMorningProduct(
+  client: PoolClient, bakeryId: string, date: string, { code, openingUnits, carriedOver: stored }: DayProduct, fitUnits: number,
+) {
+  const lots = await readMorningLots(client, bakeryId, date, code, openingUnits);
+  const missingUnits = openingUnits - fitUnits;
+  await client.query(
+    `UPDATE daily_product_results SET morning_units = $4, morning_waste_cost_idr = $5, morning_confirmed_at = now()
+     WHERE bakery_id = $1 AND business_date = $2 AND product_code = $3`,
+    [bakeryId, date, code, fitUnits, stored ? fifoCostIdr(lots, missingUnits) : 0],
+  );
+  await storeMorningLots(client, bakeryId, date, code, removePortions(lots, takeFifo(lots, missingUnits)));
+}
+
 export function confirmMorning(pool: Pool, bakeryId: string, date: string, counts: MorningCount[]) {
   return withLockedDay(pool, bakeryId, date, async (client, closed) => {
     if (closed) return dayClosed();
@@ -44,7 +63,7 @@ export function confirmMorning(pool: Pool, bakeryId: string, date: string, count
     const unitsByCode = new Map(counts.map(({ productCode, units }) => [productCode, units]));
     if (!day || unitsByCode.size !== counts.length || day.products.length !== counts.length
       || day.products.some(({ code }) => !unitsByCode.has(code))) {
-      return dayError(400, "Isi jumlah layak jual untuk setiap produk.");
+      return dayError(409, "Daftar produk berubah. Muat ulang halaman, lalu periksa setiap produk.");
     }
 
     const changed = day.products.find(({ code, morningConfirmed, morningUnits }) =>
@@ -53,13 +72,8 @@ export function confirmMorning(pool: Pool, bakeryId: string, date: string, count
     const tooMany = day.products.find(({ code, openingUnits }) => (unitsByCode.get(code) ?? 0) > openingUnits);
     if (tooMany) return dayError(400, `Jumlah layak jual ${tooMany.name} melebihi stok yang disimpan.`);
 
-    for (const { productCode, units } of counts) {
-      const recorded = await client.query(
-        `UPDATE daily_product_results SET morning_units = $4, morning_confirmed_at = now()
-         WHERE bakery_id = $1 AND business_date = $2 AND product_code = $3 AND morning_confirmed_at IS NULL`,
-        [bakeryId, date, productCode, units],
-      );
-      if (recorded.rowCount) await carryMorningLots(client, bakeryId, date, productCode, units);
+    for (const product of day.products.filter(({ morningConfirmed }) => !morningConfirmed)) {
+      await confirmMorningProduct(client, bakeryId, date, product, unitsByCode.get(product.code) ?? 0);
     }
     return saved;
   });
@@ -77,19 +91,26 @@ async function readSalesProduct(
 
 type Sale = { id: string; productCode: string; units: number; portions?: LotPortion[] };
 
+async function findSale(client: PoolClient, bakeryId: string, date: string, id: string) {
+  const { rows } = await client.query<{ productCode: string; units: number; cancelled: boolean }>(
+    `SELECT product_code AS "productCode", units, cancelled_at IS NOT NULL AS cancelled FROM sale_entries
+     WHERE bakery_id = $1 AND business_date = $2 AND id = $3`,
+    [bakeryId, date, id],
+  );
+  return rows[0];
+}
+
+function answerRepeatedSale(previous: Awaited<ReturnType<typeof findSale>>, { productCode, units }: Sale) {
+  if (previous.cancelled) return dayError(409, "Penjualan ini sudah dihapus. Muat ulang halaman sebelum mencatat lagi.");
+  return previous.productCode === productCode && previous.units === units
+    ? saved : dayError(409, "Pengiriman sebelumnya memakai jumlah atau produk berbeda. Periksa penjualan tercatat.");
+}
+
 export function recordSale(pool: Pool, bakeryId: string, date: string, sale: Sale) {
   return withLockedDay(pool, bakeryId, date, async (client, closed) => {
     const { id, productCode, units } = sale;
-    const { rows } = await client.query<{ productCode: string; units: number }>(
-      `SELECT product_code AS "productCode", units FROM sale_entries
-       WHERE bakery_id = $1 AND business_date = $2 AND id = $3`,
-      [bakeryId, date, id],
-    );
-    const previous = rows[0];
-    if (previous) {
-      return previous.productCode === productCode && previous.units === units
-        ? saved : dayError(409, "Pengiriman sebelumnya memakai jumlah atau produk berbeda. Periksa penjualan tercatat.");
-    }
+    const previous = await findSale(client, bakeryId, date, id);
+    if (previous) return answerRepeatedSale(previous, sale);
     if (closed) return dayClosed();
     const product = await readSalesProduct(client, bakeryId, date, productCode, "penjualan");
     if ("status" in product) return product;
@@ -100,19 +121,49 @@ export function recordSale(pool: Pool, bakeryId: string, date: string, sale: Sal
     await ensureLegacyLot(client, bakeryId, date, productCode, lots);
 
     await client.query(
-      `INSERT INTO sale_entries (bakery_id, business_date, id, product_code, units)
-       VALUES ($1, $2, $3, $4, $5)`,
+      `INSERT INTO sale_entries (bakery_id, business_date, id, product_code, units, recorded_at)
+       VALUES ($1, $2, $3, $4, $5, clock_timestamp())`,
       [bakeryId, date, id, productCode, units],
     );
     await saveSalePortions(client, bakeryId, date, id, productCode, portions);
     await client.query(
       `UPDATE daily_product_results
        SET sold_units = sold_units + $4,
-           stockout_at = CASE WHEN $5 THEN COALESCE(stockout_at, now()) ELSE stockout_at END
+           stockout_at = CASE WHEN $5 THEN COALESCE(stockout_at, clock_timestamp()) ELSE stockout_at END
        WHERE bakery_id = $1 AND business_date = $2 AND product_code = $3`,
       [bakeryId, date, productCode, units, units === product.availableUnits],
     );
     return saved;
+  });
+}
+
+/**
+ * Gives the bread back to its lots. While that bread was wrongly counted as sold, a stock-out could not be real,
+ * so one noted after the sale is removed. A stock-out noted before it stays.
+ */
+export function cancelSale(pool: Pool, bakeryId: string, date: string, id: string) {
+  return withLockedDay(pool, bakeryId, date, async (client, closed) => {
+    const sale = await findSale(client, bakeryId, date, id);
+    if (sale?.cancelled) return { ...saved, stockoutCleared: false };
+    if (closed) return dayClosed();
+    const [recorded] = sale ? await readSales(client, bakeryId, date, sale.productCode, id) : [];
+    if (!recorded) return dayError(404, "Penjualan dengan rincian asal stok tidak ditemukan.");
+
+    const { units, portions, precedesStockout } = recorded;
+    await saveSalePortions(client, bakeryId, date, id, sale.productCode, [], portions);
+    await client.query(
+      "UPDATE sale_entries SET cancelled_at = now() WHERE bakery_id = $1 AND business_date = $2 AND id = $3",
+      [bakeryId, date, id],
+    );
+    await client.query(
+      `UPDATE daily_product_results
+       SET sold_units = sold_units - $4,
+           stockout_at = CASE WHEN $5 THEN NULL ELSE stockout_at END,
+           unmet_units = CASE WHEN $5 THEN NULL ELSE unmet_units END
+       WHERE bakery_id = $1 AND business_date = $2 AND product_code = $3`,
+      [bakeryId, date, sale.productCode, units, precedesStockout],
+    );
+    return { ...saved, stockoutCleared: precedesStockout };
   });
 }
 
@@ -124,7 +175,7 @@ export function recordStockout(pool: Pool, bakeryId: string, date: string, produ
     if (product.availableUnits > 0 && !product.stockout) return dayError(409, "Produk masih punya stok siap jual.");
 
     await client.query(
-      `UPDATE daily_product_results SET stockout_at = COALESCE(stockout_at, now()), unmet_units = $4
+      `UPDATE daily_product_results SET stockout_at = COALESCE(stockout_at, clock_timestamp()), unmet_units = $4
        WHERE bakery_id = $1 AND business_date = $2 AND product_code = $3`,
       [bakeryId, date, productCode, unmetUnits],
     );

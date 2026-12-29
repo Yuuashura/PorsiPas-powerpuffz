@@ -1,7 +1,7 @@
 import { useSearchParams } from "react-router-dom";
 import type { ProductionReport, ReportProduct } from "../../../shared/shifts";
 import { PageHeading } from "../../components/page-heading";
-import { PageState } from "../../components/page-state";
+import { ReportState } from "../../components/page-state";
 import { useApiData } from "../../lib/api";
 import { formatDate, formatDryingResult, formatNumber } from "../../lib/format";
 
@@ -76,7 +76,7 @@ function ReportForDate({ selectedDate, onSelectDate }: { selectedDate: string; o
             {report.dates.map((date) => <option key={date} value={date}>{formatDate(date)}</option>)}
           </select>
         </label>} />
-      {error || !report ? <PageState error={error} retry={reload} /> : report.day
+      {error || !report ? <ReportState error={error} retry={reload} dated={selectedDate !== ""} /> : report.day
         ? <DayDetails day={report.day} /> : <p className="state-panel">Belum ada catatan untuk tanggal ini.</p>}
     </>
   );

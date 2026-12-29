@@ -8,7 +8,7 @@ import { parseClosingSelections, readClosing, saveClosing } from "./closing";
 import { mountCatalog } from "./catalog";
 import { changeSaleSources, parsePortions, readSaleSources } from "./bread-stock";
 import { parseImportedHistory, readForecasts, saveImportedHistory, saveManualForecast } from "./forecast";
-import { confirmMorning, readOperationDay, recordSale, recordStockout, startNextDay } from "./operations";
+import { cancelSale, confirmMorning, readOperationDay, recordSale, recordStockout, startNextDay } from "./operations";
 import { saveProductionDraft } from "./planning";
 import { readDashboard } from "./production";
 import { closeProductionPlan, confirmProductionStage, readProduction } from "./production-stages";
@@ -16,7 +16,7 @@ import { mountOlahan } from "./olahan";
 import { mountReports } from "./reports";
 
 import { workspaceId } from "../workspace";
-import { isBusinessDate, isOperationId, sendOperationResult } from "../http";
+import { isBusinessDate, isOperationId, refuse, sendOperationResult } from "../http";
 
 function parseDraftSelection(item: Partial<DraftSelection> | null): DraftSelection | null {
   if (!item) return null;
@@ -71,10 +71,9 @@ export function mountPlanningFlow(api: Router, pool: Pool) {
 
   api.post("/operation-days/:date/history", async (request, response) => {
     const { productCode, history } = request.body ?? {};
+    if (typeof productCode !== "string") return refuse(response, "Pilih produk untuk riwayat ini.");
     const entries = parseImportedHistory(history);
-    if (typeof productCode !== "string" || !entries) {
-      return response.status(400).json({ message: "Periksa produk, tanggal, dan jumlah penjualan historis." });
-    }
+    if (typeof entries === "string") return refuse(response, entries);
     return sendOperationResult(response,
       await saveImportedHistory(pool, workspaceId(response), request.params.date, productCode, entries));
   });
@@ -169,6 +168,11 @@ function mountSalesRoutes(api: Router, pool: Pool) {
     if (portions === null) return response.status(400).json({ message: "Isi jumlah roti dari setiap asal stok." });
     return sendOperationResult(response,
       await recordSale(pool, workspaceId(response), request.params.date, { id, productCode, units, portions }));
+  });
+
+  api.delete("/operation-days/:date/sales/:id", async (request, response) => {
+    if (!isOperationId(request.params.id)) return refuse(response, "Pilih penjualan yang ingin dibatalkan.");
+    return sendOperationResult(response, await cancelSale(pool, workspaceId(response), request.params.date, request.params.id));
   });
 
   api.get("/operation-days/:date/sale-sources/:code", async (request, response) => {

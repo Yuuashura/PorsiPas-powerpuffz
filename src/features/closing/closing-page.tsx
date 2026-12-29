@@ -1,6 +1,6 @@
 import { useRef, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { MAX_STOCK_GRAMS, type MaterialStock } from "../../../shared/inventory";
+import type { MaterialStock } from "../../../shared/inventory";
 import type { ProductionDashboard, ShiftEnding, ShiftInfo, ShiftSubmission } from "../../../shared/shifts";
 import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
@@ -22,8 +22,8 @@ function UsageFields({ materials }: { materials: MaterialStock[] }) {
         <p className="muted">Isi 0 untuk bahan yang tidak dipakai.</p>
         <div className="stage-counts">
           {materials.map((material) => <QuantityField key={material.code}
-            label={<>{material.name} (gram) <small className="muted">Stok tercatat {formatNumber(material.stockGrams)} g</small></>}
-            name={usageFieldName(material.code)} max={MAX_STOCK_GRAMS} />)}
+            label={`${material.name} (gram)`} hint={`Stok tercatat ${formatNumber(material.stockGrams)} g`}
+            name={usageFieldName(material.code)} max={material.stockGrams} />)}
         </div>
       </> : <p className="muted">Belum ada bahan yang terdaftar.</p>}
     </section>

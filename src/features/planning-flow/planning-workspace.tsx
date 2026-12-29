@@ -21,7 +21,7 @@ import { Dashboard } from "./dashboard/dashboard";
 import { ForecastPage } from "./forecast/forecast-page";
 import { MorningPage } from "./operations/morning-page";
 import { SalesPage } from "./operations/sales-page";
-import type { PendingPlan } from "./planning/plan-draft";
+import type { PlanChoices } from "./planning/plan-draft";
 import { PlanningPage } from "./planning/planning-page";
 import { ProductionPage } from "./production/production-page";
 import { ReportsPage } from "./reports/reports-page";
@@ -57,7 +57,7 @@ export function PlanningWorkspace({ workspace, onSessionChange, onLogout }: {
   workspace: Workspace; onSessionChange: () => void; onLogout: () => void;
 }) {
   const { data: dashboard, error, reload } = useApiData<DashboardData>("/api/dashboard");
-  const [pendingPlan, setPendingPlan] = useState<PendingPlan | null>(null);
+  const [pendingPlan, setPendingPlan] = useState<PlanChoices | null>(null);
   const { pathname } = useLocation();
 
   const menuItem = menuSections.flatMap(({ links }) => links).find(([path]) => path === pathname);

@@ -7,7 +7,7 @@ import { useToast } from "../../../components/action-toast";
 import { OperationalChart } from "../../../components/operational-chart";
 import { PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
-import { QuantityInput } from "../../../components/quantity-field";
+import { QuantityField } from "../../../components/quantity-field";
 import { useApiData } from "../../../lib/api";
 import { formatDate, formatNumber } from "../../../lib/format";
 import { useOperationWrite } from "../operations/use-operation-day";
@@ -96,13 +96,9 @@ function ManualForecast({ day, product, onSaved }: { day: ForecastDay; product: 
         <p>{product.estimateUnits === null ? "Belum ada perkiraan manual." : `${formatNumber(product.estimateUnits)} roti · Perkiraan manual`}</p>
       ) : (
         <>
-          <label htmlFor="forecast-units">Perkiraan permintaan</label>
-          <div className="quantity-input">
-            <QuantityInput id="forecast-units" max={MAX_OPERATION_UNITS}
-              value={units} onChange={(event) => setUnits(event.target.value)} required disabled={sending} />
-            <span aria-hidden="true">roti</span>
-          </div>
-          <button type="submit" className="button button--primary" disabled={!ready || sending}>
+          <QuantityField label="Perkiraan permintaan" unit="roti" max={MAX_OPERATION_UNITS} readOnly={sending}
+            value={units} onChange={(event) => setUnits(event.target.value)} />
+          <button type="submit" className="button button--primary" disabled={sending}>
             {sending ? "Menyimpan…" : "Simpan perkiraan"}
           </button>
         </>

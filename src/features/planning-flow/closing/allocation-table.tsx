@@ -1,5 +1,6 @@
 import { closingActions, type ClosingChoice, type ClosingData, type ClosingRow } from "../../../../shared/closing";
 import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
+import { SelectField } from "../../../components/form-field";
 import { ProductIdentity } from "../../../components/product-identity";
 import { QuantityInput } from "../../../components/quantity-field";
 import { formatNumber } from "../../../lib/format";
@@ -7,9 +8,10 @@ import type { ClosingDraft } from "./closing-draft";
 
 type ChangeChoice = (productCode: string, choice: ClosingChoice) => void;
 
-function AllocationRow({ row, closed, onChange }: {
+function AllocationRow({ row, closed, attempted, onChange }: {
   row: ClosingRow;
   closed: boolean;
+  attempted: boolean;
   onChange: ChangeChoice;
 }) {
   const { product, remainingUnits, allocation, targetCode, unallocatedUnits, needsTarget } = row;
@@ -20,7 +22,8 @@ function AllocationRow({ row, closed, onChange }: {
       <th scope="row" role="rowheader"><ProductIdentity product={product} /></th>
       <td className="closing-remaining" id={helpId} role="cell">
         <span className="closing-mobile-label">Sisa tercatat </span>{formatNumber(remainingUnits)} roti
-        {unallocatedUnits > 0 && <small>Belum dipilah {formatNumber(unallocatedUnits)} roti</small>}
+        {unallocatedUnits > 0 && <small className={attempted ? "allocation-error" : undefined}>
+          Belum dipilah {formatNumber(unallocatedUnits)} roti</small>}
         {unallocatedUnits < 0 && <small className="allocation-error">Kelebihan {formatNumber(-unallocatedUnits)} roti</small>}
         {!closed && needsTarget && <small className="allocation-error">Pilih tujuan olahan</small>}
       </td>
@@ -29,7 +32,9 @@ function AllocationRow({ row, closed, onChange }: {
           <span className="closing-mobile-label">{label}</span>
           {closed ? formatNumber(allocation[key]) : (
             <QuantityInput
-              aria-label={`${label} ${product.name}`} aria-describedby={helpId} aria-invalid={unallocatedUnits < 0}
+              aria-label={`${label} ${product.name}`} aria-describedby={helpId}
+              aria-invalid={unallocatedUnits < 0 || (attempted && unallocatedUnits > 0) ? true : undefined}
+              data-incomplete={unallocatedUnits !== 0}
               max={Math.min(remainingUnits, MAX_OPERATION_UNITS)}
               value={allocation[key] || ""} placeholder="0"
               onChange={(event) => onChange(product.code, {
@@ -56,7 +61,7 @@ function ProcessingTargets({ rows, targets, closed, onChange }: {
       <div className="allocation-targets__body">
         <h3 id="processing-targets-title">Tujuan olahan</h3>
         <div className="allocation-targets__fields">
-          {rows.map(({ product, allocation, targetCode, needsTarget }) => {
+          {rows.map(({ product, allocation, targetCode }) => {
             const active = allocation.processed > 0;
             const label = `${product.name} · ${formatNumber(allocation.processed)} roti`;
             return closed ? (
@@ -65,15 +70,14 @@ function ProcessingTargets({ rows, targets, closed, onChange }: {
                 <p>{targets.find(({ code }) => code === targetCode)?.name ?? targetCode}</p>
               </div>
             ) : (
-              <label key={product.code} className="stacked-field allocation-target" data-active={active} inert={!active}>
-                <span>{label}</span>
-                <select aria-label={`Tujuan olahan ${product.name}`} aria-describedby={`remaining-${product.code}`}
-                  aria-invalid={needsTarget} value={targetCode ?? ""} required={active} disabled={!active}
-                  onChange={(event) => onChange(product.code, { allocation, targetCode: event.currentTarget.value || null })}>
+              <div key={product.code} className="allocation-target" data-active={active} inert={!active}>
+                <SelectField label={label} aria-label={`Tujuan olahan ${product.name}`}
+                  value={targetCode ?? ""} required={active} disabled={!active}
+                  onChange={(event) => onChange(product.code, { allocation, targetCode: event.target.value || null })}>
                   <option value="">Pilih produk</option>
                   {targets.map(({ code, name, unit }) => <option key={code} value={code}>{name} ({unit})</option>)}
-                </select>
-              </label>
+                </SelectField>
+              </div>
             );
           })}
         </div>
@@ -82,9 +86,10 @@ function ProcessingTargets({ rows, targets, closed, onChange }: {
   );
 }
 
-export function AllocationTable({ draft, day, onChange }: {
+export function AllocationTable({ draft, day, attempted, onChange }: {
   draft: ClosingDraft;
   day: ClosingData;
+  attempted: boolean;
   onChange: ChangeChoice;
 }) {
   const { rows, remainingUnits, units } = draft;
@@ -101,7 +106,7 @@ export function AllocationTable({ draft, day, onChange }: {
         </thead>
         <tbody role="rowgroup">
           {rows.map((row) => (
-            <AllocationRow key={row.product.code} row={row} closed={day.closed} onChange={onChange} />
+            <AllocationRow key={row.product.code} row={row} closed={day.closed} attempted={attempted} onChange={onChange} />
           ))}
         </tbody>
         <tfoot role="rowgroup">

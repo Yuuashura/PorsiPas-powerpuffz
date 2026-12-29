@@ -5,7 +5,7 @@ const [morning, forecast, plan, production, sales, closing] = dailySteps;
 
 export const planningGuide: GuideContent = {
   description: "Mode perencanaan · Siapkan bakery, tentukan jumlah loyang, lalu catat hasil hingga tutup hari.",
-  start: "Katalog toko yang baru mendaftar masih kosong. Atur oven, daftarkan bahan, lalu tambahkan roti dan resep sesuai toko. Dasbor hari ini menampilkan langkah berikutnya.",
+  start: "Katalog toko yang baru didaftarkan masih kosong. Atur oven, daftarkan bahan, lalu tambahkan roti dan resep sesuai toko. Dasbor hari ini menampilkan langkah berikutnya.",
   dailyFlow: "Periksa stok pagi, lihat perkiraan permintaan, lalu simpan rencana dalam loyang. Catat roti yang selesai dibuat dan penjualan selama hari berjalan. Pilah sisa saat tutup hari.",
   setup: [
     {
@@ -50,8 +50,9 @@ export const planningGuide: GuideContent = {
       steps: [
         "Hitung ulang roti yang masih layak dijual dari stok yang tersimpan untuk setiap produk.",
         "Isi kolom Layak jual. Masukkan 0 jika tidak ada yang layak dijual, lalu pilih Konfirmasi sesuai total yang ditampilkan.",
+        "Jika ada sisa simpanan yang tidak layak jual, periksa lagi jumlahnya pada dialog konfirmasi. Angka ini tidak bisa diubah setelah disimpan.",
       ],
-      result: "Stok pagi masuk ke stok siap jual dan diperhitungkan dalam kebutuhan produksi. Setelah konfirmasi, aplikasi langsung membuka Perkiraan permintaan.",
+      result: "Stok pagi masuk ke stok siap jual dan diperhitungkan dalam kebutuhan produksi. Sisa simpanan yang tidak layak jual keluar dari stok dan tercatat di laporan limbah beserta biaya bahannya. Setelah konfirmasi, aplikasi langsung membuka Perkiraan permintaan.",
     },
     {
       ...forecast,
@@ -68,10 +69,11 @@ export const planningGuide: GuideContent = {
       when: "Buka setelah stok pagi dikonfirmasi dan perkiraan tersedia. Pastikan kapasitas oven, resep, dan bahan sudah dicatat.",
       steps: [
         "Pilih produk. Aplikasi memperhitungkan stok pagi dan hasil per loyang. Jika kebutuhan tidak pas dengan satuan loyang, bandingkan dua pilihan dan lihat perkiraan kekurangan atau kelebihannya.",
+        "Jika kedua pilihan tidak cocok, isi sendiri Loyang yang akan dibuat. Isi 0 jika produk tidak dibuat hari ini. Angka ini belum termasuk loyang yang sudah dicatat di Catat hasil produksi.",
         "Periksa total loyang dan kebutuhan bahan untuk semua produk. Jika bahan dipakai bersama dan saldonya kurang, tinjau alternatif yang mengutamakan pemenuhan permintaan. Pilih Pakai alternatif jika sesuai.",
         "Pilih Simpan draf. Jika bahan kurang atau resep belum lengkap, baca peringatan dan centang persetujuan untuk menyimpan draf dalam kondisi tersebut.",
       ],
-      result: "Draf menyimpan target loyang. Bahan baru berkurang dan stok jual bertambah saat hasil tahap produksi dikonfirmasi.",
+      result: "Draf menyimpan target loyang. Jika pembeli melebihi perkiraan, buka halaman ini lagi untuk menambah loyang selama rencana produk belum ditutup. Bahan baru berkurang dan stok jual bertambah saat hasil tahap produksi dikonfirmasi.",
     },
     {
       ...production,
@@ -88,7 +90,8 @@ export const planningGuide: GuideContent = {
       when: "Catat setelah stok pagi dikonfirmasi dan ada roti yang terjual, termasuk roti dari produksi yang sudah tercatat.",
       steps: [
         "Pilih produk, masukkan jumlah roti terjual, lalu pilih Simpan penjualan. Aplikasi mengambil roti dari stok tertua lebih dulu (FIFO).",
-        "Jika roti yang keluar ternyata berasal dari stok lain, gunakan Koreksi asal stok. Jumlah terjual tetap sama.",
+        "Jika roti yang keluar ternyata berasal dari stok lain, buka penjualannya di Koreksi penjualan lalu pilih Simpan koreksi asal. Jumlah terjual tetap sama.",
+        "Jika jumlah atau produknya salah, buka penjualannya di Koreksi penjualan, pilih Hapus penjualan, lalu catat lagi dengan angka yang benar. Ini bisa dilakukan sampai tutup hari.",
         "Saat stok habis, gunakan Catat stok habis dan isi permintaan yang belum terpenuhi jika diketahui. Masukkan 0 jika yakin tidak ada permintaan tambahan, atau kosongkan jika tidak tahu. Pilih Simpan catatan.",
       ],
       result: "Penjualan mengurangi stok. Riwayat permintaan memakai penjualan ditambah permintaan yang diketahui. Jika jumlah tambahan kosong, catatan memakai penjualan aktual dengan penanda stok habis.",
@@ -101,7 +104,7 @@ export const planningGuide: GuideContent = {
         "Jika mengisi Olah, pilih produk di Tujuan olahan. Daftarkan produk berjenis Olahan terlebih dahulu jika pilihannya belum ada.",
         "Pilih Tutup hari dan buka olahan jika ada sisa yang diolah. Jika tidak ada, pilih Simpan dan tutup hari. Akhiri dengan Konfirmasi tutup hari.",
       ],
-      result: "Sisa yang disimpan diperiksa ulang besok. Sisa yang dipilih untuk diolah masuk antrean. Kolom Dibuang dipakai untuk limbah aktual dan biaya bahannya. Pilih Mulai hari berikutnya saat akan membuka hari baru.",
+      result: "Sisa yang disimpan diperiksa ulang besok. Sisa yang dipilih untuk diolah masuk antrean. Kolom Dibuang dipakai untuk limbah saat tutup hari dan biaya bahannya. Roti yang tidak layak saat pagi sudah tercatat terpisah. Pilih Mulai hari berikutnya saat akan membuka hari baru.",
     },
   ],
   followUp: [
@@ -121,7 +124,7 @@ export const planningGuide: GuideContent = {
       when: "Gunakan setelah tutup hari untuk melihat hasil satu tanggal operasional.",
       steps: [
         "Pilih Tanggal operasional. Bandingkan Rencana dan realisasi untuk melihat jumlah yang direncanakan, dibuat, dan terjual.",
-        "Buka Rincian pemilahan untuk melihat ke mana sisa dialokasikan. Periksa penggunaan bahan, limbah aktual, dan Hasil dan stok keluar olahan.",
+        "Buka Rincian pemilahan untuk melihat ke mana sisa dialokasikan. Angka Dibuang mencakup roti yang tidak layak saat pagi. Rinciannya ada di Asal roti yang dibuang. Periksa juga penggunaan bahan dan Hasil dan stok keluar olahan.",
       ],
       result: "Laporan hari sumber tetap menampilkan status olahan jika hasilnya baru dikonfirmasi kemudian.",
     },

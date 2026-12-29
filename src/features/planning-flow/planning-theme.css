@@ -24,7 +24,7 @@
 }
 
 @scope (.planning-theme) {
-  :focus-visible { outline-color: #765023; }
+  :focus-visible, .quantity-input:focus-within { outline-color: #765023; }
   .sidebar { background: var(--surface); color: var(--ink); border-color: var(--line); }
   .sidebar :focus-visible { outline-color: #765023; }
   .brand { color: var(--ink); }
@@ -44,11 +44,12 @@
   .access-main { background: var(--page); }
   .access-photo { background: var(--ink); color: var(--surface); }
   .access-photo p { color: #efe5cc; }
-  .page-heading h1 { font-size: clamp(1.6rem, 3.7vw, 2.5rem); text-transform: uppercase; }
+  .page-heading h1 { font-size: clamp(1.6rem, 3.7vw, 2.5rem); }
+  .page-heading h1, .dashboard-banner h1 { text-transform: uppercase; }
   .panel h2, .daily-production h2 { font-size: clamp(1.02rem, 2.5vw, 1.3rem); }
   .button, .panel, .notice, .state-panel, .product-card, .product-photo, .quantity-input,
-  .stacked-field :is(input, select), .operation-table input, .stage-counts input, .stock-note-input,
-  .stock-badge { border-radius: 0; }
+  .stacked-field :is(input, select), .operation-table input, .stage-counts input,
+  .stock-badge, .dashboard-banner { border-radius: 0; }
   .button--primary:not(:disabled):hover { background: #403a2e; }
   .notice { border: 1px solid currentColor; }
   .panel, .state-panel, .product-card { background: var(--surface); }
@@ -83,7 +84,8 @@
     padding: 8px;
     border-top: 1px solid var(--line);
   }
-  .daily-flow-guide__steps a:is(:hover, [aria-current="step"]) { background: var(--tint); }
+  .daily-flow-guide__steps a:hover { background: var(--tint); }
+  .daily-flow-guide__steps a[aria-current="step"] { background: linear-gradient(var(--nav-current) 0 0) no-repeat 0 0 / 100% 100%; }
   .daily-flow-guide__steps small { display: block; color: var(--muted); font-size: 0.79rem; }
   .daily-flow-guide__steps .daily-flow-guide__next { color: var(--ink); font-weight: 700; }
   .daily-flow-guide__number { text-align: center; font-weight: 700; }
@@ -100,7 +102,7 @@
   .operation-table :is(th, td) { overflow-wrap: anywhere; }
   .operation-mobile-label, .closing-mobile-label, .quantity-cell-label { display: none; }
   .forecast-selector { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-  :is(.forecast-selector, .allocation-target) select { padding: 8px; border: 1px solid var(--line); min-width: 0; max-width: 100%; background: var(--surface); }
+  :is(.forecast-selector, .allocation-target) select { min-height: 44px; padding: 8px; border: 1px solid var(--line); min-width: 0; max-width: 100%; background: var(--surface); }
   .forecast-history, .forecast-result, .batch-choices, .production-editor, .closing-summary { display: grid; gap: 12px; }
   .chart-breakdown, .chart-note { font-size: 0.83rem; }
   .chart-breakdown summary { cursor: pointer; font-weight: 650; }
@@ -111,16 +113,19 @@
   .forecast-result dl div, .closing-summary dl div { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); }
   .batch-option { display: flex; gap: 10px; border: 1px solid var(--line); padding: 12px; margin-top: 8px; }
   .batch-option:has(input:checked) { outline: 2px solid var(--ink); outline-offset: -2px; background: var(--tint); }
-  .batch-option small { display: block; margin-block: 4px; }
+  :is(.batch-option, .batch-own) small { display: block; margin-block: 4px; }
   .check-field, .plan-acknowledge { display: flex; align-items: start; gap: 10px; }
   .check-field input, .plan-acknowledge input, .batch-option input { accent-color: var(--ink); width: 17px; min-height: 17px; }
   .history-row { margin-block: 8px; padding: 10px; border: 1px solid var(--line); }
-  .recipe-line, .stage-material { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px 0; }
-  .recipe-line .quantity-input { margin-top: 0; }
+  .recipe-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 0; }
+  .recipe-line .stacked-field { gap: 0; }
+  .recipe-line label { margin: 0; }
   .recipe-line .quantity-input input { appearance: textfield; text-align: end; padding-inline-end: 4px; }
   .recipe-line .quantity-input input::-webkit-inner-spin-button { appearance: none; }
-  .stage-material input { width: 100%; min-height: 44px; padding: 6px; border: 1px solid var(--line); background: var(--soft); }
-  .stage-material input { grid-column: 1 / -1; }
+  .sale-corrections { display: grid; gap: 8px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .sale-corrections .button { width: 100%; }
+  .sale-corrections form + .button { margin-top: 12px; }
+  .stage-materials { display: grid; gap: 12px; margin-top: 8px; }
   .production-editor .stage-counts + h3 { margin-top: 12px; }
   .plan-alternative-list, .stage-history { padding-left: 22px; }
   .closing-form { display: grid; gap: 14px; overflow-wrap: anywhere; }
@@ -167,7 +172,7 @@
     .allocation-table tfoot th { align-self: center; }
   }
   @media (max-width: 460px) {
-    :is(.plan-material-table, .report-table) {
+    :is(.plan-material-table, .report-table, .morning-table) {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       tbody { display: block; }
@@ -183,7 +188,7 @@
       th { grid-column: 1 / -1; }
       .quantity-cell-label { display: block; font-size: 0.76rem; color: var(--muted); }
     }
-    .plan-material-table td:last-child { grid-column: 1 / -1; }
+    :is(.plan-material-table, .morning-table) td:last-child { grid-column: 1 / -1; }
     :is(.sales-table, .plan-product-table, .production-table) :is(th, td) { padding-inline: 4px; font-size: 13px; }
     :is(.sales-table, .plan-product-table, .production-table) thead th { font-size: 12px; overflow-wrap: normal; }
     .recipe-line > :is(.stacked-field, small) { grid-column: 1 / -1; }

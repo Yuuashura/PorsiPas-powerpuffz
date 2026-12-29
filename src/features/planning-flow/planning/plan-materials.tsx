@@ -30,7 +30,7 @@ export function PlanMaterials({ summary }: { summary: PlanSummary }) {
             ))}
           </tbody>
         </table>
-      ) : <p className="muted section-note">Belum ada tambahan loyang yang membutuhkan bahan.</p>}
+      ) : <p className="muted section-note">Belum ada loyang yang membutuhkan bahan.</p>}
       {summary.missingRecipe.length > 0 && <p className="notice notice--error section-note">
         Resep belum tersedia untuk {summary.missingRecipe.join(", ")}.
       </p>}
@@ -67,7 +67,7 @@ export function PlanAlternative({ day, selected, alternative, apply }: {
           </ul>
           <div className="notice notice--success">
             <h3>Terpenuhi {formatNumber(alternative.summary.fulfilled)} dari {formatNumber(alternative.summary.expectedDemand)} roti</h3>
-            <p>{formatNumber(alternative.summary.pendingTrays)} loyang tambahan · Surplus {formatNumber(alternative.summary.surplus)} roti</p>
+            <p>{formatNumber(alternative.summary.pendingTrays)} loyang akan dibuat · Surplus {formatNumber(alternative.summary.surplus)} roti</p>
           </div>
           <button type="button" className="button button--primary plan-apply" onClick={apply}>Pakai alternatif</button>
         </>

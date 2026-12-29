@@ -1,34 +1,18 @@
-import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
-import type { Request, Response, Router } from "express";
+import { createHash, randomBytes } from "node:crypto";
+import type { Request, RequestHandler, Response, Router } from "express";
 import type { Pool } from "pg";
+import { PASSWORD_MAX_LENGTH } from "../shared/accounts";
 import { isIntegerInRange } from "../shared/counts";
-import { bakeryTimezones, type BakeryProfile, type OperationMode, type Workspace } from "../shared/workspace";
-import { withTransaction } from "./database";
+import { bakeryNameProblem, isClockTime, openingHoursProblem } from "../shared/field-rules";
+import { bakeryTimezones, MAX_DAILY_TRAYS, type BakeryProfile, type OperationMode, type Session, type Workspace } from "../shared/workspace";
+import { normalizeAccountEmail, verifyPassword } from "./credentials";
+import { refuse } from "./http";
 
-const demoId = "dapur-unyil";
-const planningDemoId = "demo-perencanaan-porsipas";
 const cookieName = "porsipas_session";
 const sessionDays = 7;
-const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const validTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
-function bakeryName(value: unknown) {
-  if (typeof value !== "string") return null;
-  const name = value.trim();
-  return name && name.length <= 100 ? name : null;
-}
-
-function registrationFields(input: { name?: unknown; email?: unknown; password?: unknown }) {
-  const email = normalizeAccountEmail(input.email);
-  const name = bakeryName(input.name);
-  const { password } = input;
-  if (!email || !name || typeof password !== "string" || password.length < 8 || password.length > 128) return null;
-  return { email, name, password };
-}
-
-function normalizeAccountEmail(value: unknown) {
-  const email = typeof value === "string" ? value.trim().toLowerCase() : "";
-  return email.length <= 254 && validEmail.test(email) ? email : null;
+export function bakeryName(value: unknown) {
+  return typeof value === "string" && !bakeryNameProblem(value) ? value.trim() : null;
 }
 
 function cookieToken(request: Request) {
@@ -39,25 +23,41 @@ function cookieToken(request: Request) {
 
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
 
-async function readWorkspace(pool: Pool, request: Request) {
+async function readSession(pool: Pool, request: Request): Promise<Session | null> {
   const token = cookieToken(request);
   if (!token) return null;
-  const { rows } = await pool.query<Workspace>(
-    `SELECT b.id AS "bakeryId", b.name AS "bakeryName", a.email, b.timezone,
-            b.id = ANY($2::text[]) AS demo, b.operation_mode AS "operationMode"
-     FROM workspace_sessions s JOIN bakeries b ON b.id = s.bakery_id
-     LEFT JOIN workspace_accounts a ON a.bakery_id = b.id
+  const { rows: [session] } = await pool.query<{ superadminEmail: string | null; workspace: Workspace | null }>(
+    `SELECT s.superadmin_email AS "superadminEmail",
+            CASE WHEN b.id IS NOT NULL THEN jsonb_build_object(
+              'bakeryId', b.id, 'bakeryName', b.name, 'email', a.email, 'timezone', b.timezone, 'operationMode', b.operation_mode
+            ) END AS workspace
+     FROM workspace_sessions s
+     LEFT JOIN workspace_accounts a ON a.bakery_id = s.bakery_id AND a.disabled_at IS NULL
+     LEFT JOIN bakeries b ON b.id = a.bakery_id
      WHERE s.token_hash = $1 AND s.expires_at > now()`,
-    [hashToken(token), [demoId, planningDemoId]],
+    [hashToken(token)],
   );
-  return rows[0] ?? null;
+  if (session?.superadminEmail) return { role: "superadmin", email: session.superadminEmail };
+  return session?.workspace ? { role: "bakery", ...session.workspace } : null;
 }
 
-async function beginSession(pool: Pool, request: Request, response: Response, bakeryId: string) {
+type Account = { email: string; bakeryId: string | null; passwordHash: string; active: boolean };
+
+async function findAccount(pool: Pool, email: string): Promise<Account | undefined> {
+  const { rows } = await pool.query<Account>(
+    `SELECT email, bakery_id AS "bakeryId", password_hash AS "passwordHash", disabled_at IS NULL AS active
+     FROM workspace_accounts WHERE email = $1
+     UNION ALL SELECT email, NULL, password_hash, true FROM superadmins WHERE email = $1`, [email],
+  );
+  return rows[0];
+}
+
+async function beginSession(pool: Pool, request: Request, response: Response, { email, bakeryId }: Account) {
   const token = randomBytes(32).toString("hex");
   await pool.query(
-    `INSERT INTO workspace_sessions (token_hash, bakery_id, expires_at) VALUES ($1, $2, now() + $3 * interval '1 day')`,
-    [hashToken(token), bakeryId, sessionDays],
+    `INSERT INTO workspace_sessions (token_hash, bakery_id, superadmin_email, expires_at)
+     VALUES ($1, $2, $3, now() + $4 * interval '1 day')`,
+    [hashToken(token), bakeryId, bakeryId ? null : email, sessionDays],
   );
   response.cookie(cookieName, token, {
     httpOnly: true, sameSite: "strict", secure: request.secure, path: "/", maxAge: sessionDays * 86_400_000,
@@ -65,13 +65,8 @@ async function beginSession(pool: Pool, request: Request, response: Response, ba
   return response.json({ signedIn: true });
 }
 
-function passwordHash(password: string, salt: string) {
-  return new Promise<Buffer>((resolve, reject) => {
-    scrypt(password, salt, 64, (error, key) => {
-      if (error) reject(error);
-      else resolve(key);
-    });
-  });
+export function currentSession(response: Response): Session {
+  return response.locals.session;
 }
 
 export function workspaceId(response: Response): string {
@@ -82,67 +77,26 @@ export function operationMode(response: Response): OperationMode {
   return response.locals.operationMode;
 }
 
-export function mountWorkspaceAccess(api: Router, pool: Pool) {
+export function mountSessions(api: Router, pool: Pool) {
   api.use((request, response, next) => {
     if (request.method !== "GET" && request.get("Sec-Fetch-Site") === "cross-site") {
       return response.status(403).json({ message: "Buka PorsiPas untuk mengirim perubahan." });
     }
     next();
   });
-  api.get("/session", async (request, response) => { response.json(await readWorkspace(pool, request)); });
-  api.post("/session/demo", async (request, response) => {
-    const { rows: [demo] } = await pool.query<{ id: string }>(
-      "SELECT id FROM bakeries WHERE id IN ($1, $2) ORDER BY (id = $1) DESC LIMIT 1",
-      [planningDemoId, demoId],
-    );
-    if (!demo) return response.status(404).json({ message: "Ruang demo belum disiapkan." });
-    return beginSession(pool, request, response, demo.id);
-  });
+  api.get("/session", async (request, response) => { response.json(await readSession(pool, request)); });
   api.post("/session/login", async (request, response) => {
     const email = normalizeAccountEmail(request.body?.email);
     const password: unknown = request.body?.password;
-    if (!email || typeof password !== "string" || password.length > 128) {
-      return response.status(400).json({ message: "Isi email dan kata sandi yang valid." });
+    if (!email || typeof password !== "string" || password.length > PASSWORD_MAX_LENGTH) {
+      return refuse(response, "Isi email dan kata sandi yang valid.");
     }
-    const { rows } = await pool.query<{ bakery_id: string; password_hash: string }>(
-      "SELECT bakery_id, password_hash FROM workspace_accounts WHERE email = $1", [email],
-    );
-    const account = rows[0];
-    const [salt, expectedHash] = account?.password_hash.split(":") ?? ["porsipas-login", "00".repeat(64)];
-    const submittedHash = await passwordHash(password, salt);
-    if (!timingSafeEqual(submittedHash, Buffer.from(expectedHash, "hex")) || !account) {
+    const account = await findAccount(pool, email);
+    if (!await verifyPassword(password, account?.passwordHash) || !account) {
       return response.status(401).json({ message: "Email atau kata sandi tidak sesuai." });
     }
-    return beginSession(pool, request, response, account.bakery_id);
-  });
-  api.post("/session/register", async (request, response) => {
-    const fields = registrationFields(request.body ?? {});
-    if (!fields) {
-      return response.status(400).json({ message: "Isi nama bakery, email valid, dan kata sandi 8–128 karakter." });
-    }
-    const { email, name, password } = fields;
-    const bakeryId = randomUUID();
-    const salt = randomBytes(16).toString("hex");
-    const accountPasswordHash = await passwordHash(password, salt);
-    try {
-      await withTransaction(pool, async (client) => {
-        await client.query("INSERT INTO bakeries (id, name, operation_mode) VALUES ($1, $2, 'planning')", [bakeryId, name]);
-        await client.query(
-          "INSERT INTO workspace_accounts (email, bakery_id, password_hash) VALUES ($1, $2, $3)",
-          [email, bakeryId, `${salt}:${accountPasswordHash.toString("hex")}`],
-        );
-        await client.query(
-          "INSERT INTO production_days (bakery_id, business_date) VALUES ($1, (now() AT TIME ZONE 'Asia/Jakarta')::date)",
-          [bakeryId],
-        );
-      });
-    } catch (error) {
-      if (typeof error === "object" && error && "code" in error && error.code === "23505") {
-        return response.status(409).json({ message: "Email sudah terdaftar. Gunakan halaman Masuk." });
-      }
-      throw error;
-    }
-    return response.status(201).json({ email });
+    if (!account.active) return response.status(403).json({ message: "Akun ini dinonaktifkan. Hubungi superadmin PorsiPas." });
+    return beginSession(pool, request, response, account);
   });
   api.post("/session/logout", async (request, response) => {
     const token = cookieToken(request);
@@ -150,27 +104,38 @@ export function mountWorkspaceAccess(api: Router, pool: Pool) {
     response.clearCookie(cookieName, { path: "/" }).json({ signedIn: false });
   });
   api.use(async (request, response, next) => {
-    const workspace = await readWorkspace(pool, request);
-    if (!workspace) return response.status(401).json({ message: "Masuk untuk mengakses ruang kerja bakery." });
-    response.locals.bakeryId = workspace.bakeryId;
-    response.locals.operationMode = workspace.operationMode;
+    const session = await readSession(pool, request);
+    if (!session) return response.status(401).json({ message: "Masuk untuk mengakses PorsiPas." });
+    response.locals.session = session;
     next();
   });
 }
 
-function isClockTime(value: unknown): value is string {
-  return typeof value === "string" && validTime.test(value);
-}
+export const requireBakery: RequestHandler = (_request, response, next) => {
+  const session = currentSession(response);
+  if (session.role !== "bakery") {
+    return void response.status(403).json({ message: "Akun superadmin tidak memiliki ruang kerja bakery." });
+  }
+  response.locals.bakeryId = session.bakeryId;
+  response.locals.operationMode = session.operationMode;
+  next();
+};
 
-function parseProfile(input: Partial<BakeryProfile> | null): BakeryProfile | null {
-  if (!input) return null;
+/** Returns a profile that can be stored, or the reason it is refused. */
+function parseProfile(input: Partial<BakeryProfile>, planning: boolean): BakeryProfile | string {
   const name = bakeryName(input.name);
+  if (!name) return bakeryNameProblem(input.name);
   const timezone = bakeryTimezones.find(zone => zone.id === input.timezone);
+  if (!timezone) return "Pilih zona waktu bakery.";
   const { openingTime, closingTime, trayCapacity = null } = input;
-  if (!name || !timezone) return null;
-  if (!isClockTime(openingTime) || !isClockTime(closingTime) || openingTime >= closingTime) return null;
-  if (trayCapacity !== null && !isIntegerInRange(trayCapacity, 1, 10_000)) return null;
-  return { name, timezone: timezone.id, openingTime, closingTime, trayCapacity };
+  if (!isClockTime(openingTime) || !isClockTime(closingTime) || openingTime >= closingTime) {
+    return openingHoursProblem(openingTime, closingTime);
+  }
+  // Only the planning mode uses the oven limit, and saving it empty would silently remove that limit.
+  if (planning && !isIntegerInRange(trayCapacity, 1, MAX_DAILY_TRAYS)) {
+    return `Isi kapasitas oven dengan bilangan bulat 1 sampai ${MAX_DAILY_TRAYS.toLocaleString("id-ID")} loyang.`;
+  }
+  return { name, timezone: timezone.id, openingTime, closingTime, trayCapacity: planning ? trayCapacity : null };
 }
 
 export function mountBakeryProfile(api: Router, pool: Pool) {
@@ -183,8 +148,8 @@ export function mountBakeryProfile(api: Router, pool: Pool) {
     response.json(rows[0]);
   });
   api.put("/profile", async (request, response) => {
-    const profile = parseProfile(request.body ?? null);
-    if (!profile) return response.status(400).json({ message: "Periksa nama bakery, zona waktu, dan urutan jam operasional." });
+    const profile = parseProfile(request.body ?? {}, operationMode(response) === "planning");
+    if (typeof profile === "string") return refuse(response, profile);
     await pool.query(
       `UPDATE bakeries SET name = $2, timezone = $3, opens_at = $4, closes_at = $5,
          daily_tray_capacity = CASE WHEN operation_mode = 'planning' THEN $6 ELSE daily_tray_capacity END
