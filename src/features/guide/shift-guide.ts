@@ -12,6 +12,7 @@ export const shiftGuide: GuideContent = {
       steps: [
         "Pilih Tambah produk. Isi nama dan kode yang unik, lalu pilih Jenis roti.",
         "Isi Varian jika ingin menjelaskan rasa atau isiannya, misalnya cokelat. Tambahkan foto jika ada, lalu pilih Simpan produk.",
+        "Jika produk salah dibuat, buka detailnya lalu pilih Hapus produk. Produk yang sudah tercatat di produksi, olahan, atau laporan tidak bisa dihapus.",
       ],
       result: "Roti muncul sebagai pilihan pada Produksi dan sebagai baris hitung stok saat Ganti shift atau Tutup hari.",
     },
@@ -21,8 +22,9 @@ export const shiftGuide: GuideContent = {
       when: "Gunakan untuk mendaftarkan bahan, mencatat bahan masuk dari pembelian atau kiriman, atau mencocokkan saldo dengan hitungan fisik.",
       steps: [
         "Pilih Tambah bahan baku. Isi nama, kode bahan yang unik, dan Stok awal (gram), lalu pilih Simpan bahan.",
-        "Pilih bahan dan Catat bahan masuk. Isi tambahan berat dalam gram dan tulis asalnya di Catatan jika perlu, misalnya nama pasar atau gudang. Pilih Simpan bahan masuk.",
-        "Jika saldo tercatat berbeda, pilih Koreksi stok. Isi berat fisik dan alasan koreksi, lalu pilih Simpan koreksi.",
+        "Di baris bahannya, pilih Ubah stok lalu Catat bahan masuk. Isi tambahan berat dalam gram dan tulis asalnya di Catatan jika perlu, misalnya nama pasar atau gudang. Pilih Simpan bahan masuk.",
+        "Jika saldo tercatat berbeda, pilih Ubah stok lalu Koreksi stok. Isi berat fisik dan alasan koreksi, lalu pilih Simpan koreksi.",
+        "Lihat Riwayat mutasi bahan dan pilih Bahan masuk, Koreksi stok, atau Pemakaian produksi. Bahan yang salah dibuat bisa dihapus selama belum pernah dipakai.",
       ],
       result: "Saldo bahan diperbarui. Saat tutup hari, saldo berkurang sesuai pemakaian yang dicatat.",
     },

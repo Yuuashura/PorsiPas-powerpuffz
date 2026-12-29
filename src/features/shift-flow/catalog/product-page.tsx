@@ -25,7 +25,8 @@ function ProductDetails({ code, onSaved }: { code?: string; onSaved: () => void 
   const product = catalog?.products.find((item) => item.code === code);
   return (
     <>
-      <PageHeading title={code ? "Detail produk" : "Tambah produk"} description="Atur foto, nama, jenis, dan varian roti." />
+      <PageHeading title={code ? "Detail produk" : "Tambah produk"} back={{ to: "/produk", label: "Kembali ke katalog" }}
+        description="Atur foto, nama, jenis, dan varian roti." />
       {error || !catalog ? <PageState error={error} retry={reload} /> : code && !product
         ? <p className="state-panel">Produk tidak ditemukan. <Link to="/produk">Buka katalog</Link></p>
         : <ProductForm product={product} onSaved={onSaved} />}

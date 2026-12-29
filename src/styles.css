@@ -330,6 +330,8 @@ body:has(.workspace-menu-drawer[open]) { overflow: hidden; }
 }
 .page-heading h1 { margin: 0 0 6px; font-size: 38px; line-height: 1.16; font-weight: 750; letter-spacing: -0.032em; }
 .page-heading p { margin: 0; color: var(--muted); font-size: 16px; }
+.page-heading__back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 4px; font-size: 15px; font-weight: 650; text-decoration: none; }
+.page-heading__back > :last-child { text-decoration: underline; text-underline-offset: 3px; }
 .page-heading > .button { flex: none; margin-top: 9px; }
 .dashboard-heading-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
 
@@ -364,6 +366,7 @@ body:has(.workspace-menu-drawer[open]) { overflow: hidden; }
 .action-dialog::backdrop { background: rgb(20 20 20 / 55%); }
 .action-dialog > p { margin-top: 8px; overflow-wrap: anywhere; }
 .action-dialog h2 { overflow-wrap: anywhere; }
+.action-dialog > .operation-editor { margin-top: 14px; }
 .action-dialog__buttons { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; margin-top: 20px; }
 
 .production-summary {
@@ -473,6 +476,8 @@ body:has(.workspace-menu-drawer[open]) { overflow: hidden; }
 .closing-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--line); }
 .operation-flow { display: grid; gap: 17px; }
 .operation-footer { margin-top: 20px; }
+/* Far from the save button, so nobody deletes a product while saving it. */
+.closing-footer > .delete-product { margin-inline-end: auto; color: var(--red); }
 .operation-table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 15px; }
 .operation-table :is(th, td) { padding: 12px 9px; border-bottom: 1px solid var(--line); text-align: left; }
 .operation-table thead { color: var(--muted); font-size: 14px; }
@@ -511,7 +516,6 @@ body:has(.workspace-menu-drawer[open]) { overflow: hidden; }
   background: var(--soft);
 }
 .section-note { margin-top: 10px; font-size: 14px; }
-.stock-editor > .muted { margin: 6px 0 14px; }
 .stock-editor__actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .stock-editor__actions label {
   display: flex; align-items: center; gap: 7px; min-height: 44px; margin: 0;
@@ -519,12 +523,13 @@ body:has(.workspace-menu-drawer[open]) { overflow: hidden; }
 }
 .stock-editor__actions label:has(input:checked) { border-color: var(--blue); background: var(--tint); }
 .stock-editor__actions input { accent-color: var(--blue); }
-.paged-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+/* The list measures itself, because it can stand in a narrow column of a wide page. */
+.paged-list { display: grid; container: list / inline-size; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .pagination { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px 12px; }
 .pagination p { margin: 0; font-size: 15px; font-weight: 650; text-align: center; }
 .pagination > :first-child { justify-self: start; }
 .pagination > :last-child { justify-self: end; }
-@container page (width < 460px) {
+@container list (width < 400px) {
   .pagination { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pagination p { grid-row: 1; grid-column: 1 / -1; }
   .pagination > .button { justify-self: stretch; }
@@ -586,6 +591,7 @@ body:has(.workspace-menu-drawer[open]) { overflow: hidden; }
   .product-amount { font-size: 18px; }
   .dashboard-notes { grid-template-columns: 1fr; gap: 10px; }
   .closing-footer > .button { flex: 1 0 100%; }
+  .closing-footer > .delete-product { order: 1; }
   .operation-flow .panel, .two-column-layout .panel { padding: 15px; }
 }
 .stacked-field { display: grid; align-content: start; gap: 5px; min-width: 0; font-weight: 600; }
@@ -650,7 +656,8 @@ td .field-problem { contain: inline-size; }
 
 .product-photo img.uploaded-photo { inset: 0; width: 100%; height: 100%; object-fit: cover; transform: none; }
 .photo-placeholder { display: grid; place-items: center; text-align: center; color: var(--muted); background: var(--soft); }
-.catalog-toolbar, .catalog-card__meta { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.catalog-toolbar { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.catalog-card__meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 .catalog-toolbar .stacked-field { width: min(100%, 303px); }
 .catalog-filters { display: flex; flex-wrap: wrap; gap: 8px; }
 .catalog-filters [aria-pressed="true"] { background: var(--tint); }
@@ -659,7 +666,10 @@ td .field-problem { contain: inline-size; }
 .catalog-card:hover { border-color: var(--blue); }
 .catalog-card h2 { font-size: 19px; font-weight: 700; margin: 0 0 4px; }
 .catalog-card p, .catalog-card__meta span { color: var(--muted); font-size: 14px; margin: 0; }
-.catalog-card__meta { border-top: 1px solid var(--line); margin: 12px 0 0; padding-top: 10px; font-size: 14px; }
+/* The code stands at the bottom, so cards beside each other line up. */
+.catalog-grid .product-card__body { display: flex; flex: 1; flex-direction: column; }
+.catalog-grid .product-kind { margin-bottom: 12px; }
+.catalog-card__meta { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; }
 @container page (width < 640px) {
   .dashboard-banner { grid-template-columns: minmax(0, 1fr); }
   .dashboard-banner__breads { justify-content: flex-start; }
@@ -668,8 +678,17 @@ td .field-problem { contain: inline-size; }
 @media (max-width: 780px) {
   .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* Two small cards beside each other show more products than one large card. */
 @media (max-width: 460px) {
-  .catalog-grid { grid-template-columns: minmax(0, 1fr); }
+  .catalog-grid { gap: 10px; }
+  .catalog-grid > .catalog-card { padding: 6px; }
+  .catalog-card h2 { font-size: 15px; line-height: 1.25; }
+  .catalog-grid p, .catalog-grid .photo-placeholder, .catalog-card__meta, .catalog-card__meta span { font-size: 13px; line-height: 1.35; }
+  .catalog-grid .product-kind { margin-bottom: 8px; }
+  .catalog-card__meta { padding-top: 7px; }
+  .catalog-toolbar .stacked-field { width: 100%; }
+  .catalog-toolbar > .catalog-filters { width: 100%; }
+  .catalog-toolbar > .catalog-filters > .button { flex: 1; padding-inline: 6px; font-size: 14px; }
 }
 
 .product-editor { max-width: 620px; }

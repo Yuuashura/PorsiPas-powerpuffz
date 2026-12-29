@@ -1,5 +1,4 @@
-import { useId, useLayoutEffect, useRef } from "react";
-import { ToastViewport } from "../../components/action-toast";
+import { FormDialog } from "../../components/form-dialog";
 import type { CodeRequest } from "./code-request";
 import { RegistrationCodeForm } from "./registration-code-form";
 
@@ -7,24 +6,12 @@ import { RegistrationCodeForm } from "./registration-code-form";
 export function VerificationDialog({ request, onRequestChange, onSignedIn, onClose }: {
   request: CodeRequest; onRequestChange: (request: CodeRequest) => void; onSignedIn: () => void; onClose: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-  const introId = useId();
-  useLayoutEffect(() => {
-    const element = dialog.current;
-    element?.showModal();
-    return () => element?.close();
-  }, []);
-
   return (
-    <dialog ref={dialog} className="action-dialog panel" aria-labelledby={titleId} aria-describedby={introId}
-      onCancel={(event) => { event.preventDefault(); onClose(); }}>
-      <h2 id={titleId}>Akun belum diverifikasi</h2>
-      <p id={introId}>Masukkan kode OTP yang baru kami kirim ke <strong>{request.email}</strong> untuk mulai memakai akun ini.</p>
+    <FormDialog title="Akun belum diverifikasi" onClose={onClose}
+      intro={<>Masukkan kode OTP yang baru kami kirim ke <strong>{request.email}</strong> untuk mulai memakai akun ini.</>}>
       <RegistrationCodeForm request={request} submitLabel="Verifikasi akun" onRequestChange={onRequestChange} onSignedIn={onSignedIn}>
         <button className="button button--outline" type="button" onClick={onClose}>Nanti saja</button>
       </RegistrationCodeForm>
-      <ToastViewport />
-    </dialog>
+    </FormDialog>
   );
 }

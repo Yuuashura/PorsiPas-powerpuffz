@@ -14,6 +14,7 @@ import { handleApiError } from "./http";
 import { mountInventoryRoutes } from "./inventory-routes";
 import type { SendMail } from "./mailer";
 import { mountPlanningFlow } from "./planning-flow/routes";
+import { mountProductRemoval } from "./product-removal";
 import { mountShiftFlow } from "./shift-flow/routes";
 
 export function createApi(pool: Pool, sendMail: SendMail) {
@@ -34,6 +35,7 @@ export function createApi(pool: Pool, sendMail: SendMail) {
   api.use(recordChanges(pool));
   mountBakeryProfile(api, pool);
   mountInventoryRoutes(api, pool);
+  mountProductRemoval(api, pool);
 
   const planning = express.Router();
   const shift = express.Router();

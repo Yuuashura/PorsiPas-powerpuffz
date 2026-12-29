@@ -295,6 +295,8 @@ CREATE TABLE IF NOT EXISTS sale_lot_sources (
 ALTER TABLE products ALTER COLUMN units_per_tray DROP NOT NULL;
 ALTER TABLE materials ALTER COLUMN cost_per_kg_idr DROP NOT NULL;
 ALTER TABLE material_stock_adjustments ADD COLUMN IF NOT EXISTS business_date date;
+-- The price of this one purchase. Corrections and bakeries without prices leave it empty.
+ALTER TABLE material_stock_adjustments ADD COLUMN IF NOT EXISTS cost_per_kg_idr integer CHECK (cost_per_kg_idr >= 0);
 
 CREATE TABLE IF NOT EXISTS production_shifts (
   bakery_id text,

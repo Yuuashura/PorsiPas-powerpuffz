@@ -1,16 +1,25 @@
 import type { Pool, PoolClient } from "pg";
 import type { DryingBatch, ShiftStock } from "../../shared/shifts";
 
+/** The shift flow turns all leftover bread into this one product. */
+const driedBread = "OLH-KRG";
+
 export async function prepareDrying(
   client: PoolClient, bakeryId: string, date: string, shiftNumber: number, counts: ShiftStock[],
 ) {
   const inputs = counts.filter(({ dryingUnits }) => dryingUnits > 0);
   if (!inputs.length) return;
   const batchId = `shift-${date}-${shiftNumber}`;
+  // Not every bakery dries bread, so the product only appears once the first batch needs it.
+  await client.query(
+    `INSERT INTO products (bakery_id, code, name, kind, variety, stock_unit)
+     VALUES ($1, $2, 'Roti Kering', 'Olahan', 'Hasil pengolahan sisa', 'bungkus') ON CONFLICT DO NOTHING`,
+    [bakeryId, driedBread],
+  );
   await client.query(
     `INSERT INTO drying_batches (bakery_id, id, business_date, product_code, source_shift)
-     VALUES ($1, $2, $3, 'OLH-KRG', $4)`,
-    [bakeryId, batchId, date, shiftNumber],
+     VALUES ($1, $2, $3, $4, $5)`,
+    [bakeryId, batchId, date, driedBread, shiftNumber],
   );
   await client.query(
     `INSERT INTO drying_inputs (bakery_id, batch_id, product_code, input_units)
