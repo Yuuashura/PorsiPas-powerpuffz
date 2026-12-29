@@ -1,11 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 
+/** The server refused the request. It names the field when one field alone is to blame, and the seconds to wait when there is a limit. */
+export class RequestRefused extends Error {
+  readonly field?: string;
+  readonly retryAfter?: number;
+  constructor({ message, field, retryAfter }: { message?: string; field?: string; retryAfter?: number } = {}) {
+    super(message ?? "PorsiPas belum dapat memuat data.");
+    this.field = field;
+    this.retryAfter = retryAfter;
+  }
+}
+
 export async function apiRequest<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { cache: "no-store", ...init });
   if (!response.ok) {
     if (response.status === 401 && !url.startsWith("/api/session")) window.dispatchEvent(new Event("porsipas-session-expired"));
-    const error = await response.json().catch(() => null);
-    throw new Error(error?.message ?? "PorsiPas belum dapat memuat data.");
+    throw new RequestRefused(await response.json().catch(() => undefined));
   }
   return response.json();
 }

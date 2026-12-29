@@ -3,11 +3,11 @@ import type { Pool, PoolClient } from "pg";
 import type { BakeryAccount } from "../../shared/accounts";
 
 type Database = Pool | PoolClient;
-export type Account = { email: string; bakeryId: string | null; passwordHash: string; active: boolean };
+export type Account = { email: string; username: string | null; bakeryId: string | null; passwordHash: string; active: boolean };
 export type NewAccount = { bakeryName: string; email: string; username: string | null; passwordHash: string };
 
 export const emailTaken = { status: 409, message: "Email sudah dipakai akun lain." };
-export const usernameTaken = { status: 409, message: "Username sudah dipakai. Pilih username lain." };
+export const usernameTaken = { status: 409, field: "username", message: "Username sudah dipakai. Pilih username lain." };
 
 export async function listAccounts(pool: Pool) {
   const { rows } = await pool.query<BakeryAccount>(
@@ -21,11 +21,18 @@ export async function listAccounts(pool: Pool) {
 /** Usernames cannot contain "@", so one text never matches the email of one account and the username of another. */
 export async function findAccount(database: Database, emailOrUsername: string): Promise<Account | undefined> {
   const { rows } = await database.query<Account>(
-    `SELECT email, bakery_id AS "bakeryId", password_hash AS "passwordHash", disabled_at IS NULL AS active
+    `SELECT email, username, bakery_id AS "bakeryId", password_hash AS "passwordHash", disabled_at IS NULL AS active
      FROM workspace_accounts WHERE email = $1 OR username = $1
-     UNION ALL SELECT email, NULL, password_hash, true FROM superadmins WHERE email = $1`, [emailOrUsername],
+     UNION ALL SELECT email, NULL, NULL, password_hash, true FROM superadmins WHERE email = $1`, [emailOrUsername],
   );
   return rows[0];
+}
+
+export async function findBakeryAccount(database: Database, bakeryId: string) {
+  const { rows } = await database.query<Pick<Account, "email" | "username" | "passwordHash">>(
+    `SELECT email, username, password_hash AS "passwordHash" FROM workspace_accounts WHERE bakery_id = $1`, [bakeryId],
+  );
+  return rows[0] as (typeof rows)[number] | undefined;
 }
 
 /** Opens an empty planning workspace. Run it in a transaction, because a duplicate account must not leave a bakery behind. */

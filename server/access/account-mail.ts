@@ -18,11 +18,26 @@ export function passwordCodeMail(code: string): MailText {
   };
 }
 
-/** Sent instead of a code, so the registration form never reveals which addresses already have an account. */
+export function emailChangeCodeMail(code: string): MailText {
+  return {
+    subject: `${code} adalah kode ganti email PorsiPas`,
+    text: `Masukkan kode ${code} di PorsiPas untuk memakai email ini pada akunmu.\nKode berlaku ${EMAIL_CODE_MINUTES} menit.\n\n${ignoreNote}`,
+  };
+}
+
+/** Sent to the old address, so the owner notices a change they did not make. */
+export function emailChangedMail(): MailText {
+  return {
+    subject: "Email akun PorsiPas kamu diganti",
+    text: "Akun PorsiPas yang memakai email ini sekarang memakai email lain.\n\nJika bukan kamu yang menggantinya, segera hubungi admin PorsiPas.",
+  };
+}
+
+/** Sent instead of a code, so the forms never reveals which addresses already have an account. */
 export function existingAccountMail(): MailText {
   return {
     subject: "Email ini sudah terdaftar di PorsiPas",
-    text: "Ada yang mencoba mendaftar PorsiPas dengan email ini, padahal akunnya sudah ada.\n"
+    text: "Ada yang mencoba memakai email ini untuk akun PorsiPas lain, padahal akunnya sudah ada.\n"
       + "Jika itu kamu, masuk seperti biasa atau pilih Lupa kata sandi di halaman Masuk.\n\nAbaikan email ini jika bukan kamu.",
   };
 }

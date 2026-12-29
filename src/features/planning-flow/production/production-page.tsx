@@ -1,14 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { productionBalance, remainingPlanTrays, type ProductionDay, type ProductionProduct } from "../../../../shared/production";
+import { traysLeft } from "../../../../shared/planning";
+import { productionBalance, type ProductionDay, type ProductionProduct } from "../../../../shared/production";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
 import { OutdatedNotice, PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
-import { ProgressBar } from "../../../components/progress-bar";
-import { ProductPicker } from "../../../components/product-picker";
 import { formatNumber } from "../../../lib/format";
 import { useOperationWrite } from "../operations/use-operation-day";
+import { BakingTarget, TargetTable } from "./baking-target";
 import { StageForm } from "./stage-form";
 import { useProductionDay } from "./use-production-day";
 
@@ -91,45 +91,16 @@ function ProductionEditor({ day, product, onSaved }: EditorProps) {
 }
 
 function ProductionWorkspace({ day, refresh, productCode }: { day: ProductionDay; refresh: () => void; productCode: string | null }) {
-  const [selectedCode, setSelectedCode] = useState(productCode ?? day.products.find(({ plan }) =>
-    plan && !plan.closed && remainingPlanTrays(plan) > 0)?.code ?? day.products[0].code);
+  const [selectedCode, setSelectedCode] = useState(productCode
+    ?? day.products.find((product) => traysLeft(day, product) > 0)?.code ?? day.products[0].code);
   const showToast = useToast();
   const product = day.products.find(({ code }) => code === selectedCode) ?? day.products[0];
-  const totals = day.products.reduce((sum, item) => ({
-    planned: sum.planned + (item.plan?.plannedTrays ?? 0) * item.unitsPerTray,
-    confirmed: sum.confirmed + item.producedUnits,
-    pending: sum.pending + (item.plan && !item.plan.closed && !day.closed
-      ? remainingPlanTrays(item.plan) * item.unitsPerTray : 0),
-  }), { planned: 0, confirmed: 0, pending: 0 });
 
   return (
     <div className="operation-flow">
-      <section className="panel" aria-label="Ringkasan produksi">
-        <dl className="closing-counts">
-          <div><dt>Total rencana</dt><dd>{formatNumber(totals.planned)} roti</dd></div>
-          <div><dt>Terkonfirmasi</dt><dd>{formatNumber(totals.confirmed)} roti</dd></div>
-          <div><dt>Kapasitas tersisa</dt><dd>{formatNumber(totals.pending)} roti</dd></div>
-          <div><dt>Stok {product.name}</dt><dd>{formatNumber(product.availableUnits)} roti</dd></div>
-        </dl>
-        {totals.planned > 0 && <ProgressBar label="Roti terkonfirmasi dari total rencana" value={totals.confirmed} max={totals.planned} />}
-      </section>
+      <BakingTarget day={day} product={product} />
       <div className="two-column-layout">
-        <section className="panel" aria-labelledby="production-products-title">
-          <h2 id="production-products-title">Hasil per produk</h2>
-          <table className="operation-table production-table" aria-labelledby="production-products-title">
-            <thead><tr><th scope="col">Produk</th><th scope="col">Rencana</th><th scope="col">Jadi</th><th scope="col">Loyang sisa</th></tr></thead>
-            <tbody>
-              {day.products.map((item) => (
-                <tr key={item.code}>
-                  <th scope="row"><ProductPicker product={item} selected={item.code === product.code} onSelect={setSelectedCode} /></th>
-                  <td>{item.plan ? formatNumber(item.plan.plannedTrays * item.unitsPerTray) : "—"}</td>
-                  <td>{formatNumber(item.producedUnits)}</td>
-                  <td>{item.plan?.closed || day.closed ? "Ditutup" : item.plan ? formatNumber(remainingPlanTrays(item.plan)) : "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+        <TargetTable day={day} selected={product} onSelect={setSelectedCode} />
         <ProductionEditor key={product.code} day={day} product={product} onSaved={(status) => { showToast("success", status); refresh(); }} />
       </div>
       {day.stages.length > 0 && (
@@ -159,8 +130,8 @@ export function ProductionPage({ onSaved }: { onSaved: () => void }) {
   const code = search.get("produk");
   return (
     <>
-      <header className="page-heading"><div><h1>Catat hasil produksi</h1>
-        <p>Catat tambahan hasil per tahap. Roti yang dikonfirmasi langsung siap dijual.</p>
+      <header className="page-heading"><div><h1>Produksi hari ini</h1>
+        <p>Lihat sisa loyang, lalu catat roti yang jadi setelah dipanggang. Roti yang dikonfirmasi langsung siap dijual.</p>
       </div></header>
       {data === undefined ? <PageState error={error} retry={reload} /> : <OutdatedNotice error={error} retry={reload} />}
       {data && <ProductionWorkspace key={`${data.businessDate}-${code}`} productCode={code} day={data}

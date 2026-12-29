@@ -1,6 +1,7 @@
-import { Router, type RequestHandler } from "express";
+import { Router, type Request, type RequestHandler, type Response } from "express";
 import type { Pool } from "pg";
 import { bakeryNameProblem, newPasswordProblem } from "../../shared/field-rules";
+import { recordQuietly } from "../activity/activity-log";
 import { bakeryName } from "../bakery-profile";
 import { withTransaction } from "../database";
 import { refuse, sendOperationResult } from "../http";
@@ -30,6 +31,12 @@ async function createAccount(pool: Pool, name: string, { email, password }: Cred
 
 export function mountAccounts(api: Router, pool: Pool) {
   const accounts = Router();
+
+  async function sendAccountChange(request: Request<{ bakeryId: string }>, response: Response, result: { status: number }, summary: string) {
+    if (result.status === 200) await recordQuietly(pool, null, request.params.bakeryId, { kind: "account", summary });
+    return sendOperationResult(response, result);
+  }
+
   accounts.use(requireSuperadmin);
   accounts.get("/", async (_request, response) => { response.json(await listAccounts(pool)); });
   accounts.post("/", async (request, response) => {
@@ -42,12 +49,14 @@ export function mountAccounts(api: Router, pool: Pool) {
   accounts.put("/:bakeryId/password", async (request, response) => {
     const password: unknown = request.body?.password;
     if (!isNewPassword(password)) return refuse(response, newPasswordProblem(password));
-    return sendOperationResult(response, await changePassword(pool, request.params.bakeryId, await hashPassword(password)));
+    return sendAccountChange(request, response, await changePassword(pool, request.params.bakeryId, await hashPassword(password)),
+      "Admin mengganti kata sandi");
   });
   accounts.put("/:bakeryId/active", async (request, response) => {
     const active: unknown = request.body?.active;
     if (typeof active !== "boolean") return refuse(response, "Pilih status akun aktif atau nonaktif.");
-    return sendOperationResult(response, await setAccountActive(pool, request.params.bakeryId, active));
+    return sendAccountChange(request, response, await setAccountActive(pool, request.params.bakeryId, active),
+      active ? "Admin mengaktifkan akun" : "Admin menonaktifkan akun");
   });
   api.use("/accounts", accounts);
 }

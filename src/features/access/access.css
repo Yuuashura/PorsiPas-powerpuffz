@@ -8,7 +8,6 @@
 .access-help { margin: 26px 0 0; padding-top: 14px; border-top: 2px solid var(--line); }
 .access-help a { display: inline-block; padding-block: 10px; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
 
-.code-input { font-size: 1.5rem; font-variant-numeric: tabular-nums; letter-spacing: 0.3em; }
 
 .access-photo { overflow: clip; padding: clamp(24px, 4vw, 58px); border-left: 2px solid var(--line); background: var(--butter); color: var(--ink); }
 /* The height limit keeps the text below the tray on screen on a short laptop display. */

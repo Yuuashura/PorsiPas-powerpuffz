@@ -1,0 +1,81 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readdir, readFile } from "node:fs/promises";
+import { test } from "node:test";
+import type { Activity } from "../shared/activity";
+import { findDescription } from "../server/activity/change-log";
+import { describeDevice } from "../server/activity/device";
+import type { OperationDay } from "../shared/operations";
+import { expectStatus, signIn, signInSuperadmin, withBakery, type Api } from "./harness";
+
+const cokelat = "UNY-CKT";
+
+const changesOf = (api: Api) => api.get<Activity[]>("/activity?kind=change");
+
+test("every route that changes shop data has a description", async () => {
+  const folders = ["server/planning-flow", "server/shift-flow"];
+  const files = ["server/bakery-profile.ts", "server/inventory-routes.ts"];
+  for (const folder of folders) files.push(...(await readdir(folder)).map((file) => `${folder}/${file}`));
+  const routes = (await Promise.all(files.map((file) => readFile(file, "utf8"))))
+    .flatMap((source) => [...source.matchAll(/api\.(post|put|delete)\("([^"]+)"/g)].map(([, method, path]) => [method.toUpperCase(), path]));
+  assert.ok(routes.length > 20, String(routes.length));
+  for (const [method, path] of routes) assert.ok(findDescription(method, path.replaceAll(/:\w+/g, "x")), `${method} ${path}`);
+});
+
+test("editing a product notes what it was and what it became", () => withBakery(async ({ api }) => {
+  const edit = { name: "Unyil Cokelat Lumer", kind: "Manis", variety: "Isi cokelat", unitsPerTray: 10, openingUnits: 0, recipe: [{ materialCode: "ADONAN", gramsPerTray: 650 }] };
+  await expectStatus(api, `/catalog/${cokelat}`, 400, { ...edit, name: " " }, "PUT");
+  await expectStatus(api, `/catalog/${cokelat}`, 200, edit, "PUT");
+  await expectStatus(api, `/catalog/${cokelat}`, 200, edit, "PUT");
+  await expectStatus(api, `/inventory/materials/KEJU/price`, 200, { costPerKgIdr: 120_000 }, "PUT");
+  const [price, product, ...rest] = await changesOf(api);
+  assert.deepEqual(rest, []);
+  assert.equal(product.summary, "Mengubah produk Unyil Cokelat");
+  assert.deepEqual(product.changes, [
+    { label: "Nama", before: "Unyil Cokelat", after: "Unyil Cokelat Lumer" },
+    { label: "Roti per loyang", before: "12", after: "10" },
+    { label: "Resep per loyang", before: "Adonan dasar 600 g, Isian cokelat 120 g", after: "Adonan dasar 650 g" },
+  ]);
+  assert.deepEqual([price.summary, price.changes], ["Mengubah harga Keju parut", [{ label: "Harga per kg", before: "Rp115.000", after: "Rp120.000" }]]);
+}, true));
+
+test("a working day leaves a readable trail and a repeated request leaves one entry", () => withBakery(async ({ api, base, pool }) => {
+  const { businessDate } = await api.get<OperationDay>("/operation-days/current");
+  const day = `/operation-days/${businessDate}`;
+  await expectStatus(api, `${day}/morning`, 200, { counts: [{ productCode: cokelat, units: 4 }, { productCode: "UNY-KJU", units: 8 }] });
+  const sale = { id: randomUUID(), productCode: cokelat, units: 3 };
+  await expectStatus(api, `${day}/sales`, 200, sale);
+  await expectStatus(api, `${day}/sales`, 200, sale);
+  await expectStatus(api, `${day}/sales/${sale.id}`, 200, {}, "DELETE");
+  const entries = await changesOf(api);
+  assert.deepEqual(entries.map(({ summary }) => summary).sort(), ["Memeriksa stok pagi", "Mencatat penjualan Unyil Cokelat", "Menghapus penjualan Unyil Cokelat"]);
+  assert.deepEqual(entries.find(({ summary }) => summary.startsWith("Menghapus"))?.changes[0], { label: "Terjual", before: "3 roti", after: "Dihapus" });
+
+  const other = { name: "Toko Lain", email: "lain@example.test", password: "kata-sandi-lain" };
+  await expectStatus(await signInSuperadmin(pool, base), "/accounts", 201, other);
+  assert.deepEqual((await (await signIn(base, other)).get<Activity[]>("/activity")).map(({ summary }) => summary), ["Masuk"]);
+}, true));
+
+test("sign-ins, failed attempts and admin changes appear with their device", () => withBakery(async ({ api, base, pool }) => {
+  const superadmin = await signInSuperadmin(pool, base);
+  const { rows: [{ id }] } = await pool.query("SELECT bakery_id AS id FROM workspace_accounts");
+  await expectStatus(api, "/session/login", 401, { identifier: "bakery@example.test", password: "salah" });
+  await expectStatus(superadmin, `/accounts/${id}/password`, 200, { password: "kata-sandi-admin" }, "PUT");
+  const again = await signIn(base, { email: "bakery@example.test", password: "kata-sandi-admin" });
+  const entries = await again.get<Activity[]>("/activity");
+  assert.deepEqual(entries.map(({ kind, summary }) => [kind, summary]), [
+    ["sign-in", "Masuk"], ["account", "Admin mengganti kata sandi"], ["sign-in", "Percobaan masuk gagal, kata sandi salah"], ["sign-in", "Masuk"],
+  ]);
+  assert.deepEqual([entries[0].visitor, entries[1].visitor, entries[1].device], ["127.0.0.1", null, "Admin PorsiPas"]);
+  assert.equal((await again.get<Activity[]>("/activity?kind=sign-in&limit=2")).length, 2);
+  for (const query of ["kind=lain", "limit=0", "limit=201", "limit=abc"]) await expectStatus(again, `/activity?${query}`, 400);
+}));
+
+test("devices are named the way owners know them", () => {
+  const chrome = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
+  assert.equal(describeDevice(chrome), "Chrome di Windows");
+  assert.equal(describeDevice(`${chrome} Edg/140.0`), "Edge di Windows");
+  assert.equal(describeDevice("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile Safari/604.1"), "Safari di iPhone");
+  assert.equal(describeDevice("Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/140.0 Mobile Safari/537.36"), "Chrome di Android");
+  assert.equal(describeDevice("curl/8"), "Perangkat tidak dikenal");
+});

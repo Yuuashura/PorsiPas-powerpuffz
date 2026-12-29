@@ -1,6 +1,7 @@
 import { useLayoutEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ToastViewport } from "../../components/action-toast";
+import { BrandMark } from "../../components/brand-mark";
 import { BreadTray } from "../../components/bread-tray";
 import "./access.css";
 
@@ -14,7 +15,7 @@ export function AccessLayout({ title, intro, help, children }: {
   return (
     <main className="access-layout planning-theme">
       <div className="access-main">
-        <Link className="brand" to="/" aria-label="PorsiPas, beranda"><span className="brand-mark" aria-hidden="true" />PorsiPas</Link>
+        <Link className="brand" to="/" aria-label="PorsiPas, beranda"><BrandMark />PorsiPas</Link>
         <div className="access-form">
           <h1>{title}</h1>
           <p className="muted">{intro}</p>

@@ -1,10 +1,14 @@
 import express from "express";
 import type { Pool } from "pg";
+import { mountAccountSettings } from "./access/account-settings";
 import { mountAccounts } from "./access/accounts";
 import { mountPasswordReset } from "./access/password-reset";
 import { mountRegistration } from "./access/registration";
 import { operationMode, refuseCrossSiteWrites, requireBakery, requireSession } from "./access/sessions";
 import { mountSignIn } from "./access/sign-in";
+import { countSignInFailures } from "./access/sign-in-failures";
+import { mountActivityLog } from "./activity/activity-log";
+import { recordChanges } from "./activity/change-log";
 import { mountBakeryProfile } from "./bakery-profile";
 import { handleApiError } from "./http";
 import { mountInventoryRoutes } from "./inventory-routes";
@@ -14,16 +18,20 @@ import { mountShiftFlow } from "./shift-flow/routes";
 
 export function createApi(pool: Pool, sendMail: SendMail) {
   const api = express.Router();
+  const signInFailures = countSignInFailures();
   api.use("/catalog", express.json({ limit: "800kb" }));
   api.use(express.json({ limit: "64kb" }));
 
   api.use(refuseCrossSiteWrites);
-  mountSignIn(api, pool);
+  mountSignIn(api, pool, sendMail, signInFailures);
   mountRegistration(api, pool, sendMail);
-  mountPasswordReset(api, pool, sendMail);
+  mountPasswordReset(api, pool, sendMail, signInFailures);
   api.use(requireSession(pool));
   mountAccounts(api, pool);
   api.use(requireBakery);
+  mountAccountSettings(api, pool, sendMail, signInFailures);
+  mountActivityLog(api, pool);
+  api.use(recordChanges(pool));
   mountBakeryProfile(api, pool);
   mountInventoryRoutes(api, pool);
 

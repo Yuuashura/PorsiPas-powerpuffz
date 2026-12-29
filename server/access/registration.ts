@@ -1,20 +1,21 @@
 import type { Router } from "express";
 import type { Pool, PoolClient } from "pg";
 import { usernameProblem } from "../../shared/field-rules";
+import { recordQuietly } from "../activity/activity-log";
 import { withTransaction } from "../database";
 import { refuse, sendOperationResult } from "../http";
 import type { SendMail } from "../mailer";
-import { limitRequests } from "../request-limit";
+import { addressGroup, limitRequests } from "../request-limit";
 import { existingAccountMail, registrationCodeMail } from "./account-mail";
 import { describeDuplicate, findAccount, insertAccount, usernameTaken } from "./account-store";
-import { hashPassword, normalizeUsername, parseNewCredentials, sha256, type Credentials } from "./credentials";
+import { hashPassword, normalizeUsername, parseNewCredentials, sha256, verifyPassword, type Credentials } from "./credentials";
 import {
   discardCodes, issueCode, parseCodeAnswer, readToken, redeemCode, wrongCode, type CodeAnswer, type IssuedCode,
 } from "./email-codes";
 import { beginSession } from "./sessions";
 
 type Registration = Credentials & { username: string };
-type PendingAccount = { email: string; username: string; passwordHash: string };
+export type PendingAccount = { email: string; username: string; passwordHash: string };
 
 /** Returns a registration that can be stored, or the reason it is refused. */
 function parseRegistration(input: { email?: unknown; username?: unknown; password?: unknown }): Registration | string {
@@ -24,9 +25,9 @@ function parseRegistration(input: { email?: unknown; username?: unknown; passwor
   return typeof credentials === "string" ? credentials : { ...credentials, username };
 }
 
-async function holdAccount(client: PoolClient, { email, username, passwordHash }: PendingAccount) {
+async function holdAccount(client: PoolClient, { email, username, passwordHash }: PendingAccount, pauseSeconds?: number) {
   if (await findAccount(client, username)) return usernameTaken;
-  const issued = await issueCode(client, "registration", email);
+  const issued = await issueCode(client, "registration", email, pauseSeconds);
   if ("code" in issued) {
     await client.query("INSERT INTO pending_registrations (token_hash, username, password_hash) VALUES ($1, $2, $3)",
       [sha256(issued.token), username, passwordHash]);
@@ -63,9 +64,31 @@ async function resendCode(pool: Pool, sendMail: SendMail, token: string) {
   return "code" in issued ? deliverCode(pool, sendMail, pending.email, issued) : issued;
 }
 
-async function openAccount(client: PoolClient, answer: CodeAnswer) {
-  const email = await redeemCode(client, "registration", answer);
-  if (!email) return wrongCode;
+/** Finds a registration that still waits for its code. The password decides, because one address can be submitted by several people. */
+export async function findUnverified(pool: Pool, name: string, password: string) {
+  const { rows } = await pool.query<PendingAccount>(
+    `SELECT c.email, p.username, p.password_hash AS "passwordHash"
+     FROM pending_registrations p JOIN email_codes c USING (token_hash)
+     WHERE c.email = $1 OR p.username = $1 ORDER BY c.created_at DESC LIMIT 3`, [name],
+  );
+  for (const pending of rows) if (await verifyPassword(password, pending.passwordHash)) return pending;
+}
+
+/** Sends a new code at once. The password proves who asks, and the hourly limit still protects the address. */
+export async function resumeRegistration(pool: Pool, sendMail: SendMail, pending: PendingAccount) {
+  const issued = await withTransaction(pool, (client) => holdAccount(client, pending, 0));
+  if (!("code" in issued)) {
+    const { status, message, retryAfter } = { retryAfter: undefined, ...issued };
+    return { status, message: `Akun ini belum diverifikasi. ${message}`, retryAfter };
+  }
+  const { email } = pending;
+  return { ...await deliverCode(pool, sendMail, email, issued), email };
+}
+
+async function openAccount(client: PoolClient, answer: CodeAnswer, visitor: string) {
+  const proven = await redeemCode(client, "registration", answer, visitor);
+  if (!("email" in proven)) return proven;
+  const { email } = proven;
   const { rows: [{ username, passwordHash }] } = await client.query<PendingAccount>(
     `SELECT username, password_hash AS "passwordHash" FROM pending_registrations WHERE token_hash = $1`, [sha256(answer.token)],
   );
@@ -74,9 +97,9 @@ async function openAccount(client: PoolClient, answer: CodeAnswer) {
   return { status: 201, bakeryId };
 }
 
-async function completeRegistration(pool: Pool, answer: CodeAnswer) {
+async function completeRegistration(pool: Pool, answer: CodeAnswer, visitor: string) {
   try {
-    return await withTransaction(pool, (client) => openAccount(client, answer));
+    return await withTransaction(pool, (client) => openAccount(client, answer, visitor));
   } catch (error) {
     const duplicate = describeDuplicate(error);
     if (duplicate) return duplicate;
@@ -96,10 +119,12 @@ export function mountRegistration(api: Router, pool: Pool, sendMail: SendMail) {
     if (!token) return refuse(response, wrongCode.message);
     return sendOperationResult(response, await resendCode(pool, sendMail, token));
   });
-  api.post("/registration/confirm", limitRequests(30), async (request, response) => {
+  api.post("/registration/confirm", limitRequests(60), async (request, response) => {
     const answer = parseCodeAnswer(request.body ?? {});
     if (typeof answer === "string") return refuse(response, answer);
-    const result = await completeRegistration(pool, answer);
-    return "bakeryId" in result ? beginSession(pool, request, response, result) : sendOperationResult(response, result);
+    const result = await completeRegistration(pool, answer, addressGroup(request.ip));
+    if (!("bakeryId" in result)) return sendOperationResult(response, result);
+    await recordQuietly(pool, request, result.bakeryId, { kind: "account", summary: "Membuat akun" });
+    return beginSession(pool, request, response, { bakeryId: result.bakeryId });
   });
 }

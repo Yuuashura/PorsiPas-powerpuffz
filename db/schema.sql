@@ -30,13 +30,15 @@ ALTER TABLE workspace_accounts ADD COLUMN IF NOT EXISTS username text UNIQUE CHE
 
 CREATE TABLE IF NOT EXISTS email_codes (
   token_hash text PRIMARY KEY,
-  purpose text NOT NULL CHECK (purpose IN ('registration', 'password-reset')),
+  purpose text NOT NULL,
   email text NOT NULL,
   code_hash text NOT NULL,
-  attempts_left smallint NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NOT NULL
 );
+ALTER TABLE email_codes DROP COLUMN IF EXISTS attempts_left;
+ALTER TABLE email_codes DROP CONSTRAINT IF EXISTS email_codes_purpose_check;
+ALTER TABLE email_codes ADD CONSTRAINT email_codes_purpose_check CHECK (purpose IN ('registration', 'password-reset', 'email-change'));
 CREATE INDEX IF NOT EXISTS email_codes_by_address ON email_codes (email, purpose, created_at);
 
 CREATE TABLE IF NOT EXISTS pending_registrations (
@@ -44,6 +46,36 @@ CREATE TABLE IF NOT EXISTS pending_registrations (
   username text NOT NULL,
   password_hash text NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS pending_email_changes (
+  token_hash text PRIMARY KEY REFERENCES email_codes(token_hash) ON DELETE CASCADE,
+  bakery_id text NOT NULL REFERENCES bakeries(id)
+);
+
+-- Wrong codes are counted per address, because every new code would otherwise start a new count.
+CREATE TABLE IF NOT EXISTS code_failures (
+  email text PRIMARY KEY,
+  minute_ends_at timestamptz NOT NULL,
+  minute_failures smallint NOT NULL,
+  day_ends_at timestamptz NOT NULL,
+  day_failures smallint NOT NULL,
+  banned_until timestamptz,
+  visitors text[] NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS account_activity (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  bakery_id text NOT NULL REFERENCES bakeries(id),
+  kind text NOT NULL CHECK (kind IN ('sign-in', 'account', 'change')),
+  summary text NOT NULL,
+  changes jsonb NOT NULL DEFAULT '[]',
+  visitor text,
+  device text,
+  operation_id text,
+  occurred_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (bakery_id, operation_id)
+);
+CREATE INDEX IF NOT EXISTS account_activity_latest ON account_activity (bakery_id, id DESC);
 
 CREATE TABLE IF NOT EXISTS superadmins (
   email text PRIMARY KEY,

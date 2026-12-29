@@ -1,30 +1,29 @@
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { USERNAME_MAX_LENGTH } from "../../../shared/accounts";
 import { emailProblem, usernameProblem } from "../../../shared/field-rules";
-import { useToast } from "../../components/action-toast";
 import { TextField } from "../../components/form-field";
 import { useJsonAction } from "../../lib/use-json-action";
 import { AccessLayout } from "./access-layout";
-import { CodeField, ResendCode } from "./code-fields";
-import { readCodeRequest, type CodeRequest } from "./code-request";
+import { newCodeRequest, readCodeRequest } from "./code-request";
 import { PasswordField } from "./password-field";
+import { RegistrationCodeForm } from "./registration-code-form";
 
 const codePath = "/daftar/kode";
 
 export function RegistrationPage() {
-  const { send, sending } = useJsonAction();
+  const { send, sending, refusalOf, clearFailure } = useJsonAction();
   const navigate = useNavigate();
   return (
     <AccessLayout title="Daftarkan bakery" intro="Kami kirim kode ke emailmu untuk memastikan alamatnya benar."
       help={<p>Sudah punya akun? <Link to="/masuk">Masuk</Link></p>}>
-      <form className="operation-editor" onSubmit={async (event) => {
+      <form className="operation-editor" onInput={clearFailure} onSubmit={async (event) => {
         event.preventDefault();
         const fields = Object.fromEntries(new FormData(event.currentTarget));
         const issued = await send<{ token: string }>("/api/registration", fields);
-        if (issued) navigate(codePath, { state: { token: issued.token, email: String(fields.email).trim() } satisfies CodeRequest });
+        if (issued) navigate(codePath, { state: newCodeRequest(issued.token, String(fields.email).trim()) });
       }}>
         <TextField label="Email" name="email" type="email" required rule={emailProblem} maxLength={254} autoComplete="email" />
-        <TextField label="Username" name="username" required rule={usernameProblem} maxLength={USERNAME_MAX_LENGTH}
+        <TextField label="Username" name="username" required rule={usernameProblem} refusal={refusalOf("username")} maxLength={USERNAME_MAX_LENGTH}
           autoComplete="username" autoCapitalize="none" spellCheck={false}
           hint="Bisa dipakai untuk masuk dan menjadi nama awal toko. Nama toko bisa diganti nanti di Pengaturan." />
         <PasswordField label="Kata sandi" isNew />
@@ -35,30 +34,17 @@ export function RegistrationPage() {
 }
 
 export function RegistrationCodePage({ onSignedIn }: { onSignedIn: () => void }) {
-  const { send, sending } = useJsonAction();
-  const showToast = useToast();
   const navigate = useNavigate();
   const request = readCodeRequest(useLocation().state);
   if (!request) return <Navigate to="/daftar" replace />;
-  const { token, email } = request;
   return (
-    <AccessLayout title="Cek emailmu" intro={<>Kode pendaftaran dikirim ke <strong>{email}</strong>.</>}
+    <AccessLayout title="Cek emailmu" intro={<>Kode pendaftaran dikirim ke <strong>{request.email}</strong>.</>}
       help={<>
         <p>Emailnya salah? <Link to="/daftar">Isi ulang pendaftaran</Link></p>
         <p>Jika email ini sudah punya akun, isinya pemberitahuan, bukan kode. <Link to="/masuk">Masuk</Link></p>
       </>}>
-      <form className="operation-editor" onSubmit={async (event) => {
-        event.preventDefault();
-        const code = new FormData(event.currentTarget).get("code");
-        if (!await send("/api/registration/confirm", { token, code })) return;
-        showToast("success", "Akun siap dipakai. Mulai dari pengaturan toko di dasbor.");
-        onSignedIn();
-      }}>
-        <CodeField />
-        <button className="button button--primary" type="submit" disabled={sending}>{sending ? "Memeriksa…" : "Selesaikan pendaftaran"}</button>
-        <ResendCode url="/api/registration/resend" body={{ token }}
-          onSent={(newToken) => navigate(codePath, { replace: true, state: { token: newToken, email } satisfies CodeRequest })} />
-      </form>
+      <RegistrationCodeForm request={request} submitLabel="Selesaikan pendaftaran" onSignedIn={onSignedIn}
+        onRequestChange={(changed) => navigate(codePath, { replace: true, state: changed })} />
     </AccessLayout>
   );
 }

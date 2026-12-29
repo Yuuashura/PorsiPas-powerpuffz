@@ -4,7 +4,7 @@ import type { BreadLot, SaleSources } from "../../../../shared/bread-stock";
 import { isOperationCount, MAX_OPERATION_UNITS, type DayProduct, type OperationDay } from "../../../../shared/operations";
 import { PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
-import { ProductPicker } from "../../../components/product-picker";
+import { productRow, SelectionTable } from "../../../components/selection-table";
 import { QuantityField } from "../../../components/quantity-field";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
@@ -98,6 +98,16 @@ function StockoutEditor({ date, product, onSaved }: SaleEditorProps) {
   );
 }
 
+function Availability({ closed, product: { morningConfirmed, availableUnits } }: { closed: boolean; product: DayProduct }) {
+  if (closed) return "Ditutup";
+  if (!morningConfirmed) return "Belum diperiksa";
+  return (
+    <span className={`stock-badge stock-badge--${availableUnits ? "ready" : "empty"}`}>
+      {availableUnits ? `${formatNumber(availableUnits)} roti` : "Stok habis"}
+    </span>
+  );
+}
+
 function StockTable({ day, selectedCode, select }: {
   day: OperationDay;
   selectedCode: string;
@@ -106,22 +116,10 @@ function StockTable({ day, selectedCode, select }: {
   return (
     <section className="panel" aria-labelledby="sale-stock-title">
       <h2 id="sale-stock-title">Stok siap jual</h2>
-      <table className="operation-table sales-table" aria-labelledby="sale-stock-title">
-        <thead><tr><th scope="col">Produk</th><th scope="col">Tersedia</th><th scope="col">Terjual</th></tr></thead>
-        <tbody>
-          {day.products.map((product) => (
-            <tr key={product.code}>
-              <th scope="row"><ProductPicker product={product} selected={selectedCode === product.code} onSelect={select} /></th>
-              <td>{day.closed ? "Ditutup" : product.morningConfirmed ? (
-                <span className={`stock-badge stock-badge--${product.availableUnits ? "ready" : "empty"}`}>
-                  {product.availableUnits ? `${formatNumber(product.availableUnits)} roti` : "Stok habis"}
-                </span>
-              ) : "Belum diperiksa"}</td>
-              <td>{formatNumber(product.soldUnits)} roti</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <SelectionTable titleId="sale-stock-title" nameColumn="Produk" columns={["Tersedia", "Terjual"]} selected={selectedCode} onSelect={select}
+        rows={day.products.map((product) => productRow(product, [
+          <Availability key="available" closed={day.closed} product={product} />, `${formatNumber(product.soldUnits)} roti`,
+        ]))} />
       <p className="muted">Pilih produk untuk mencatat penjualan atau permintaan saat stok habis.</p>
     </section>
   );
