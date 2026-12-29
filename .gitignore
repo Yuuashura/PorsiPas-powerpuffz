@@ -1,15 +1,14 @@
-# Sumber lokal dan catatan internal
-/Laporan_Mahasiswa_powerpuffz.pdf
-/Laporan_Karya_PorsiPas_POWERPUFFZ (1).docx
-/Guidebook_CleanCode_Updated_v0.2 (1).pdf
-/Technical Meeting Lomba Clean Code - DevTalks by INFORMIND FEST.pdf
-/.porsipas-local.md
-
-# Konfigurasi lokal dan keluaran build
+# Konfigurasi rahasia
 .env
 .env.*
 !.env.example
+
+# Dependensi dan hasil build
 node_modules/
 dist/
 coverage/
+
+# Database lokal dan dokumen di luar kode
 /.porsipas-db/
+/*.pdf
+/*.docx
