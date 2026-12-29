@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { BarController, BarElement, CategoryScale, Chart, LinearScale, Tooltip } from "chart.js";
+import { BarController, BarElement, CategoryScale, Chart, LinearScale, Tooltip, type ChartConfiguration } from "chart.js";
 import { formatNumber } from "../lib/format";
 
 Chart.register(BarController, BarElement, CategoryScale, LinearScale, Tooltip);
@@ -39,6 +39,45 @@ function chartAxes(canvas: HTMLCanvasElement, maximum?: number) {
   return { colors, categoryAxis, amountAxis };
 }
 
+type ChartLayout = { points: BreadChartPoint[]; horizontal: boolean; maximum?: number };
+
+function chartConfiguration(canvas: HTMLCanvasElement, { points, horizontal, maximum }: ChartLayout): ChartConfiguration<"bar"> {
+  const { colors, categoryAxis, amountAxis } = chartAxes(canvas, maximum);
+  return {
+    type: "bar",
+    data: {
+      labels: points.map(({ label }) => label),
+      datasets: [{
+        data: points.map(({ units }) => units),
+        backgroundColor: points.map(({ tone }) => colors[tone ?? "ink"]),
+        maxBarThickness: horizontal ? 22 : 36,
+      }],
+    },
+    options: {
+      indexAxis: horizontal ? "y" : "x",
+      locale: "id-ID",
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? false : { duration: 240 },
+      interaction: { mode: "index", axis: horizontal ? "y" : "x", intersect: false },
+      scales: horizontal ? { x: amountAxis, y: categoryAxis } : { x: categoryAxis, y: amountAxis },
+      plugins: {
+        tooltip: {
+          displayColors: false,
+          backgroundColor: colors.ink,
+          titleColor: colors.surface,
+          bodyColor: colors.surface,
+          callbacks: {
+            title: ([item]) => points[item.dataIndex].title,
+            label: ({ dataIndex }) => `${points[dataIndex].tone === "muted" ? "Minimal " : ""}${formatNumber(points[dataIndex].units)} roti`,
+            afterLabel: ({ dataIndex }) => points[dataIndex].notes ?? [],
+          },
+        },
+      },
+    },
+  };
+}
+
 export default function BreadBarChart({ label, points, orientation = "vertical", maximum }: {
   label: string; points: BreadChartPoint[]; orientation?: "horizontal" | "vertical"; maximum?: number;
 }) {
@@ -48,44 +87,7 @@ export default function BreadBarChart({ label, points, orientation = "vertical",
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-
-    const { colors, categoryAxis, amountAxis } = chartAxes(canvas, maximum);
-    const chart = new Chart(canvas, {
-      type: "bar",
-      data: {
-        labels: points.map(({ label }) => label),
-        datasets: [{
-          data: points.map(({ units }) => units),
-          backgroundColor: points.map(({ tone }) => colors[tone ?? "ink"]),
-          maxBarThickness: horizontal ? 22 : 36,
-        }],
-      },
-      options: {
-        indexAxis: horizontal ? "y" : "x",
-        locale: "id-ID",
-        responsive: true,
-        maintainAspectRatio: false,
-        animation: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? false : { duration: 240 },
-        interaction: { mode: "index", axis: horizontal ? "y" : "x", intersect: false },
-        scales: horizontal ? { x: amountAxis, y: categoryAxis } : { x: categoryAxis, y: amountAxis },
-        plugins: {
-          tooltip: {
-            displayColors: false,
-            backgroundColor: colors.ink,
-            titleColor: colors.surface,
-            bodyColor: colors.surface,
-            callbacks: {
-              title: ([item]) => item ? points[item.dataIndex].title : "",
-              label: ({ dataIndex }) => {
-                const point = points[dataIndex];
-                return `${point.tone === "muted" ? "Minimal " : ""}${formatNumber(point.units)} roti`;
-              },
-              afterLabel: ({ dataIndex }) => points[dataIndex].notes ?? [],
-            },
-          },
-        },
-      },
-    });
+    const chart = new Chart(canvas, chartConfiguration(canvas, { points, horizontal, maximum }));
     return () => chart.destroy();
   }, [horizontal, maximum, points]);
 

@@ -1,12 +1,14 @@
+import type { ComponentProps } from "react";
+import { SubmitButton } from "../../components/submit-button";
 import { formatCountdown } from "../../lib/format";
 import { useSecondsLeft } from "./use-seconds-left";
 
-/** The main button of a form. While a limit runs it counts down instead of sending. Give it a new key for a new limit. */
-export function CountdownButton({ label, disabled, lockedUntil = 0 }: { label: string; disabled: boolean; lockedUntil?: number }) {
+/** A submit button that counts down instead of sending while a limit runs. Give it a new key for a new limit. */
+export function CountdownButton({ lockedUntil = 0, disabled, children, ...button }: ComponentProps<typeof SubmitButton> & { lockedUntil?: number }) {
   const secondsLeft = useSecondsLeft(lockedUntil);
   return (
-    <button className="button button--primary" type="submit" disabled={disabled || secondsLeft > 0}>
-      {secondsLeft > 0 ? `Coba lagi dalam ${formatCountdown(secondsLeft)}` : label}
-    </button>
+    <SubmitButton {...button} disabled={disabled || secondsLeft > 0}>
+      {secondsLeft > 0 ? `Coba lagi dalam ${formatCountdown(secondsLeft)}` : children}
+    </SubmitButton>
   );
 }

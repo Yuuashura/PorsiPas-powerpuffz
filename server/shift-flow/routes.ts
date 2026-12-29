@@ -1,7 +1,8 @@
 import type { Router } from "express";
 import type { Pool } from "pg";
-import { catalogCode } from "../../shared/catalog";
-import { isRecordedUnitCount, type DryingBatch } from "../../shared/shifts";
+import { isCatalogCode } from "../../shared/catalog";
+import { isRecordedUnitCount } from "../../shared/counts";
+import type { DryingBatch } from "../../shared/shifts";
 import { workspaceId } from "../access/sessions";
 import { isBusinessDate, isOperationId, refuse, sendOperationResult } from "../http";
 import { sendPage } from "../paging";
@@ -33,25 +34,24 @@ export function mountShiftFlow(api: Router, pool: Pool) {
 
   api.post("/shifts/:date/:shift/production", async (request, response) => {
     const { id, productCode, producedUnits } = request.body ?? {};
-    if (!isOperationId(id) || typeof productCode !== "string" || !catalogCode.test(productCode)
+    if (!isOperationId(id) || !isCatalogCode(productCode)
       || !isRecordedUnitCount(producedUnits) || producedUnits === 0) {
       return refuse(response, "Pilih jenis roti dan isi jumlah yang selesai dibuat.");
     }
-    const { date: businessDate, shift } = request.params;
-    return sendOperationResult(response, await recordProduction(pool, workspaceId(response), businessDate, Number(shift), {
-      id, productCode, producedUnits,
-    }));
+    const { date, shift } = request.params;
+    return sendOperationResult(response,
+      await recordProduction(pool, [workspaceId(response), date, Number(shift)], { id, productCode, producedUnits }));
   });
 
   api.post("/shifts/:date/:shift/end", async (request, response) => {
     const submission = parseShiftSubmission(request.body ?? {});
     if (!submission) return refuse(response, "Periksa hitungan stok, jumlah yang diolah, dan pemakaian bahan.");
-    const { date: businessDate, shift } = request.params;
-    return sendOperationResult(response, await endShift(pool, workspaceId(response), businessDate, Number(shift), submission));
+    const { date, shift } = request.params;
+    return sendOperationResult(response, await endShift(pool, [workspaceId(response), date, Number(shift)], submission));
   });
 
   api.get("/drying", async (request, response) => {
-    await sendPage<DryingBatch>(request, response, pool, dryingQuery, [workspaceId(response), null]);
+    await sendPage<DryingBatch>(request, response, pool, { text: dryingQuery, values: [workspaceId(response), null] });
   });
 
   api.post("/drying/:id/confirm", async (request, response) => {

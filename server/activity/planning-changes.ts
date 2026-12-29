@@ -57,24 +57,20 @@ export const planningChanges: Record<string, Describe> = {
   },
   "POST /operation-days/:date/stockout": aboutProduct("Mencatat stok habis", "Permintaan yang tidak terpenuhi",
     ({ unmetUnits }) => unmetUnits === null ? "Tidak diketahui" : amount(unmetUnits, "roti")),
-  "POST /closing/:date": async (context) => {
-    const { pool, bakeryId, params, body } = context;
-    const { rowCount: alreadyClosed } = await pool.query(
-      "SELECT 1 FROM production_days WHERE bakery_id = $1 AND business_date::text = $2 AND closed_at IS NOT NULL", [bakeryId, params.date]);
-    return async () => {
-      if (alreadyClosed) return null;
-      const name = await readNames(context, "products");
-      const sorted = (body.selections as ClosingSelection[]).map(({ productCode, allocation }) => ({
-        label: name(productCode),
-        after: closingActions.filter(({ key }) => allocation[key]).map(({ key, label }) => `${label} ${allocation[key]}`).join(", ") || "Tidak ada sisa",
-      }));
-      return { summary: "Menutup hari", changes: [...sorted, onDate(params.date)] };
-    };
+  // A day is closed once and followed by one day, so its date is all the id these two need.
+  "POST /closing/:date": (context) => async () => {
+    const { params, body } = context;
+    const name = await readNames(context, "products");
+    const sorted = (body.selections as ClosingSelection[]).map(({ productCode, allocation }) => ({
+      label: name(productCode),
+      after: closingActions.filter(({ key }) => allocation[key]).map(({ key, label }) => `${label} ${allocation[key]}`).join(", ") || "Tidak ada sisa",
+    }));
+    return { ...inOrder(params.date), summary: "Menutup hari", changes: [...sorted, onDate(params.date)] };
   },
-  "POST /operation-days/:date/next": ({ pool, bakeryId, params }) => async () => {
-    const { rows: [day] } = await pool.query<{ date: string }>("SELECT max(business_date)::text AS date FROM production_days WHERE bakery_id = $1", [bakeryId]);
-    return { summary: "Memulai hari berikutnya", changes: [{ label: "Tanggal operasional", before: longDate(params.date), after: longDate(day.date) }] };
-  },
+  "POST /operation-days/:date/next": ({ params, body }) => () => ({
+    ...inOrder(params.date), summary: "Memulai hari berikutnya",
+    changes: [{ label: "Tanggal operasional", before: longDate(params.date), after: longDate(String(body.nextDate)) }],
+  }),
   "POST /drying/exits": (context) => async () => {
     const name = await readNames(context, "products");
     const { id, productCode, units, kind } = context.body;

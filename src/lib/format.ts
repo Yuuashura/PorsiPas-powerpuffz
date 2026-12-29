@@ -1,13 +1,13 @@
-import type { DryingBatch } from "../../shared/shifts";
-
 const numberFormatter = new Intl.NumberFormat("id-ID");
 const dateFormatter = new Intl.DateTimeFormat("id-ID", {
   dateStyle: "full",
   timeZone: "UTC",
 });
+const shortDateFormatter = new Intl.DateTimeFormat("id-ID", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 export const formatNumber = (value: number) => numberFormatter.format(value);
 export const formatMoney = (value: number) => `Rp${formatNumber(value)}`;
 export const formatDate = (isoDay: string) => dateFormatter.format(new Date(isoDay));
+export const formatShortDate = (isoDay: string) => shortDateFormatter.format(new Date(isoDay));
 
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 
@@ -16,12 +16,6 @@ export function formatCountdown(seconds: number) {
   const minutes = Math.floor(seconds / 60);
   const clock = `${minutes % 60}:${twoDigits(seconds % 60)}`;
   return minutes < 60 ? clock : `${Math.floor(minutes / 60)}:${clock.padStart(5, "0")}`;
-}
-
-export function formatDryingResult(batch: DryingBatch) {
-  if (batch.outputPackages !== null) return `${formatNumber(batch.outputPackages)} bungkus`;
-  if (batch.outputPieces !== null) return `${formatNumber(batch.outputPieces)} keping (riwayat)`;
-  return batch.sourceShift === null ? "Riwayat tanpa hasil" : "Menunggu hasil";
 }
 
 export function formatLocalTime(isoTime: string, timeZone: string, withDate = false) {

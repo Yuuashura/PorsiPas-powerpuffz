@@ -2,8 +2,9 @@
   position: fixed;
   z-index: 16;
   inset-block-start: max(16px, env(safe-area-inset-top));
-  inset-inline-end: max(16px, env(safe-area-inset-right));
-  inline-size: min(25rem, calc(100% - 32px));
+  /* Stops before the last buttons of the top bar, such as Panduan and Keluar, so they stay within reach. */
+  inset-inline-end: 11.5rem;
+  inline-size: min(25rem, calc(100% - 12.5rem));
   pointer-events: none;
 }
 

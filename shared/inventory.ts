@@ -29,7 +29,7 @@ export const movementKinds = [
   { kind: "correction", label: "Koreksi stok" },
   { kind: "usage", label: "Pemakaian produksi" },
 ] as const;
-export type MovementKind = (typeof movementKinds)[number]["kind"];
+type MovementKind = (typeof movementKinds)[number]["kind"];
 
 export type StockMovement = {
   id: string;
@@ -44,6 +44,16 @@ export type StockMovement = {
 };
 
 export const purchaseCostIdr = (grams: number, costPerKgIdr: number) => Math.round(grams * costPerKgIdr / 1000);
+
+/** Cost of several materials, or null while one of them has no price. */
+export function materialCostIdr(amounts: { grams: number; costPerKgIdr?: number | null }[]) {
+  let total = 0;
+  for (const { grams, costPerKgIdr } of amounts) {
+    if (costPerKgIdr == null) return null;
+    total += grams * costPerKgIdr / 1000;
+  }
+  return total;
+}
 
 export function isStockGrams(value: unknown): value is number {
   return isIntegerInRange(value, 0, MAX_STOCK_GRAMS);

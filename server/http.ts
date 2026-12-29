@@ -19,7 +19,9 @@ export function refuse(response: Response, message: string) {
 }
 
 function describeFailure(error: { status?: number; code?: unknown }) {
-  if (error.status === 400 || error.status === 413) return { status: error.status, message: "Data yang dikirim tidak valid." };
+  // The body could not be read, was too large, or came in an encoding nobody asked for.
+  const refused = [400, 413, 415].find((status) => status === error.status);
+  if (refused) return { status: refused, message: "Data yang dikirim tidak valid." };
   // PostgreSQL groups refused values under class 22 and conflicts with saved rows under class 23.
   const errorClass = typeof error.code === "string" ? error.code.slice(0, 2) : "";
   if (errorClass === "22") return { status: 400, message: "Ada isian yang tidak bisa disimpan. Periksa kembali teks dan angkanya." };

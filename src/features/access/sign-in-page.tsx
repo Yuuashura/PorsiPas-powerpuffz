@@ -56,7 +56,7 @@ export function SignInPage({ onSignedIn }: { onSignedIn: () => void }) {
           }} />
         <PasswordField label="Kata sandi" />
         {lock && <LockNotice key={`notice ${lock.until}`} lock={lock} />}
-        <CountdownButton key={lock?.until} label={sending ? "Memproses…" : "Masuk"} disabled={sending} lockedUntil={lock?.until} />
+        <CountdownButton key={lock?.until} sending={sending} busyLabel="Memproses…" lockedUntil={lock?.until}>Masuk</CountdownButton>
       </form>
       {verification && <VerificationDialog request={verification} onRequestChange={keepRequest} onSignedIn={onSignedIn} onClose={() => keep(null)} />}
     </AccessLayout>

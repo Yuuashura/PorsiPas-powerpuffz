@@ -1,12 +1,11 @@
 import type { Pool, PoolClient } from "pg";
 import type { DryingBatch, ShiftStock } from "../../shared/shifts";
+import type { ShiftKey } from "./shifts";
 
 /** The shift flow turns all leftover bread into this one product. */
 const driedBread = "OLH-KRG";
 
-export async function prepareDrying(
-  client: PoolClient, bakeryId: string, date: string, shiftNumber: number, counts: ShiftStock[],
-) {
+export async function prepareDrying(client: PoolClient, [bakeryId, date, shiftNumber]: ShiftKey, counts: ShiftStock[]) {
   const inputs = counts.filter(({ dryingUnits }) => dryingUnits > 0);
   if (!inputs.length) return;
   const batchId = `shift-${date}-${shiftNumber}`;

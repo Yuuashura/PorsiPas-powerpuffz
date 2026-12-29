@@ -6,10 +6,10 @@ import { refuse } from "../http";
 import { sendPage } from "../paging";
 import { describeDevice } from "./device";
 
-export type ActivityEntry = { kind: ActivityKind; summary: string; changes?: ActivityChange[]; operationId?: string };
+type ActivityEntry = { kind: ActivityKind; summary: string; changes?: ActivityChange[]; operationId?: string };
 
 /** A repeated submission carries the same operation id, so it is written once. The admin is not a visitor of the bakery, so admin changes come without a request. */
-export async function recordActivity(
+async function recordActivity(
   database: Pool | PoolClient, request: Request | null, bakeryId: string, { kind, summary, changes = [], operationId }: ActivityEntry,
 ) {
   const visitor = request?.ip?.replace(/^::ffff:/, "") ?? null;
@@ -30,9 +30,10 @@ export function mountActivityLog(api: Router, pool: Pool) {
   api.get("/activity", async (request, response) => {
     const { kind } = request.query;
     if (kind !== undefined && !isActivityKind(kind)) return refuse(response, "Pilih jenis riwayat yang tersedia.");
-    return sendPage<Activity>(request, response, pool,
-      `SELECT id::text, kind, summary, changes, visitor, device, occurred_at AS "occurredAt" FROM account_activity
-       WHERE bakery_id = $1 AND ($2::text IS NULL OR kind = $2) ORDER BY account_activity.id DESC`,
-      [workspaceId(response), kind ?? null]);
+    return sendPage<Activity>(request, response, pool, {
+      text: `SELECT id::text, kind, summary, changes, visitor, device, occurred_at AS "occurredAt" FROM account_activity
+             WHERE bakery_id = $1 AND ($2::text IS NULL OR kind = $2) ORDER BY account_activity.id DESC`,
+      values: [workspaceId(response), kind ?? null],
+    });
   });
 }

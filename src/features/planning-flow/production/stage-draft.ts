@@ -1,4 +1,4 @@
-import { isOperationCount } from "../../../../shared/operations";
+import { isRecordedUnitCount } from "../../../../shared/counts";
 import { assessStageUsage, type ProductionProduct, type ProductionStage } from "../../../../shared/production";
 
 type StageDraft = { id: string; trays: string; units: string; editedGrams: Record<string, string> };
@@ -21,8 +21,8 @@ export function assessStage(product: ProductionProduct, remainingTrays: number, 
   }));
   const usage = Object.fromEntries(fields.map(({ code, value }) => [code, value === "" ? NaN : Number(value)]));
   const assessment = assessStageUsage(product.materials, usage);
-  const validTrays = isOperationCount(trays) && trays > 0 && trays <= remainingTrays;
-  const validUnits = draft.units !== "" && isOperationCount(units) && units <= capacity;
+  const validTrays = isRecordedUnitCount(trays) && trays > 0 && trays <= remainingTrays;
+  const validUnits = draft.units !== "" && isRecordedUnitCount(units) && units <= capacity;
   const eligible = validTrays && validUnits && assessment.costIdr !== null && !assessment.shortages.length;
   const payload: ProductionStage | null = eligible ? { id: draft.id, productCode: product.code, trays, units, usage } : null;
   return {

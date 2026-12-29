@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, type SyntheticEvent } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, type SyntheticEvent } from "react";
 import { EMAIL_CODE_LENGTH, EMAIL_CODE_MINUTES } from "../../../shared/accounts";
 import { emailCodeProblem } from "../../../shared/field-rules";
 import { describedBy, FieldFrame, focusFirstInvalid } from "../../components/form-field";
@@ -68,7 +68,7 @@ export function CodeField({ refusal, lock, confirmed, readOnly, submitWhenFull =
         <input id={id} ref={input} name="code" value={code} autoFocus readOnly={readOnly || confirmed || lockMessage !== ""} inputMode="numeric" autoComplete="one-time-code"
           aria-invalid={problem ? true : undefined} aria-describedby={describedBy(problem && `${id}-problem`, `${id}-hint`)}
           onChange={(event) => edit(event.target.value)} onSelect={keepCursorAtEnd}
-          onInvalid={(event: FormEvent<HTMLInputElement>) => {
+          onInvalid={(event) => {
             event.preventDefault();
             setIncomplete(emailCodeProblem(code));
             focusFirstInvalid(event.currentTarget);

@@ -1,16 +1,13 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import "./action-toast.css";
 
 type ToastTone = "success" | "error" | "warning" | "info";
 type ToastMessage = { id: number; tone: ToastTone; text: string };
 type ShowToast = (tone: ToastTone, text: string) => { dismiss: () => void };
-type ToastContextValue = {
-  toast: ToastMessage | null;
-  showToast: ShowToast;
-  dismissToast: (id: number) => void;
-};
+type ToastActions = { showToast: ShowToast; dismissToast: (id: number) => void };
 
-const ToastContext = createContext<ToastContextValue | null>(null);
+const ToastContext = createContext<ToastMessage | null>(null);
+const ToastActionsContext = createContext<ToastActions | null>(null);
 const toastLabels: Record<ToastTone, string> = {
   success: "Berhasil",
   error: "Gagal",
@@ -19,39 +16,47 @@ const toastLabels: Record<ToastTone, string> = {
 };
 const shortToastDurationMs = 6500;
 
-function useToastContext() {
-  const context = useContext(ToastContext);
-  if (!context) throw new Error("Notifikasi harus berada di dalam ToastProvider.");
-  return context;
+function useToastActions() {
+  const actions = useContext(ToastActionsContext);
+  if (!actions) throw new Error("Notifikasi harus berada di dalam ToastProvider.");
+  return actions;
 }
 
 export function useToast() {
-  return useToastContext().showToast;
+  return useToastActions().showToast;
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const lastToastId = useRef(0);
 
-  const dismissToast = useCallback((id: number) => {
-    setToast((current) => current?.id === id ? null : current);
+  // The actions never change, so a toast does not render every form that could show one.
+  const actions = useMemo<ToastActions>(() => {
+    const dismissToast = (id: number) => setToast((current) => current?.id === id ? null : current);
+    return {
+      dismissToast,
+      showToast(tone, text) {
+        lastToastId.current += 1;
+        const id = lastToastId.current;
+        setToast({ id, tone, text });
+        return { dismiss: () => dismissToast(id) };
+      },
+    };
   }, []);
 
-  const showToast: ShowToast = useCallback((tone, text) => {
-    const id = ++lastToastId.current;
-    setToast({ id, tone, text });
-    return { dismiss: () => dismissToast(id) };
-  }, [dismissToast]);
-
   return (
-    <ToastContext.Provider value={{ toast, showToast, dismissToast }}>
-      <ToastAnnouncements toast={toast} />
-      {children}
-    </ToastContext.Provider>
+    <ToastActionsContext value={actions}>
+      <ToastContext value={toast}>
+        <ToastAnnouncements />
+        {children}
+      </ToastContext>
+    </ToastActionsContext>
   );
 }
 
-function ToastAnnouncements({ toast }: { toast: ToastMessage | null }) {
+/** An open dialog silences the page behind it, so every dialog brings its own copy. */
+export function ToastAnnouncements() {
+  const toast = useContext(ToastContext);
   const announcement = toast ? `${toastLabels[toast.tone]}. ${toast.text}` : "";
   return (
     <>
@@ -92,7 +97,8 @@ function ToastCard({ toast, dismiss }: { toast: ToastMessage; dismiss: (id: numb
 }
 
 export function ToastViewport() {
-  const { toast, dismissToast } = useToastContext();
+  const toast = useContext(ToastContext);
+  const { dismissToast } = useToastActions();
   return toast && (
     <div className="action-toast-viewport">
       <ToastCard key={toast.id} toast={toast} dismiss={dismissToast} />

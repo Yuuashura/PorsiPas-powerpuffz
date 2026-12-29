@@ -1,14 +1,14 @@
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import type { ProductionDashboard } from "../../../shared/shifts";
 import type { Workspace } from "../../../shared/workspace";
-import { PageNotFound, PageState } from "../../components/page-state";
+import { OutdatedNotice, PageNotFound, PageState } from "../../components/page-state";
 import { WorkspaceAvatar } from "../../components/workspace-avatar";
 import { WorkspaceShell } from "../../components/workspace-shell";
-import { useApiData } from "../../lib/api";
 import { GuidePage } from "../guide/guide-page";
 import { InventoryPage } from "../inventory/inventory-page";
 import { MaterialCreatePage } from "../inventory/material-setup";
 import { ProfilePage } from "../workspace/profile-page";
+import { useDashboard } from "../workspace/use-dashboard";
 import { CatalogPage } from "./catalog/catalog-page";
 import { ProductPage } from "./catalog/product-page";
 import { ClosingPage } from "./closing/closing-page";
@@ -16,39 +16,42 @@ import { Dashboard } from "./dashboard";
 import { DryingPage } from "./drying-page";
 import { ProductionPage } from "./production-page";
 import { ReportsPage } from "./reports-page";
+import { shiftGuide } from "./shift-guide";
 import { getShiftPageTitle, ShiftNavigation } from "./shift-navigation";
 import "./shift-flow.css";
 
 export function ShiftWorkspace({ workspace, onSessionChange, onLogout }: {
   workspace: Workspace; onSessionChange: () => void; onLogout: () => void;
 }) {
-  const { data: dashboard, error, reload: reloadDashboard } = useApiData<ProductionDashboard>("/api/dashboard");
+  const { data: dashboard, error, reload: reloadDashboard } = useDashboard<ProductionDashboard>();
   const { pathname } = useLocation();
-  const availableDashboard = error ? undefined : dashboard;
   const dashboardPageState = <PageState error={error} retry={reloadDashboard} />;
 
   return (
     <WorkspaceShell title={getShiftPageTitle(pathname)} businessDate={dashboard?.businessDate}
       renderNavigation={(sidebarOpen) => <ShiftNavigation workspace={workspace} sidebarOpen={sidebarOpen} onLogout={onLogout} />}
-      topbarActions={<Link to="/pengaturan" aria-label="Profil bakery"><WorkspaceAvatar name={workspace.bakeryName} /></Link>}>
+      topbarActions={<Link to="/pengaturan">
+        <WorkspaceAvatar name={workspace.bakeryName} /><span className="sr-only">Profil bakery</span>
+      </Link>}>
+      {dashboard && <OutdatedNotice error={error} retry={reloadDashboard} />}
       <Routes>
-        <Route path="/" element={availableDashboard ? <Dashboard data={availableDashboard} /> : dashboardPageState} />
-        <Route path="/roti-kering" element={<DryingPage onSaved={reloadDashboard} />} />
+        <Route path="/" element={dashboard ? <Dashboard data={dashboard} /> : dashboardPageState} />
+        <Route path="/roti-kering" element={<DryingPage />} />
         <Route path="/persediaan" element={<InventoryPage timezone={workspace.timezone} />} />
-        <Route path="/persediaan/tambah" element={<MaterialCreatePage onSaved={reloadDashboard} />} />
+        <Route path="/persediaan/tambah" element={<MaterialCreatePage />} />
         <Route path="/produk" element={<CatalogPage />} />
-        <Route path="/produk/tambah" element={<ProductPage onSaved={reloadDashboard} />} />
-        <Route path="/produk/:code" element={<ProductPage onSaved={reloadDashboard} />} />
+        <Route path="/produk/tambah" element={<ProductPage />} />
+        <Route path="/produk/:code" element={<ProductPage />} />
         <Route path="/laporan" element={<ReportsPage />} />
-        <Route path="/panduan" element={<GuidePage mode={workspace.operationMode} />} />
+        <Route path="/panduan" element={<GuidePage guide={shiftGuide} />} />
         <Route path="/pengaturan" element={<ProfilePage workspace={workspace} onLogout={onLogout}
           onChanged={() => { reloadDashboard(); onSessionChange(); }} />} />
-        <Route path="/produksi" element={availableDashboard
-          ? <ProductionPage data={availableDashboard} reload={reloadDashboard} /> : dashboardPageState} />
-        <Route path="/ganti-shift" element={availableDashboard
-          ? <ClosingPage key="handover" data={availableDashboard} ending="handover" reload={reloadDashboard} /> : dashboardPageState} />
-        <Route path="/tutup-hari" element={availableDashboard
-          ? <ClosingPage key="closing" data={availableDashboard} ending="closing" reload={reloadDashboard} /> : dashboardPageState} />
+        <Route path="/produksi" element={dashboard
+          ? <ProductionPage data={dashboard} reload={reloadDashboard} /> : dashboardPageState} />
+        <Route path="/ganti-shift" element={dashboard
+          ? <ClosingPage key="handover" data={dashboard} ending="handover" reload={reloadDashboard} /> : dashboardPageState} />
+        <Route path="/tutup-hari" element={dashboard
+          ? <ClosingPage key="closing" data={dashboard} ending="closing" reload={reloadDashboard} /> : dashboardPageState} />
         <Route path="*" element={<PageNotFound />} />
       </Routes>
     </WorkspaceShell>

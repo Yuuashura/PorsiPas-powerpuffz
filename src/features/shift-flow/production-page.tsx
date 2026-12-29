@@ -1,17 +1,19 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { MAX_RECORDED_UNIT_COUNT, type ProductionDashboard, type ProductionProduct } from "../../../shared/shifts";
+import { MAX_RECORDED_UNIT_COUNT } from "../../../shared/counts";
+import type { ProductionDashboard, ShiftProduct } from "../../../shared/shifts";
 import { shiftStatus } from "./shift-status";
 import { useToast } from "../../components/action-toast";
 import { SelectField } from "../../components/form-field";
 import { PageHeading } from "../../components/page-heading";
 import { ProductIdentity } from "../../components/product-identity";
 import { QuantityField } from "../../components/quantity-field";
+import { SubmitButton } from "../../components/submit-button";
 import { formatNumber } from "../../lib/format";
 import { useJsonAction } from "../../lib/use-json-action";
 
 function ProductionForm({ businessDate, shiftNumber, products, onSaved }: {
-  businessDate: string; shiftNumber: number; products: ProductionProduct[]; onSaved: () => void;
+  businessDate: string; shiftNumber: number; products: ShiftProduct[]; onSaved: () => void;
 }) {
   const { send, sending } = useJsonAction();
   const showToast = useToast();
@@ -36,9 +38,7 @@ function ProductionForm({ businessDate, shiftNumber, products, onSaved }: {
         {products.map(({ product }) => <option key={product.code} value={product.code}>{product.name}</option>)}
       </SelectField>
       <QuantityField label="Jumlah roti jadi (buah)" name="units" min={1} max={MAX_RECORDED_UNIT_COUNT} />
-      <button className="button button--primary" type="submit" disabled={sending}>
-        {sending ? "Menyimpan…" : "Simpan hasil produksi"}
-      </button>
+      <SubmitButton sending={sending}>Simpan hasil produksi</SubmitButton>
     </form>
   );
 }

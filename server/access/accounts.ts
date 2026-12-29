@@ -24,9 +24,7 @@ async function createAccount(pool: Pool, name: string, { email, password }: Cred
   try {
     await withTransaction(pool, (client) => insertAccount(client, { bakeryName: name, email, username: null, passwordHash }));
   } catch (error) {
-    const duplicate = describeDuplicate(error);
-    if (duplicate) return duplicate;
-    throw error;
+    return describeDuplicate(error);
   }
   return { status: 201, email };
 }
@@ -43,7 +41,7 @@ export function mountAccounts(api: Router, pool: Pool) {
   accounts.get("/", async (request, response) => {
     const { search = "" } = request.query;
     if (typeof search !== "string") return refuse(response, "Kata pencarian tidak valid.");
-    return sendPage<BakeryAccount>(request, response, pool, accountsQuery, [search.trim()]);
+    return sendPage<BakeryAccount>(request, response, pool, { text: accountsQuery, values: [search.trim()] });
   });
   accounts.post("/", async (request, response) => {
     const name = bakeryName(request.body?.name);

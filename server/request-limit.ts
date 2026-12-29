@@ -10,7 +10,7 @@ export function addressGroup(address = "") {
   return groups.slice(0, 4).join(":");
 }
 
-// ponytail: counts live in this process and reset on restart. Move them to a shared store once several server processes run.
+// Counts live in this process and reset on restart. Move them to a shared store once several server processes run.
 /** Counts attempts per key. A key is free again 15 minutes after its first attempt. */
 export function attemptCounter(limit: number) {
   const attempts = new Map<string, { used: number; freeAt: number }>();

@@ -7,7 +7,8 @@ import { sha256 } from "./credentials";
 const cookieName = "porsipas_session";
 const sessionDays = 7;
 
-export type SessionOwner = { bakeryId: string } | { superadminEmail: string };
+/** `verifiedHash` is the password a login was checked against. */
+type SessionOwner = { bakeryId: string; verifiedHash?: string } | { superadminEmail: string };
 
 function cookieToken(request: Request) {
   const entry = request.headers.cookie?.split(";").map((part) => part.trim()).find((part) => part.startsWith(`${cookieName}=`));
@@ -34,14 +35,30 @@ export async function readSession(pool: Pool, request: Request): Promise<Session
   return session?.workspace ? { role: "bakery", ...session.workspace } : null;
 }
 
+/**
+ * Checking a password takes a moment, in which the account can get another password or be disabled.
+ * The lock waits for such a change, and then this finds no account to open.
+ */
+function storeBakerySession(pool: Pool, token: string, { bakeryId, verifiedHash }: { bakeryId: string; verifiedHash?: string }) {
+  return pool.query(
+    `INSERT INTO workspace_sessions (token_hash, bakery_id, expires_at)
+     SELECT $1, bakery_id, now() + $3 * interval '1 day' FROM workspace_accounts
+     WHERE bakery_id = $2 AND disabled_at IS NULL AND password_hash = COALESCE($4, password_hash) FOR SHARE`,
+    [sha256(token), bakeryId, sessionDays, verifiedHash ?? null],
+  );
+}
+
+function storeSuperadminSession(pool: Pool, token: string, { superadminEmail }: { superadminEmail: string }) {
+  return pool.query(
+    "INSERT INTO workspace_sessions (token_hash, superadmin_email, expires_at) VALUES ($1, $2, now() + $3 * interval '1 day')",
+    [sha256(token), superadminEmail, sessionDays],
+  );
+}
+
 export async function beginSession(pool: Pool, request: Request, response: Response, owner: SessionOwner) {
   const token = randomBytes(32).toString("hex");
-  const [bakeryId, superadminEmail] = "bakeryId" in owner ? [owner.bakeryId, null] : [null, owner.superadminEmail];
-  await pool.query(
-    `INSERT INTO workspace_sessions (token_hash, bakery_id, superadmin_email, expires_at)
-     VALUES ($1, $2, $3, now() + $4 * interval '1 day')`,
-    [sha256(token), bakeryId, superadminEmail, sessionDays],
-  );
+  const { rowCount } = await ("bakeryId" in owner ? storeBakerySession(pool, token, owner) : storeSuperadminSession(pool, token, owner));
+  if (!rowCount) return response.status(401).json({ message: "Akun ini baru saja berubah. Masuk lagi." });
   response.cookie(cookieName, token, {
     httpOnly: true, sameSite: "strict", secure: request.secure, path: "/", maxAge: sessionDays * 86_400_000,
   });

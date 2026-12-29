@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
-import { ToastViewport } from "./action-toast";
+import { ToastAnnouncements, ToastViewport } from "./action-toast";
 
 /** Shows a form over the page. Closing it gives the focus back to the button that opened it. */
 export function FormDialog({ title, intro, onClose, children }: {
@@ -20,6 +20,7 @@ export function FormDialog({ title, intro, onClose, children }: {
       <h2 id={titleId}>{title}</h2>
       <p id={introId}>{intro}</p>
       {children}
+      <ToastAnnouncements />
       <ToastViewport />
     </dialog>
   );

@@ -3,7 +3,7 @@ import type { Pool, PoolClient } from "pg";
 
 type Database = Pool | PoolClient;
 export type Account = { email: string; username: string | null; bakeryId: string | null; passwordHash: string; active: boolean };
-export type NewAccount = { bakeryName: string; email: string; username: string | null; passwordHash: string };
+type NewAccount = { bakeryName: string; email: string; username: string | null; passwordHash: string };
 
 export const emailTaken = { status: 409, message: "Email sudah dipakai akun lain." };
 export const usernameTaken = { status: 409, field: "username", message: "Username sudah dipakai. Pilih username lain." };
@@ -58,9 +58,9 @@ export async function reopenAccount(client: PoolClient, bakeryId: string, { user
   await changePassword(client, bakeryId, passwordHash);
 }
 
-/** Explains a refused insertAccount, or reopenAccount, or returns undefined when the error means something else. */
+/** Explains a refused insertAccount, or reopenAccount. An error that means something else is thrown again. */
 export function describeDuplicate(error: unknown) {
-  if (typeof error !== "object" || error === null || !("code" in error) || error.code !== "23505") return;
+  if (typeof error !== "object" || error === null || !("code" in error) || error.code !== "23505") throw error;
   return "constraint" in error && error.constraint === "workspace_accounts_username_key" ? usernameTaken : emailTaken;
 }
 

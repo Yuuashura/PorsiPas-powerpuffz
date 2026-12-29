@@ -30,7 +30,7 @@ export function CodeForm({ url, resend, request, submitLabel, submitWhenFull, fi
       <CodeField key={lockKey} refusal={refusal?.retryAfter ? "" : refusal?.message ?? ""} lock={lock} confirmed={confirmed} readOnly={sending}
         submitWhenFull={submitWhenFull} onEdit={clearFailure} onConfirmed={onConfirmed} />
       {fields}
-      <CountdownButton key={`submit ${lockKey}`} label={sending ? "Memeriksa…" : submitLabel} disabled={sending || confirmed} lockedUntil={lock?.until} />
+      <CountdownButton key={`submit ${lockKey}`} sending={sending} busyLabel="Memeriksa…" disabled={confirmed} lockedUntil={lock?.until}>{submitLabel}</CountdownButton>
       <ResendCode key={`resend ${lockKey}`} {...resend} request={request} onRenewed={onRequestChange} />
       {children}
     </form>

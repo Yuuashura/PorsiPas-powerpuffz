@@ -5,6 +5,7 @@
   --ink: #201d17;
   --muted: #595449;
   --line: #29251c;
+  --field-line: var(--line);
   --navy: #201d17;
   --blue: #201d17;
   --crust: #a4561f;
@@ -44,26 +45,26 @@
   .page-heading h1 { font-size: clamp(1.6rem, 3.7vw, 2.5rem); }
   .panel h2, .daily-production h2 { font-size: clamp(1.02rem, 2.5vw, 1.3rem); }
   .notice, .product-photo, .quantity-input,
-  .stacked-field :is(input, select), .operation-table input, .stage-counts input,
+  .stacked-field :is(input, select), .operation-table input,
   .stock-badge, .dashboard-banner { border-radius: 0; }
   :is(.panel, .state-panel, .product-card, .action-dialog) { border-width: 2px; border-radius: var(--sketch-panel); }
-  :is(.stacked-field :is(input, select), .quantity-input, .operation-table input, .stage-counts input) { border-width: 2px; }
+  :is(.stacked-field :is(input, select), .quantity-input, .operation-table input) { border-width: 2px; }
   .stacked-field .quantity-input input { border-width: 0; }
 
   /* Only things that can be pressed carry a hard shadow. Pressing one pushes it into the page. */
   .button { border: 2px solid var(--line); border-radius: var(--sketch); box-shadow: 3px 3px 0 var(--shadow, var(--line)); }
-  .button--primary, .button--primary:not(:disabled):hover { background: var(--butter); color: var(--ink); }
+  .button--primary, .button--primary:not(:disabled, [aria-disabled="true"]):hover { background: var(--butter); color: var(--ink); }
   .button--danger { color: var(--surface); }
-  .button:not(:disabled):hover { box-shadow: 5px 5px 0 var(--shadow, var(--line)); translate: -2px -2px; }
-  .button:active:not(:disabled) { box-shadow: 0 0 0 var(--shadow, var(--line)); translate: 3px 3px; }
-  .button:disabled { border-color: var(--muted); background: var(--tint); box-shadow: none; color: var(--muted); }
+  .button:not(:disabled, [aria-disabled="true"]):hover { box-shadow: 5px 5px 0 var(--shadow, var(--line)); translate: -2px -2px; }
+  .button:not(:disabled, [aria-disabled="true"]):active { box-shadow: 0 0 0 var(--shadow, var(--line)); translate: 3px 3px; }
+  .button:is(:disabled, [aria-disabled="true"]) { border-color: var(--muted); background: var(--tint); box-shadow: none; color: var(--muted); }
   .catalog-card:hover { box-shadow: 5px 5px 0 var(--line); }
 
   /* On a butter surface the main button turns dark, so it still stands out from its background. */
   .dashboard-banner { border: 2px solid var(--line); border-radius: var(--sketch-panel); background: var(--butter); color: var(--ink); }
   .dashboard-banner p { opacity: 1; }
   .dashboard-banner__breads > .product-photo { border: 2px solid var(--line); }
-  :is(.home-hero, .dashboard-banner) :is(.button--primary, .button--primary:not(:disabled):hover) {
+  :is(.home-hero, .dashboard-banner) :is(.button--primary, .button--primary:hover) {
     --shadow: var(--crust);
     border-color: var(--ink);
     background: var(--ink);
@@ -84,7 +85,7 @@
   .setup-steps { margin: 0; padding: 0; list-style: none; }
   .setup-steps li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding: 10px 0; }
   .setup-steps li span { color: var(--muted); }
-  .setup-steps a, .operation-flow a:not(.button), .state-panel a:not(.button), .notice a { text-decoration: underline; }
+  .setup-steps a { text-decoration: underline; }
   .daily-flow-guide { margin-block: 16px; }
   .daily-flow-guide__steps {
     display: grid;
@@ -121,7 +122,7 @@
   .daily-step-position a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; }
   /* Numbers and headings keep whole words. Only a product or material name may break, and its column gives way last. */
   .operation-table tbody th { min-width: 8.5rem; overflow-wrap: anywhere; }
-  .operation-mobile-label, .closing-mobile-label, .quantity-cell-label { display: none; }
+  .closing-mobile-label { display: none; }
   .forecast-selector { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
   :is(.forecast-selector, .allocation-target) select { min-height: 44px; padding: 8px; border: 1px solid var(--line); min-width: 0; max-width: 100%; background: var(--surface); }
   .forecast-history, .forecast-result, .batch-choices, .production-editor, .closing-summary { display: grid; gap: 12px; }
@@ -154,12 +155,9 @@
   .baking-target dl { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-top: 14px; }
   .baking-target dt { color: var(--muted); font-size: 0.9rem; }
   .baking-target dd { font-size: 1.15rem; font-weight: 700; }
-  .baking-target a { text-decoration: underline; }
   .trays-left { font-family: var(--font-heading); font-size: 1.9rem; font-weight: 800; line-height: 1; }
-  .plan-alternative-list, .stage-history { padding-left: 22px; }
   .closing-form { display: grid; gap: 14px; overflow-wrap: anywhere; }
   .closing-summary dd { flex-shrink: 0; max-width: 55%; text-align: end; }
-  .allocation-table .photo-placeholder { width: 8.5ch; font-size: 0.8125rem; line-height: 1.25; }
   .closing-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-block: 14px; }
   .closing-counts dd { margin: 4px 0 0; font-size: 1.2rem; font-weight: 700; }
   .closing-counts dd.muted { font-size: 0.9rem; font-weight: 400; }
@@ -179,10 +177,6 @@
   .allocation-target { flex: 0 1 17rem; min-width: 0; }
   .allocation-target[data-active="false"] { display: none; }
 
-  @media (max-width: 780px) {
-    .operation-mobile-label { display: block; font-size: 0.875rem; color: var(--muted); }
-    :is(.morning-table, .report-table) { display: block; overflow-x: auto; }
-  }
   @container page (width < 745px) {
     .closing-mobile-label { display: block; font-size: 0.875rem; color: var(--muted); }
     .closing-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-wrap: anywhere; }
@@ -204,23 +198,6 @@
     .allocation-table tfoot th { align-self: center; }
   }
   @media (max-width: 480px) {
-    :is(.plan-material-table, .report-table, .morning-table) {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      tbody { display: block; }
-      thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-      tr {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
-        padding-block: 12px;
-        border-top: 1px solid var(--line);
-      }
-      :is(th, td) { padding: 0; border: 0; }
-      th { grid-column: 1 / -1; }
-      .quantity-cell-label { display: block; font-size: 0.875rem; color: var(--muted); }
-    }
-    :is(.plan-material-table, .morning-table) td:last-child { grid-column: 1 / -1; }
     .operation-table tbody th { min-width: 0; }
     .recipe-line > :is(.stacked-field, small) { grid-column: 1 / -1; }
     .stage-counts { grid-template-columns: minmax(0, 1fr); }

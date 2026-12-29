@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react";
 import { restorePortions, takeFifo, validPortions, type BreadLot, type RecordedSale, type SaleSources } from "../../../../shared/bread-stock";
-import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
+import { MAX_RECORDED_UNIT_COUNT } from "../../../../shared/counts";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
 import { QuantityField } from "../../../components/quantity-field";
+import { SubmitButton } from "../../../components/submit-button";
 import { formatDate, formatLocalTime, formatNumber } from "../../../lib/format";
 import { useJsonAction } from "../../../lib/use-json-action";
 
@@ -93,11 +94,11 @@ function CorrectSale({ sale, lots, endpoint, reload, timezone, children }: {
       }}>
         {restored.map((lot, index) => (
           <QuantityField key={lot.id} label={`${sourceName(lot, timezone)} · ${formatNumber(lot.availableUnits)} roti`}
-            max={Math.min(lot.availableUnits, sale.units, MAX_OPERATION_UNITS)} value={counts.get(lot.id) ?? 0}
+            max={Math.min(lot.availableUnits, sale.units, MAX_RECORDED_UNIT_COUNT)} value={counts.get(lot.id) ?? 0}
             rule={index === restored.length - 1 ? () => totalProblem : undefined}
             onChange={(event) => setCounts(new Map(counts).set(lot.id, Number(event.target.value)))} />
         ))}
-        <button type="submit" className="button button--primary" disabled={sending}>Simpan koreksi asal</button>
+        <SubmitButton sending={sending}>Simpan koreksi asal</SubmitButton>
       </form>
       {children}
     </details>

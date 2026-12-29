@@ -1,5 +1,5 @@
-import { dailySteps } from "../planning-flow/daily-steps";
-import type { GuideContent } from "./guide-content";
+import { dailySteps } from "./daily-steps";
+import type { GuideContent } from "../guide/guide-content";
 
 const [morning, forecast, plan, production, sales, closing] = dailySteps;
 
@@ -94,7 +94,7 @@ export const planningGuide: GuideContent = {
         "Pilih produk, masukkan jumlah roti terjual, lalu pilih Simpan penjualan. Aplikasi mengambil roti dari stok tertua lebih dulu (FIFO).",
         "Jika roti yang keluar ternyata berasal dari stok lain, buka penjualannya di Koreksi penjualan lalu pilih Simpan koreksi asal. Jumlah terjual tetap sama.",
         "Jika jumlah atau produknya salah, buka penjualannya di Koreksi penjualan, pilih Hapus penjualan, lalu catat lagi dengan angka yang benar. Ini bisa dilakukan sampai tutup hari.",
-        "Saat stok habis, gunakan Catat stok habis dan isi permintaan yang belum terpenuhi jika diketahui. Masukkan 0 jika yakin tidak ada permintaan tambahan, atau kosongkan jika tidak tahu. Pilih Simpan catatan.",
+        "Saat stok habis, gunakan Catat stok habis dan isi permintaan yang belum terpenuhi selama hari itu jika diketahui. Masukkan 0 jika yakin tidak ada permintaan tambahan, atau kosongkan jika tidak tahu. Pilih Simpan catatan. Jika roti habis lagi setelah produksi tambahan, isi ulang catatan ini.",
       ],
       result: "Penjualan mengurangi stok. Riwayat permintaan memakai penjualan ditambah permintaan yang diketahui. Jika jumlah tambahan kosong, catatan memakai penjualan aktual dengan penanda stok habis.",
     },
@@ -102,11 +102,12 @@ export const planningGuide: GuideContent = {
       ...closing,
       when: "Lakukan setelah pencatatan produksi dan penjualan hari ini selesai. Hitung sisa fisik per jenis roti dan cocokkan dengan catatan.",
       steps: [
-        "Pilah seluruh sisa setiap produk ke Simpan, Olah, Alihkan, atau Dibuang. Pastikan jumlah pilihan sama dengan sisa yang tercatat.",
+        "Pilah seluruh sisa setiap produk ke Simpan, Olah, Alihkan, atau Buang. Pastikan jumlah pilihan sama dengan sisa yang tercatat.",
         "Jika mengisi Olah, pilih produk di Tujuan olahan. Daftarkan produk berjenis Olahan terlebih dahulu jika pilihannya belum ada.",
         "Pilih Tutup hari dan buka olahan jika ada sisa yang diolah. Jika tidak ada, pilih Simpan dan tutup hari. Akhiri dengan Konfirmasi tutup hari.",
+        "Saat toko buka lagi, kembali ke halaman ini dan pilih Mulai hari berikutnya. Jika toko sempat libur, pilih Mulai hari ini. Hari libur tidak masuk laporan dan perkiraan.",
       ],
-      result: "Sisa yang disimpan diperiksa ulang besok. Sisa yang dipilih untuk diolah masuk antrean. Kolom Dibuang dipakai untuk limbah saat tutup hari dan biaya bahannya. Roti yang tidak layak saat pagi sudah tercatat terpisah. Pilih Mulai hari berikutnya saat akan membuka hari baru.",
+      result: "Sisa yang disimpan diperiksa ulang besok. Sisa yang dipilih untuk diolah masuk antrean. Kolom Buang dipakai untuk limbah saat tutup hari dan biaya bahannya. Roti yang tidak layak saat pagi sudah tercatat terpisah. Pilih Mulai hari berikutnya saat akan membuka hari baru.",
     },
   ],
   followUp: [

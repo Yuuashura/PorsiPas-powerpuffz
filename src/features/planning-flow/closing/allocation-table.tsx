@@ -1,5 +1,5 @@
 import { closingActions, type ClosingChoice, type ClosingData, type ClosingRow } from "../../../../shared/closing";
-import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
+import { MAX_RECORDED_UNIT_COUNT } from "../../../../shared/counts";
 import { SelectField } from "../../../components/form-field";
 import { ProductIdentity } from "../../../components/product-identity";
 import { QuantityInput } from "../../../components/quantity-field";
@@ -35,7 +35,7 @@ function AllocationRow({ row, closed, attempted, onChange }: {
               aria-label={`${label} ${product.name}`} aria-describedby={helpId}
               aria-invalid={unallocatedUnits < 0 || (attempted && unallocatedUnits > 0) ? true : undefined}
               data-incomplete={unallocatedUnits !== 0}
-              max={Math.min(remainingUnits, MAX_OPERATION_UNITS)}
+              max={Math.min(remainingUnits, MAX_RECORDED_UNIT_COUNT)}
               value={allocation[key] || ""} placeholder="0"
               onChange={(event) => onChange(product.code, {
                 allocation: { ...allocation, [key]: event.currentTarget.valueAsNumber || 0 }, targetCode,

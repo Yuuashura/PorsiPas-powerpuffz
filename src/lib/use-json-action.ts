@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { useToast } from "../components/action-toast";
 import { apiRequest, RequestRefused } from "./api";
 
-export type FieldRefusal = { field: string; message: string; retryAfter?: number };
+type FieldRefusal = { field: string; message: string; retryAfter?: number };
 
 /** Failures show as a toast. A refusal that names a field is returned instead, because the form shows it beside that field. */
 export function useJsonAction() {
@@ -33,9 +33,7 @@ export function useJsonAction() {
         setRefusal({ field, message, retryAfter });
         return;
       }
-      const message = failure instanceof TypeError ? "PorsiPas tidak dapat terhubung. Periksa koneksi lalu coba lagi."
-        : failure instanceof Error ? failure.message : "Tindakan belum selesai. Coba lagi.";
-      setFailureToast(showToast("error", message));
+      setFailureToast(showToast("error", failure instanceof Error ? failure.message : "Tindakan belum selesai. Coba lagi."));
     } finally {
       requestPending.current = false;
       setSending(false);

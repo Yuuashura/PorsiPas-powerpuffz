@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type SubmitEvent, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { normalizeCatalogCode, productKinds, type PlanningProductInput, type ProductInput } from "../../../shared/catalog";
 import type { Product } from "../../../shared/contracts";
@@ -7,22 +7,14 @@ import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
 import { FieldFrame, SelectField, TextField } from "../../components/form-field";
 import { ProductPhoto } from "../../components/product-photo";
+import { SubmitButton } from "../../components/submit-button";
 import { preparePhoto } from "../../lib/prepare-photo";
 import { useJsonAction } from "../../lib/use-json-action";
 import { DeleteProductButton } from "./delete-product-button";
 
 type PhotoDraft = { data?: string; processing: boolean };
 
-function photoPreview(product: Product | undefined, kind: Product["kind"], photo: PhotoDraft): Product {
-  return {
-    name: product?.name ?? "Foto produk baru", code: product?.code ?? "", kind, variety: "",
-    photoIndex: product?.photoIndex ?? null, photoData: photo.data ?? product?.photoData,
-  };
-}
-
-function PhotoField({ product, kind, photo, change }: {
-  product?: Product; kind: Product["kind"]; photo: PhotoDraft; change: (photo: PhotoDraft) => void;
-}) {
+function PhotoField({ product, photo, change }: { product?: Product; photo: PhotoDraft; change: (photo: PhotoDraft) => void }) {
   const id = useId();
   const [problem, setProblem] = useState("");
 
@@ -42,7 +34,7 @@ function PhotoField({ product, kind, photo, change }: {
   }
 
   return <>
-    <ProductPhoto product={photoPreview(product, kind, photo)} />
+    <ProductPhoto product={{ photoUrl: photo.data ?? product?.photoUrl, photoIndex: product?.photoIndex ?? null }} />
     <FieldFrame id={id} problem={problem} label={product ? "Ganti foto (JPG atau PNG, maksimal 10 MB)" : "Pilih foto (JPG atau PNG, maksimal 10 MB)"}>
       <input id={id} type="file" accept="image/jpeg,image/png" disabled={photo.processing}
         aria-invalid={problem ? true : undefined} aria-describedby={problem ? `${id}-problem` : undefined}
@@ -96,7 +88,6 @@ function ProductIdentityFields({ product, kind, setKind, planning, children }: I
 }
 
 type EditorProps = IdentityProps & {
-  onSaved: () => void;
   description: string;
   children?: ReactNode;
 } & (
@@ -109,18 +100,17 @@ function productRequest(product: Product | undefined, code: string, planning: bo
   return { path: "/api/catalog", method: "POST", destination: planning ? `/produk/${code}` : "/produk", action: "ditambahkan" };
 }
 
-export function ProductEditor({ onSaved, description, configure, children, ...identity }: EditorProps) {
+export function ProductEditor({ description, configure, children, ...identity }: EditorProps) {
   const { product, kind, planning } = identity;
   const navigate = useNavigate();
   const confirm = useConfirmAction();
   const { send, sending } = useJsonAction();
   const showToast = useToast();
   const [photo, setPhoto] = useState<PhotoDraft>({ processing: false });
-  const blocked = sending || photo.processing;
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (blocked) return;
+    if (sending || photo.processing) return;
     const fields = new FormData(event.currentTarget);
     const code = product?.code ?? normalizeCatalogCode(fields.get("code"));
     const details = {
@@ -132,7 +122,6 @@ export function ProductEditor({ onSaved, description, configure, children, ...id
     })) return;
     const { path, method, destination, action } = productRequest(product, code, planning);
     if (!await send<{ code: string }>(path, input, method)) return;
-    onSaved();
     showToast("success", `${input.name} ${action}.`);
     navigate(destination);
   }
@@ -141,15 +130,13 @@ export function ProductEditor({ onSaved, description, configure, children, ...id
     <form className="operation-flow" onSubmit={submit}>
       <div className={planning ? "two-column-layout product-setup-layout" : "product-editor"}>
         <ProductIdentityFields {...identity}>
-          <PhotoField product={product} kind={kind} photo={photo} change={setPhoto} />
+          <PhotoField product={product} photo={photo} change={setPhoto} />
         </ProductIdentityFields>
         {children}
       </div>
       <div className="closing-footer operation-footer">
-        {product && <DeleteProductButton product={product} onDeleted={onSaved} />}
-        <button className="button button--primary" type="submit" disabled={blocked}>
-          {sending ? "Menyimpan…" : "Simpan produk"}
-        </button>
+        {product && <DeleteProductButton product={product} />}
+        <SubmitButton sending={sending} disabled={photo.processing}>Simpan produk</SubmitButton>
       </div>
     </form>
   );

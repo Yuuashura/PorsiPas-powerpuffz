@@ -1,5 +1,4 @@
 import type { Product } from "./contracts";
-export { isRecordedUnitCount as isOperationCount, MAX_RECORDED_UNIT_COUNT as MAX_OPERATION_UNITS } from "./shifts";
 
 export type DayProduct = Product & {
   unitsPerTray: number;
@@ -28,3 +27,15 @@ export type OperationDay = {
 };
 
 export type MorningCount = { productCode: string; units: number };
+
+export function dayAfter(businessDate: string) {
+  const day = new Date(businessDate);
+  day.setUTCDate(day.getUTCDate() + 1);
+  return day.toISOString().slice(0, 10);
+}
+
+/** After a closed day comes the next one, or today when the shop did not open in between. ISO dates sort as text. */
+export function openableDays(closedDate: string, today: string) {
+  const next = dayAfter(closedDate);
+  return today > next ? [next, today] : [next];
+}

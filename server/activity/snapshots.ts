@@ -3,10 +3,10 @@ import type { ActivityChange } from "../../shared/activity";
 
 /** What a write route received. Its body was validated by the route before any description reads it. */
 export type WriteContext = { pool: Pool; bakeryId: string; params: Record<string, string>; body: Record<string, unknown> };
-export type ChangeEntry = { summary: string; changes?: ActivityChange[]; operationId?: string };
+type ChangeEntry = { summary: string; changes?: ActivityChange[]; operationId?: string };
 /** Runs before the write to remember the old state, and returns what to note once the write succeeded. Null means nothing changed. */
 export type Describe = (context: WriteContext) => Finish | Promise<Finish>;
-export type Finish = () => ChangeEntry | null | Promise<ChangeEntry | null>;
+type Finish = () => ChangeEntry | null | Promise<ChangeEntry | null>;
 
 type Snapshot = Record<string, string | null>;
 

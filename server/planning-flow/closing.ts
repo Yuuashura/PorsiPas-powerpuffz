@@ -3,7 +3,9 @@ import {
   closingActions, estimateWasteCostIdr, evaluateClosingItem, isClosingAllocation, processingTargetCode, totalAllocations,
   type ClosingData, type ClosingItem, type ClosingRow, type ClosingSelection,
 } from "../../shared/closing";
-import { dayError, withLockedDay } from "./day-transaction";
+import { unfitUnits, type DayProduct } from "../../shared/operations";
+import { photoUrl } from "../catalog";
+import { dayError, requestedDay, withLockedDay } from "./day-transaction";
 import { readBreadLots, settleBreadLots } from "./bread-stock";
 import { queueProcessedBatches, readProcessedProducts } from "./processed-stock";
 import { carriedOver } from "./operations";
@@ -24,21 +26,27 @@ export function parseClosingSelections(value: unknown): ClosingSelection[] | nul
   return selections;
 }
 
+type StoredItem = Omit<ClosingItem, "morningWasteUnits"> & Pick<DayProduct, "openingUnits" | "carriedOver">;
+
+function withMorningWaste({ openingUnits, carriedOver: stored, ...item }: StoredItem): ClosingItem {
+  const morningWasteUnits = item.morningConfirmed ? unfitUnits({ openingUnits, carriedOver: stored }, item.morningUnits) : 0;
+  return { ...item, morningWasteUnits, morningWasteCostIdr: morningWasteUnits ? item.morningWasteCostIdr : 0 };
+}
+
 export async function readClosing(
   database: Pool | PoolClient,
   bakeryId: string,
   businessDate?: string,
 ): Promise<ClosingData | null> {
-  const { rows } = await database.query<{ businessDate: string; closed: boolean; wasteCostIdr: number | null; item: ClosingItem }>(
+  const { rows } = await database.query<{ businessDate: string; closed: boolean; wasteCostIdr: number | null; item: StoredItem }>(
     `SELECT r.business_date::text AS "businessDate", d.closed_at IS NOT NULL AS closed,
             d.waste_cost_idr::float8 AS "wasteCostIdr",
             jsonb_build_object(
               'product', jsonb_build_object('code', p.code, 'name', p.name, 'kind', p.kind,
-                'variety', p.variety, 'photoIndex', p.photo_index, 'photoData', p.photo_data),
+                'variety', p.variety, 'photoIndex', p.photo_index, 'photoUrl', ${photoUrl}),
               'morningUnits', r.morning_units, 'producedUnits', r.produced_units, 'soldUnits', r.sold_units,
               'morningConfirmed', r.morning_confirmed_at IS NOT NULL,
-              'morningWasteUnits', waste.units,
-              'morningWasteCostIdr', CASE WHEN waste.units = 0 THEN 0 ELSE r.morning_waste_cost_idr END,
+              'openingUnits', r.opening_units, 'carriedOver', ${carriedOver}, 'morningWasteCostIdr', r.morning_waste_cost_idr,
               'remainingUnits', r.remaining_units,
               'unitCostIdr', r.unit_cost_idr,
               'allocation', CASE WHEN r.stored_units IS NOT NULL THEN jsonb_build_object(
@@ -53,19 +61,14 @@ export async function readClosing(
      FROM daily_product_results r
      JOIN production_days d USING (bakery_id, business_date)
      JOIN products p ON (p.bakery_id, p.code) = (r.bakery_id, r.product_code)
-     CROSS JOIN LATERAL (
-       SELECT CASE WHEN r.morning_confirmed_at IS NOT NULL AND ${carriedOver} THEN r.opening_units - r.morning_units ELSE 0 END AS units
-     ) waste
-     WHERE r.bakery_id = $1 AND r.business_date = COALESCE(
-       $2::date, (SELECT max(business_date) FROM production_days WHERE bakery_id = $1)
-     )
+     WHERE r.bakery_id = $1 AND r.business_date = ${requestedDay}
      ORDER BY p.photo_index, p.code`,
     [bakeryId, businessDate ?? null],
   );
   if (!rows.length) return null;
   const { closed, businessDate: date, wasteCostIdr } = rows[0];
   const lots = closed ? undefined : await readBreadLots(database, bakeryId, date);
-  const items = rows.map(({ item }) => ({ ...item, lots: lots?.filter(({ productCode }) => productCode === item.product.code) }));
+  const items = rows.map(({ item }) => ({ ...withMorningWaste(item), lots: lots?.filter(({ productCode }) => productCode === item.product.code) }));
   const targets = await readProcessedProducts(database, bakeryId);
   const { rows: materialUsage } = await database.query<ClosingData["materialUsage"][number]>(
     `SELECT material.code, max(material.name) AS name, sum(material.grams)::float8 AS grams
@@ -127,7 +130,7 @@ async function recordClosing(
   for (const { product, lots, allocation } of rows) {
     const productCode = product.code;
     const { stored, processed, redirected, discarded } = allocation;
-    await settleBreadLots(client, bakeryId, businessDate, productCode, allocation, lots ?? []);
+    await settleBreadLots(client, { bakeryId, date: businessDate, code: productCode }, allocation, lots ?? []);
     await client.query(
       `UPDATE daily_product_results
        SET stored_units = $4, processed_units = $5, redirected_units = $6, discarded_units = $7
@@ -141,9 +144,8 @@ async function recordClosing(
     [bakeryId, businessDate],
   );
   await client.query(
-    `UPDATE production_days SET closed_at = now(), discarded_units = $3, waste_cost_idr = $4
-     WHERE bakery_id = $1 AND business_date = $2`,
-    [bakeryId, businessDate, units.discarded, wasteCostIdr],
+    "UPDATE production_days SET closed_at = now(), waste_cost_idr = $3 WHERE bakery_id = $1 AND business_date = $2",
+    [bakeryId, businessDate, wasteCostIdr],
   );
   return result;
 }

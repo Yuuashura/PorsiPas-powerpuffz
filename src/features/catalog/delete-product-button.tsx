@@ -4,7 +4,7 @@ import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
 import { useJsonAction } from "../../lib/use-json-action";
 
-export function DeleteProductButton({ product, onDeleted }: { product: Product; onDeleted: () => void }) {
+export function DeleteProductButton({ product }: { product: Product }) {
   const confirm = useConfirmAction();
   const { send, sending } = useJsonAction();
   const showToast = useToast();
@@ -17,7 +17,6 @@ export function DeleteProductButton({ product, onDeleted }: { product: Product; 
       confirmLabel: "Hapus produk", destructive: true,
     })) return;
     if (!await send(`/api/catalog/${encodeURIComponent(product.code)}`, {}, "DELETE")) return;
-    onDeleted();
     showToast("success", `${product.name} dihapus.`);
     navigate("/produk", { replace: true });
   }

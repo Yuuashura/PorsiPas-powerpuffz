@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type SubmitEvent } from "react";
 import { stockNoteProblem } from "../../../shared/field-rules";
 import {
   MAX_COST_IDR, MAX_STOCK_GRAMS, MAX_STOCK_NOTE_LENGTH, type AdjustmentKind, type MaterialStock,
@@ -7,6 +7,7 @@ import { useConfirmAction } from "../../components/action-confirmation";
 import { FormDialog } from "../../components/form-dialog";
 import { TextField } from "../../components/form-field";
 import { QuantityField } from "../../components/quantity-field";
+import { SubmitButton } from "../../components/submit-button";
 import { formatMoney, formatNumber } from "../../lib/format";
 import { useJsonAction } from "../../lib/use-json-action";
 import { assessAdjustment, newAdjustment, type AdjustmentDraft } from "./adjustment-draft";
@@ -71,7 +72,7 @@ export function StockAdjustmentDialog({ material, planning, onSaved, reload, onC
     clearFailure();
   }
 
-  async function submitAdjustment(event: FormEvent<HTMLFormElement>) {
+  async function submitAdjustment(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!adjustment || sending) return;
     if (adjustment.kind === "correction" && !await confirm({
@@ -98,9 +99,7 @@ export function StockAdjustmentDialog({ material, planning, onSaved, reload, onC
         )}
         <div className="action-dialog__buttons">
           <button className="button button--outline" type="button" onClick={onClose}>Batal</button>
-          <button className="button button--primary" type="submit" disabled={sending}>
-            {sending ? "Menyimpan…" : saveLabel}
-          </button>
+          <SubmitButton sending={sending}>{saveLabel}</SubmitButton>
         </div>
       </form>
     </FormDialog>

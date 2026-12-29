@@ -1,102 +1,17 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import type { BreadLot, SaleSources } from "../../../../shared/bread-stock";
-import { isOperationCount, MAX_OPERATION_UNITS, type DayProduct, type OperationDay } from "../../../../shared/operations";
-import { PageState } from "../../../components/page-state";
-import { ProductIdentity } from "../../../components/product-identity";
-import { productRow, SelectionTable } from "../../../components/selection-table";
-import { QuantityField } from "../../../components/quantity-field";
-import { useConfirmAction } from "../../../components/action-confirmation";
+import type { SaleSources } from "../../../../shared/bread-stock";
+import type { DayProduct, OperationDay } from "../../../../shared/operations";
 import { useToast } from "../../../components/action-toast";
+import { PageHeading } from "../../../components/page-heading";
+import { OutdatedNotice, PageState } from "../../../components/page-state";
+import { productRow, SelectionTable } from "../../../components/selection-table";
 import { useApiData } from "../../../lib/api";
 import { formatNumber } from "../../../lib/format";
-import { useOperationDay, useOperationWrite } from "./use-operation-day";
-import { FifoPreview, SaleCorrections } from "./sale-sources";
-
-type SaleEditorProps = { date: string; product: DayProduct; onSaved: (message: string) => void };
-
-function SaleEditor({ date, product, onSaved, lots, timezone }: SaleEditorProps & { lots: BreadLot[]; timezone: string }) {
-  const [quantity, setQuantity] = useState("");
-  const [id, setId] = useState(() => crypto.randomUUID());
-  const { save, sending } = useOperationWrite(date);
-  const units = Number(quantity);
-  const valid = isOperationCount(units) && units > 0 && units <= product.availableUnits;
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!valid || sending) return;
-    if (await save("sales", { id, productCode: product.code, units })) {
-      setId(crypto.randomUUID());
-      setQuantity("");
-      onSaved(`${formatNumber(units)} ${product.name} tercatat terjual.`);
-    }
-  }
-
-  return (
-    <form className="operation-editor" onSubmit={submit} aria-busy={sending}>
-      <h2>Catat penjualan</h2>
-      <ProductIdentity product={product} />
-      <QuantityField label="Jumlah terjual" unit="roti" min={1} max={Math.min(product.availableUnits, MAX_OPERATION_UNITS)}
-        readOnly={sending} value={quantity} onChange={(event) => setQuantity(event.target.value)} aria-describedby="sale-stock" />
-      <div className="notice" id="sale-stock">
-        <h3>{valid ? `Sisa stok ${formatNumber(product.availableUnits - units)} roti` : `${formatNumber(product.availableUnits)} roti tersedia`}</h3>
-        <p>Maksimal sejumlah stok siap jual produk ini.</p>
-      </div>
-      <FifoPreview lots={lots} units={valid ? units : 0} timezone={timezone} />
-      <button className="button button--primary" type="submit" disabled={sending}>
-        {sending ? "Menyimpan…" : "Simpan penjualan"}
-      </button>
-    </form>
-  );
-}
-
-function MoreTrays({ product }: { product: DayProduct }) {
-  if (product.availableUnits > 0 || product.planClosed) return null;
-  return <p>
-    Masih ada pembeli? <Link className="text-action" to={`/rencana-produksi?produk=${encodeURIComponent(product.code)}`}>Tambah loyang</Link>
-  </p>;
-}
-
-function StockoutEditor({ date, product, onSaved }: SaleEditorProps) {
-  const [quantity, setQuantity] = useState(product.unmetUnits?.toString() ?? "");
-  const { save, sending } = useOperationWrite(date);
-  const confirm = useConfirmAction();
-  const unmetUnits = quantity === "" ? null : Number(quantity);
-  const valid = unmetUnits === null || isOperationCount(unmetUnits);
-
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!valid || sending) return;
-    if (!await confirm({
-      title: `Simpan catatan stok habis ${product.name}?`,
-      description: unmetUnits === null ? "Permintaan tambahan akan dicatat sebagai belum diketahui."
-        : `Catatan akan memuat ${formatNumber(unmetUnits)} roti yang permintaannya belum terpenuhi.`,
-      confirmLabel: "Simpan catatan",
-    })) return;
-    if (await save("stockout", { productCode: product.code, unmetUnits })) {
-      onSaved(`Catatan stok habis ${product.name} tersimpan.`);
-    }
-  }
-
-  return (
-    <form className="operation-editor" onSubmit={submit} aria-busy={sending}>
-      <h2>Catat stok habis</h2>
-      <ProductIdentity product={product} />
-      <QuantityField label="Permintaan yang belum terpenuhi" unit="roti" max={MAX_OPERATION_UNITS} required={false}
-        readOnly={sending} placeholder="Belum diketahui" value={quantity} onChange={(event) => setQuantity(event.target.value)}
-        hint="Isi 0 jika dipastikan semua permintaan terlayani. Biarkan kosong jika jumlahnya belum diketahui." />
-      <div className="notice">
-        <h3>Data permintaan {formatNumber(product.soldUnits + (valid ? unmetUnits ?? 0 : 0))} roti</h3>
-        <p>{unmetUnits === null ? "Penjualan tercatat dipakai sebagai batas bawah karena permintaan tambahan belum diketahui."
-          : `${formatNumber(product.soldUnits)} terjual + ${formatNumber(unmetUnits)} belum terpenuhi.`}</p>
-      </div>
-      <button className="button button--primary" type="submit" disabled={sending}>
-        {sending ? "Menyimpan…" : "Simpan catatan"}
-      </button>
-      <MoreTrays product={product} />
-    </form>
-  );
-}
+import { NoProducts } from "../no-products";
+import { SaleEditor, StockoutEditor } from "./sale-editors";
+import { SaleCorrections } from "./sale-sources";
+import { useOperationDay } from "./use-operation-day";
 
 function Availability({ closed, product: { morningConfirmed, availableUnits } }: { closed: boolean; product: DayProduct }) {
   if (closed) return "Ditutup";
@@ -116,7 +31,7 @@ function StockTable({ day, selectedCode, select }: {
   return (
     <section className="panel" aria-labelledby="sale-stock-title">
       <h2 id="sale-stock-title">Stok siap jual</h2>
-      <SelectionTable titleId="sale-stock-title" nameColumn="Produk" columns={["Tersedia", "Terjual"]} selected={selectedCode} onSelect={select}
+      <SelectionTable titleId="sale-stock-title" columns={["Tersedia", "Terjual"]} selected={selectedCode} onSelect={select}
         rows={day.products.map((product) => productRow(product, [
           <Availability key="available" closed={day.closed} product={product} />, `${formatNumber(product.soldUnits)} roti`,
         ]))} />
@@ -127,18 +42,25 @@ function StockTable({ day, selectedCode, select }: {
 
 type SelectedSaleProps = { day: OperationDay; product: DayProduct; refresh: () => void; timezone: string };
 
+/** Why nothing can be sold yet or any more. */
+function ClosedSale({ dayClosed }: { dayClosed: boolean }) {
+  if (dayClosed) return <p className="notice">Hari sudah ditutup.</p>;
+  return (
+    <div className="notice">
+      <h2>Konfirmasi stok pagi dulu</h2>
+      <p>Penjualan dibuka setelah stok produk diperiksa.</p>
+      <Link to="/stok-pagi">Periksa stok pagi</Link>
+    </div>
+  );
+}
+
 function SelectedSale(props: SelectedSaleProps) {
   const { day, product } = props;
   const panel = useRef<HTMLElement>(null);
+  const open = product.morningConfirmed && !day.closed;
   return (
     <section className="panel" aria-label="Pencatatan penjualan" ref={panel} tabIndex={-1}>
-      {day.closed ? <p className="notice">Hari sudah ditutup.</p> : !product.morningConfirmed ? (
-        <div className="notice">
-          <h2>Konfirmasi stok pagi dulu</h2>
-          <p>Penjualan dibuka setelah stok produk diperiksa.</p>
-          <Link to="/stok-pagi">Periksa stok pagi</Link>
-        </div>
-      ) : <ActiveSale {...props} returnFocus={() => panel.current?.focus()} />}
+      {open ? <ActiveSale {...props} returnFocus={() => panel.current?.focus()} /> : <ClosedSale dayClosed={day.closed} />}
     </section>
   );
 }
@@ -208,17 +130,22 @@ function SalesDay({ day, refresh, timezone }: { day: OperationDay; refresh: () =
   );
 }
 
-export function SalesPage({ onSaved, timezone }: { onSaved: () => void; timezone: string }) {
-  const { data, error, reload } = useOperationDay();
+function SalesContent({ timezone }: { timezone: string }) {
+  const { data: day, error, reload } = useOperationDay();
+  if (day === undefined || (error && !day)) return <PageState error={error} retry={reload} />;
+  if (!day?.products.length) return <NoProducts>Tambahkan produk roti sebelum mencatat penjualan.</NoProducts>;
+  return <>
+    <OutdatedNotice error={error} retry={reload} />
+    <SalesDay key={day.businessDate} day={day} refresh={reload} timezone={timezone} />
+  </>;
+}
+
+export function SalesPage({ timezone }: { timezone: string }) {
   return (
     <>
-      <header className="page-heading">
-        <div><h1>Penjualan hari ini</h1><p>Catat penjualan hingga jumlah stok yang sudah dikonfirmasi layak jual.</p></div>
-        <Link className="button button--outline" to="/roti-kering">Stok dan penjualan olahan</Link>
-      </header>
-      {error || data === undefined ? <PageState error={error} retry={reload} /> : data ? (
-        <SalesDay key={data.businessDate} day={data} refresh={() => { reload(); onSaved(); }} timezone={timezone} />
-      ) : <p className="state-panel">Belum ada hari operasional untuk penjualan.</p>}
+      <PageHeading title="Penjualan hari ini" description="Catat penjualan hingga jumlah stok yang sudah dikonfirmasi layak jual."
+        actions={<Link className="button button--outline" to="/roti-kering">Stok dan penjualan olahan</Link>} />
+      <SalesContent timezone={timezone} />
     </>
   );
 }

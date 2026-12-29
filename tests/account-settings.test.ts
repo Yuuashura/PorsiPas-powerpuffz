@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setTimeout } from "node:timers/promises";
 import type { Pool } from "pg";
 import type { Session } from "../shared/workspace";
 import { hashPassword } from "../server/access/credentials";
@@ -45,6 +46,24 @@ test("a new password ends every other session and keeps this device signed in", 
   await expectStatus(apiClient(base, changed.headers.getSetCookie()[0].split(";")[0]), "/profile", 200);
   await expectStatus(apiClient(base, ""), "/session/login", 401, { identifier: oldEmail, password: currentPassword });
   await expectStatus(apiClient(base, ""), "/session/login", 200, { identifier: oldEmail, password: "kata-sandi-baru" });
+}));
+
+test("a login that overlaps a password change does not open the account with the old password", () => withBakery(async ({ base, pool }) => {
+  const account = { name: "Toko Ganti", email: "ganti@example.test", password: "kata-sandi-lama" };
+  await expectStatus(await signInSuperadmin(pool, base), "/accounts", 201, account);
+  const newHash = await hashPassword("kata-sandi-baru");
+  const change = await pool.connect();
+  try {
+    await change.query("BEGIN");
+    await change.query("UPDATE workspace_accounts SET password_hash = $1 WHERE email = $2", [newHash, account.email]);
+    const login = apiClient(base, "").request("/session/login", { identifier: account.email, password: account.password });
+    const answeredEarly = await Promise.race([login.then(() => true), setTimeout(400, false)]);
+    assert.equal(answeredEarly, false, "the login waits for the change");
+    await change.query("COMMIT");
+    assert.equal((await login).status, 401);
+  } finally {
+    change.release();
+  }
 }));
 
 test("an email changes after the new address is proven and the old one is told", () => withBakery(async ({ api, base, pool, mailbox }) => {

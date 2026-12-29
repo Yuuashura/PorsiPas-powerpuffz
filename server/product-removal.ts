@@ -25,7 +25,7 @@ async function removePreparation(client: PoolClient, product: [bakeryId: string,
 }
 
 /** The foreign keys decide whether a product was used, so a new table that records products is covered as well. */
-export async function removeProduct(pool: Pool, bakeryId: string, code: string) {
+async function removeProduct(pool: Pool, bakeryId: string, code: string) {
   try {
     return await withBakeryTransaction(pool, bakeryId, async (client) => {
       await removePreparation(client, [bakeryId, code]);

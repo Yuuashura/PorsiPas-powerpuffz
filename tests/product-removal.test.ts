@@ -5,10 +5,11 @@ import type { Activity } from "../shared/activity";
 import type { CatalogData } from "../shared/catalog";
 import type { OperationDay } from "../shared/operations";
 import type { Page } from "../shared/paging";
-import { apiClient, expectStatus, planningBakery, signIn, signInSuperadmin, withBakery, type Api } from "./harness";
+import {
+  apiClient, bread, expectStatus, planningBakery, signIn, signInSuperadmin, withBakery, type Api,
+} from "./harness";
 
 const pie = { code: "PIA", name: "Pia", kind: "Manis", variety: "", unitsPerTray: 8, openingUnits: 6, openingCostIdr: 1500, recipe: [{ materialCode: "ADONAN", gramsPerTray: 400 }] };
-const bread = "UNY-CKT";
 const codes = async (api: Api) => (await api.get<CatalogData>("/catalog")).products.map(({ code }) => code);
 const remove = (api: Api, code: string, status: number) => expectStatus(api, `/catalog/${code}`, status, {}, "DELETE");
 

@@ -20,13 +20,13 @@ function parseSignIn({ identifier, password }: { identifier?: unknown; password?
   return name && typeof password === "string" && password.length <= PASSWORD_MAX_LENGTH ? { name, password } : null;
 }
 
-async function openSession(pool: Pool, request: Request, response: Response, { active, bakeryId, email }: Account) {
+async function openSession(pool: Pool, request: Request, response: Response, { active, bakeryId, email, passwordHash }: Account) {
   if (!active) return response.status(403).json({ message: "Akun ini dinonaktifkan. Hubungi admin PorsiPas." });
   if (!bakeryId) return beginSession(pool, request, response, { superadminEmail: email });
   const ban = await signInBan(pool, email, addressGroup(request.ip));
   if (ban) return sendOperationResult(response, { ...describeBan(ban), field: attempts });
   await recordQuietly(pool, request, bakeryId, { kind: "sign-in", summary: "Masuk" });
-  return beginSession(pool, request, response, { bakeryId });
+  return beginSession(pool, request, response, { bakeryId, verifiedHash: passwordHash });
 }
 
 async function answerUnverified(pool: Pool, sendMail: SendMail, response: Response, pending: PendingAccount) {

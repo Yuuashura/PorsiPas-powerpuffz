@@ -6,9 +6,7 @@ import type { OperationDay } from "../shared/operations";
 import type { ProductionDay } from "../shared/production";
 import type { ReportData } from "../shared/reports";
 import type { BakeryProfile } from "../shared/workspace";
-import { apiClient, expectStatus, signInSuperadmin, withBakery, type Api } from "./harness";
-
-const bread = "UNY-CKT";
+import { apiClient, bread, expectStatus, signInSuperadmin, withBakery, type Api } from "./harness";
 
 async function expectReason(api: Api, path: string, status: number, reason: RegExp, body: object, method?: string) {
   const response = await expectStatus(api, path, status, body, method);
@@ -113,6 +111,12 @@ test("text that PostgreSQL cannot store is a refused input, not a database outag
   await expectStatus(api, `${path}/sale-sources/${encodeURIComponent(hidden)}`, 400);
 }, true));
 
+test("a body in an unsupported encoding is refused, not reported as a database outage", () => withBakery(async ({ base }) => {
+  const headers = { "Content-Type": "application/json; charset=latin1" };
+  const response = await fetch(`${base}/session/login`, { method: "POST", headers, body: "{}" });
+  assert.equal(response.status, 415);
+}));
+
 test("a stage whose cost per bread cannot be stored explains the problem and keeps stock unchanged", () => withBakery(async ({ api, pool }) => {
   const { businessDate, products } = await api.get<OperationDay>("/operation-days/current");
   const path = `/operation-days/${businessDate}`;
@@ -144,7 +148,7 @@ test("a day with an extreme waste cost can still be closed and reported", () => 
     })),
   });
   const { report } = await api.get<ReportData>(`/reports/${businessDate}`);
-  assert.equal(report?.wasteCostIdr, 8_000_000_000);
+  assert.equal(report?.day.wasteCostIdr, 8_000_000_000);
 }, true));
 
 test("history refuses future, repeated, implausible and already used dates with the reason", () => withBakery(async ({ api, pool }) => {

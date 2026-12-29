@@ -1,4 +1,4 @@
-import type { GuideContent } from "./guide-content";
+import type { GuideContent } from "../guide/guide-content";
 
 export const shiftGuide: GuideContent = {
   description: "Mode shift · Catat hasil produksi, serahkan stok fisik, dan olah sisa roti.",
@@ -69,7 +69,7 @@ export const shiftGuide: GuideContent = {
       steps: [
         "Hitung roti fisik per jenis dan isi Stok fisik. Seluruh jumlah yang diisi akan masuk antrean roti kering.",
         "Di Pemakaian bahan hari ini, isi total berat yang benar-benar dipakai sepanjang hari dalam gram per bahan. Isi 0 untuk bahan yang tidak dipakai.",
-        "Periksa hitungan, pilih Konfirmasi closing, lalu pilih Konfirmasi tutup hari pada dialog.",
+        "Periksa hitungan, pilih Konfirmasi tutup hari, lalu konfirmasi sekali lagi pada dialog.",
       ],
       result: "Stok bahan berkurang sesuai pemakaian dan laporan harian terbuka. Staf dapat mencatat jumlah bungkus setelah pengolahan selesai.",
     },

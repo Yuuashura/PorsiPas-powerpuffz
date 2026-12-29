@@ -39,7 +39,10 @@ export function recordChanges(pool: Pool): RequestHandler {
 
     async function note() {
       const entry = await finish();
-      if (entry) await recordQuietly(pool, request, bakeryId, { kind: "change", ...entry });
+      if (!entry) return;
+      // Sales, stages and stock counts keep their ids apart, so the same id may appear once in each of them.
+      const operationId = entry.operationId && `${request.method} ${request.path} ${entry.operationId}`;
+      await recordQuietly(pool, request, bakeryId, { kind: "change", ...entry, operationId });
     }
     const answer = response.json.bind(response);
     response.json = (body) => {

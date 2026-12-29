@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { ProcessedBatch, ProcessedStock } from "../../../shared/processed-stock";
-import { MAX_RECORDED_UNIT_COUNT } from "../../../shared/shifts";
+import { MAX_RECORDED_UNIT_COUNT } from "../../../shared/counts";
 import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
 import { SelectField } from "../../components/form-field";
@@ -9,6 +9,7 @@ import { PageHeading } from "../../components/page-heading";
 import { PagedList } from "../../components/paged-list";
 import { PageState } from "../../components/page-state";
 import { QuantityField } from "../../components/quantity-field";
+import { SubmitButton } from "../../components/submit-button";
 import { useApiData } from "../../lib/api";
 import { formatDate, formatNumber } from "../../lib/format";
 import { useJsonAction } from "../../lib/use-json-action";
@@ -21,8 +22,8 @@ function BatchCard({ batch, onSaved }: { batch: ProcessedBatch; onSaved: (messag
     <section className="panel operation-editor">
       <h3>{batch.productName}</h3>
       <p className="muted">{formatDate(batch.businessDate)}</p>
-      <ul className="stock-history">{batch.inputs.map(({ name, units }, index) =>
-        <li key={`${name}-${index}`}><span>{name}</span><strong>{formatNumber(units)} roti</strong></li>)}</ul>
+      <ul className="stock-history">{batch.inputs.map(({ productCode, name, units }) =>
+        <li key={productCode}><span>{name}</span><strong>{formatNumber(units)} roti</strong></li>)}</ul>
       {batch.outputUnits === null ? (
         <form className="operation-editor" onSubmit={async (event) => {
           event.preventDefault();
@@ -37,7 +38,7 @@ function BatchCard({ batch, onSaved }: { batch: ProcessedBatch; onSaved: (messag
           }
         }}>
           <QuantityField label={`Jumlah hasil (${batch.unit})`} name="output" max={MAX_RECORDED_UNIT_COUNT} />
-          <button className="button button--primary" type="submit" disabled={sending}>Konfirmasi hasil</button>
+          <SubmitButton sending={sending}>Konfirmasi hasil</SubmitButton>
         </form>
       ) : <p className="notice notice--success">Hasil dikonfirmasi · {formatNumber(batch.outputUnits)} {batch.unit}</p>}
     </section>
@@ -65,7 +66,7 @@ function ProcessedExitForm({ product, onSaved }: { product: ProcessedStock; onSa
       </SelectField>
       <QuantityField label={`Jumlah keluar (${product.unit})`} name="units" min={1}
         max={Math.min(product.availableUnits, MAX_RECORDED_UNIT_COUNT)} />
-      <button className="button button--primary" type="submit" disabled={sending}>Catat stok keluar</button>
+      <SubmitButton sending={sending}>Catat stok keluar</SubmitButton>
     </form>
   );
 }
@@ -81,7 +82,7 @@ function StockList({ products, onSaved }: { products: ProcessedStock[]; onSaved:
   ));
 }
 
-export function ProcessedStockPage({ onSaved }: { onSaved: () => void }) {
+export function ProcessedStockPage() {
   const [search] = useSearchParams();
   const date = search.get("tanggal");
   const batch = search.get("batch");
@@ -93,7 +94,6 @@ export function ProcessedStockPage({ onSaved }: { onSaved: () => void }) {
     showToast("success", status);
     list.reload();
     reload();
-    onSaved();
   }
 
   return (

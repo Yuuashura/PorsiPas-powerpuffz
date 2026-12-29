@@ -9,6 +9,7 @@ import { LogoutButton } from "../../components/logout-button";
 import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
 import { QuantityField } from "../../components/quantity-field";
+import { SubmitButton } from "../../components/submit-button";
 import { useApiData } from "../../lib/api";
 import { useJsonAction } from "../../lib/use-json-action";
 import { AccountSettings } from "./account-settings";
@@ -59,7 +60,7 @@ function ProfileForm({ profile, onSaved, planning }: { profile: BakeryProfile; o
       {planning && <QuantityField label="Kapasitas oven per hari (loyang)" name="capacity" min={1} max={MAX_DAILY_TRAYS}
         defaultValue={profile.trayCapacity ?? undefined}
         hint="Total loyang yang bisa dipanggang untuk semua produk dalam sehari. Jika oven memuat 4 loyang dan dipakai 3 kali, isi 12." />}
-      <button className="button button--primary" type="submit" disabled={sending}>Simpan profil</button>
+      <SubmitButton sending={sending}>Simpan profil</SubmitButton>
     </form>
   );
 }

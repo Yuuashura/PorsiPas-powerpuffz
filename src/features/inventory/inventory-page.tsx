@@ -4,7 +4,7 @@ import type { MaterialStock } from "../../../shared/inventory";
 import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
 import { PageHeading } from "../../components/page-heading";
-import { PageState } from "../../components/page-state";
+import { OutdatedNotice, PageState } from "../../components/page-state";
 import { useApiData } from "../../lib/api";
 import { notifyMaterialStockChange } from "../../lib/material-stock-change";
 import { useJsonAction } from "../../lib/use-json-action";
@@ -35,7 +35,8 @@ function InventoryWorkspace({ materials, reload, timezone, planning }: {
   const material = materials.find(({ code }) => code === action?.code);
   const close = () => setAction(null);
   function saved(status: string) {
-    close();
+    // The answer can come late, when another form is open already. That one stays.
+    setAction((current) => current === action ? null : current);
     notifyMaterialStockChange();
     showToast("success", status);
     reload();
@@ -72,9 +73,10 @@ export function InventoryPage({ timezone, planning = false }: { timezone: string
     <>
       <PageHeading title="Persediaan bahan baku" description="Catat bahan masuk dari pasar, pemasok, atau gudang. Koreksi stok bila hitungan fisik berbeda."
         actions={<Link className="button button--primary" to="/persediaan/tambah">Tambah bahan baku</Link>} />
-      {error || !materials ? <PageState error={error} retry={reload} /> : (
+      {!materials ? <PageState error={error} retry={reload} /> : <>
+        <OutdatedNotice error={error} retry={reload} />
         <InventoryWorkspace materials={materials} reload={reload} timezone={timezone} planning={planning} />
-      )}
+      </>}
     </>
   );
 }

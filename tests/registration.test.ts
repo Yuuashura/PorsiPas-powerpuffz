@@ -105,19 +105,25 @@ test("registering a foreign address does not reset the guesses at its password",
   await expectStatus(anonymous, "/session/login", 429, { identifier: email, password: "tebakan-salah" });
 }));
 
-test("no code opens the superadmin or a disabled shop, and a taken username is reported", () => withBakery(async ({ base, pool, mailbox }) => {
+test("no code opens the superadmin or a disabled shop, and only their mail says so", () => withBakery(async ({ base, pool, mailbox }) => {
   await signInSuperadmin(pool, base);
   await pool.query("UPDATE workspace_accounts SET disabled_at = now()");
   for (const email of ["bakery@example.test", "superadmin@example.test"]) {
     await requestCode(base, "/registration", { ...visitor, email });
-    assert.match(mailbox.at(-1)!.subject, /sudah terdaftar/);
-    assert.doesNotMatch(mailbox.at(-1)!.text, /\d{6}/);
-    await expectStatus(apiClient(base, ""), "/session/login", 401, { identifier: email, password: visitor.password });
+    await requestCode(base, "/session/login", { identifier: email, password: visitor.password });
   }
-  await pool.query("UPDATE workspace_accounts SET username = 'roti.baru' WHERE email = 'bakery@example.test'");
+  assert.equal(mailbox.length, 4);
+  for (const { subject, text } of mailbox) {
+    assert.match(subject, /sudah terdaftar/);
+    assert.doesNotMatch(text, /\d{6}/);
+  }
+}));
+
+test("a taken username is reported before any mail is sent", () => withBakery(async ({ base, pool, mailbox }) => {
+  await pool.query("UPDATE workspace_accounts SET username = 'roti.baru'");
   const refused = await expectStatus(apiClient(base, ""), "/registration", 409, visitor);
   assert.match((await refused.json()).message, /Username sudah dipakai/);
-  assert.equal(mailbox.length, 2);
+  assert.equal(mailbox.length, 0);
 }));
 
 test("an expired code stays refused and a right code forgets the wrong ones", () => withBakery(async ({ base, pool, mailbox }) => {

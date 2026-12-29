@@ -4,11 +4,11 @@ import { MAX_STOCK_GRAMS } from "../shared/inventory";
 import { assessAdjustment, newAdjustment } from "../src/features/inventory/adjustment-draft";
 import { matchesSearch } from "../src/lib/search";
 import type { ProductInput } from "../shared/catalog";
-import { assessRecipe, planningProductInput } from "../src/features/planning-flow/catalog/product-draft";
+import { assessRecipe, newRecipeLine, planningProductInput } from "../src/features/planning-flow/catalog/product-draft";
 
 const bread: ProductInput = { name: "Roti", code: "ROTI", kind: "Manis", variety: "" };
 const recipe = [{ materialCode: "ADONAN", gramsPerTray: 600 }];
-const draft = { trayYield: "12", recipe };
+const draft = { trayYield: "12", recipe: recipe.map(newRecipeLine) };
 
 test("recipe cost and opening cost distinguish unavailable, cleared and explicit zero", () => {
   const materials = [{ code: "ADONAN", name: "Adonan", costPerKgIdr: 25_000, stockGrams: 1000 }];
@@ -16,7 +16,7 @@ test("recipe cost and opening cost distinguish unavailable, cleared and explicit
   assert.equal(estimate.costPerBreadIdr, 1250);
   assert.equal(assessRecipe({ ...draft, trayYield: "" }, materials).costPerBreadIdr, null);
   assert.equal(assessRecipe({ ...draft, recipe: [] }, materials).missingIngredient, false);
-  assert.equal(assessRecipe({ ...draft, recipe: [{ materialCode: "", gramsPerTray: 1 }] }, materials).missingIngredient, true);
+  assert.equal(assessRecipe({ ...draft, recipe: [newRecipeLine()] }, materials).missingIngredient, true);
   const fields = new FormData();
   fields.set("openingUnits", "3");
   for (const cost of ["1250", "0", ""]) {

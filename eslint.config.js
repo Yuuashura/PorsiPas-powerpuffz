@@ -8,16 +8,18 @@ const keepOut = (...folders) => ({
 });
 
 export default tseslint.config(
-  { ignores: ["dist", "coverage", ".porsipas-db"] },
+  { ignores: ["dist", "coverage"] },
   js.configs.recommended,
   tseslint.configs.recommended,
   { languageOptions: { globals: { ...globals.browser, ...globals.node } } },
+  { files: ["src/**/*.{ts,tsx}"], ...reactHooks.configs.flat.recommended },
+  // Small functions with few branches stay easy to explain.
   {
-    files: ["src/**/*.{ts,tsx}"],
-    plugins: { "react-hooks": reactHooks },
     rules: {
-      "react-hooks/rules-of-hooks": "error",
-      "react-hooks/exhaustive-deps": "warn",
+      complexity: ["error", 10],
+      "max-depth": ["error", 3],
+      "max-lines-per-function": ["error", { max: 50, skipBlankLines: true, skipComments: true }],
+      "no-nested-ternary": "error",
     },
   },
   // Business rules in shared/ know neither the browser nor the server, and the two bakery modes never reach into each other.

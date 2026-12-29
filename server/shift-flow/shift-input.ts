@@ -1,7 +1,7 @@
 import { isCatalogCode } from "../../shared/catalog";
-import { isIntegerInRange, MAX_POSTGRES_INTEGER } from "../../shared/counts";
+import { isIntegerInRange, MAX_POSTGRES_INTEGER, isRecordedUnitCount } from "../../shared/counts";
 import { isStockGrams } from "../../shared/inventory";
-import { isRecordedUnitCount, type MaterialUse, type ShiftStock, type ShiftSubmission } from "../../shared/shifts";
+import type { MaterialUse, ShiftStock, ShiftSubmission } from "../../shared/shifts";
 import { isOperationId } from "../http";
 
 export function isShiftNumberParameter(value: string) {

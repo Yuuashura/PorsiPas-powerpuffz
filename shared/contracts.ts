@@ -6,7 +6,7 @@ export type Product = {
   kind: "Manis" | "Gurih" | "Olahan";
   variety: string;
   photoIndex: number | null;
-  photoData?: string | null;
+  photoUrl?: string | null;
 };
 
 export type PlannedProduct = Product & {
@@ -17,7 +17,6 @@ export type PlannedProduct = Product & {
 };
 
 export type DashboardData = {
-  bakeryName: string;
   businessDate: string | null;
   products: PlannedProduct[];
   processedProducts: ProcessedStock[];

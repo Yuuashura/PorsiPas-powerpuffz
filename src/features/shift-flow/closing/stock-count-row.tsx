@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { getCarriedStockUnits, MAX_RECORDED_UNIT_COUNT, type ProductionProduct } from "../../../../shared/shifts";
+import { MAX_RECORDED_UNIT_COUNT } from "../../../../shared/counts";
+import { getCarriedStockUnits, type ShiftProduct } from "../../../../shared/shifts";
 import { ProductIdentity } from "../../../components/product-identity";
 import { QuantityField } from "../../../components/quantity-field";
 import { formatNumber } from "../../../lib/format";
@@ -8,7 +9,7 @@ export function stockCountFieldNames(productCode: string) {
   return { physical: `stock-${productCode}`, drying: `dry-${productCode}` };
 }
 
-export function StockCountRow({ item, isDayClosing }: { item: ProductionProduct; isDayClosing: boolean }) {
+export function StockCountRow({ item, isDayClosing }: { item: ShiftProduct; isDayClosing: boolean }) {
   const { product, latestStock } = item;
   const fieldNames = stockCountFieldNames(product.code);
   const [physicalUnitsInput, setPhysicalUnitsInput] = useState("");

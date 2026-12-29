@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import type { BakeryAccount } from "../../../shared/accounts";
-import { bakeryNameProblem, emailProblem } from "../../../shared/field-rules";
+import { bakeryNameProblem } from "../../../shared/field-rules";
 import { ActionConfirmationProvider } from "../../components/action-confirmation";
 import { ToastViewport, useToast } from "../../components/action-toast";
 import { BrandMark } from "../../components/brand-mark";
@@ -9,8 +9,10 @@ import { LogoutButton } from "../../components/logout-button";
 import { PageHeading } from "../../components/page-heading";
 import { PagedList } from "../../components/paged-list";
 import { SearchField, useSearchText } from "../../components/search-field";
+import { SubmitButton } from "../../components/submit-button";
 import { useJsonAction } from "../../lib/use-json-action";
 import { usePages, type Pages } from "../../lib/use-pages";
+import { EmailField } from "../access/account-fields";
 import { AccountRow } from "./account-row";
 import { NewPasswordField } from "./new-password-field";
 import "./superadmin.css";
@@ -30,11 +32,9 @@ function RegisterBakeryForm({ onRegistered }: { onRegistered: () => void }) {
     }}>
       <h2>Daftarkan bakery</h2>
       <TextField label="Nama bakery" name="name" required rule={bakeryNameProblem} maxLength={100} autoComplete="off" />
-      <TextField label="Email bakery" name="email" type="email" required rule={emailProblem} maxLength={254} autoComplete="off" />
+      <EmailField label="Email bakery" autoComplete="off" />
       <NewPasswordField label="Kata sandi awal" />
-      <button className="button button--primary" type="submit" disabled={sending}>
-        {sending ? "Mendaftarkan…" : "Daftarkan bakery"}
-      </button>
+      <SubmitButton sending={sending} busyLabel="Mendaftarkan…">Daftarkan bakery</SubmitButton>
     </form>
   );
 }

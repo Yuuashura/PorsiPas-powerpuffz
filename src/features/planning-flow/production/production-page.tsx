@@ -4,9 +4,11 @@ import { traysLeft } from "../../../../shared/planning";
 import { productionBalance, type ProductionDay, type ProductionProduct } from "../../../../shared/production";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
+import { PageHeading } from "../../../components/page-heading";
 import { OutdatedNotice, PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
 import { formatNumber } from "../../../lib/format";
+import { NoProducts } from "../no-products";
 import { useOperationWrite } from "../operations/use-operation-day";
 import { BakingTarget, TargetTable } from "./baking-target";
 import { StageForm } from "./stage-form";
@@ -90,6 +92,23 @@ function ProductionEditor({ day, product, onSaved }: EditorProps) {
   );
 }
 
+function StageHistory({ day: { stages, products } }: { day: ProductionDay }) {
+  if (!stages.length) return null;
+  return (
+    <section className="panel" aria-labelledby="stage-history-title">
+      <h2 id="stage-history-title">Tahap terkonfirmasi</h2>
+      <ul className="stock-history">
+        {stages.map(({ id, productCode, trays, units }) => (
+          <li key={id}>
+            <strong>{products.find(({ code }) => code === productCode)?.name}</strong>
+            <span>{formatNumber(trays)} loyang · {formatNumber(units)} roti jadi</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function ProductionWorkspace({ day, refresh, productCode }: { day: ProductionDay; refresh: () => void; productCode: string | null }) {
   const [selectedCode, setSelectedCode] = useState(productCode
     ?? day.products.find((product) => traysLeft(day, product) > 0)?.code ?? day.products[0].code);
@@ -103,19 +122,7 @@ function ProductionWorkspace({ day, refresh, productCode }: { day: ProductionDay
         <TargetTable day={day} selected={product} onSelect={setSelectedCode} />
         <ProductionEditor key={product.code} day={day} product={product} onSaved={(status) => { showToast("success", status); refresh(); }} />
       </div>
-      {day.stages.length > 0 && (
-        <section className="panel" aria-labelledby="stage-history-title">
-          <h2 id="stage-history-title">Tahap terkonfirmasi</h2>
-          <ul className="stage-history">
-            {day.stages.map((stage) => (
-              <li key={stage.id}>
-                <strong>{day.products.find(({ code }) => code === stage.productCode)?.name}</strong>
-                <span>{formatNumber(stage.trays)} loyang · {formatNumber(stage.units)} roti jadi</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <StageHistory day={day} />
       <div className="closing-footer operation-footer">
         <Link className="button button--outline" to="/tutup-hari">Tutup hari</Link>
         <Link className="button button--primary" to="/penjualan">Buka penjualan</Link>
@@ -124,19 +131,18 @@ function ProductionWorkspace({ day, refresh, productCode }: { day: ProductionDay
   );
 }
 
-export function ProductionPage({ onSaved }: { onSaved: () => void }) {
+export function ProductionPage() {
   const { data, error, reload } = useProductionDay();
   const [search] = useSearchParams();
   const code = search.get("produk");
   return (
     <>
-      <header className="page-heading"><div><h1>Produksi hari ini</h1>
-        <p>Lihat sisa loyang, lalu catat roti yang jadi setelah dipanggang. Roti yang dikonfirmasi langsung siap dijual.</p>
-      </div></header>
+      <PageHeading title="Produksi hari ini"
+        description="Lihat sisa loyang, lalu catat roti yang jadi setelah dipanggang. Roti yang dikonfirmasi langsung siap dijual." />
       {data === undefined ? <PageState error={error} retry={reload} /> : <OutdatedNotice error={error} retry={reload} />}
+      {data === null && <NoProducts>Tambahkan produk roti sebelum mencatat produksi.</NoProducts>}
       {data && <ProductionWorkspace key={`${data.businessDate}-${code}`} productCode={code} day={data}
-        refresh={() => { reload(); onSaved(); }} />}
-      {data === null && <p className="state-panel">Belum ada hari operasional untuk produksi.</p>}
+        refresh={reload} />}
     </>
   );
 }

@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "react-router-dom";
+import { FormDialog } from "./form-dialog";
 
 type Confirmation = { title: string; description: string; confirmLabel: string; destructive?: boolean };
 type ConfirmAction = (confirmation: Confirmation) => Promise<boolean>;
@@ -11,56 +12,39 @@ export function useConfirmAction() {
   return confirm;
 }
 
+/** Lets any form in the workspace ask before it changes something. The answer is true only when the confirm button was pressed. */
 export function ActionConfirmationProvider({ children }: { children: ReactNode }) {
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
   const pending = useRef<((accepted: boolean) => void) | null>(null);
   const { key: locationKey } = useLocation();
-  const labelId = useId();
-  const descriptionId = useId();
 
-  function confirm(options: Confirmation) {
-    if (pending.current) return Promise.resolve(false);
-    return new Promise<boolean>((resolve) => {
-      pending.current = resolve;
-      setConfirmation(options);
-    });
-  }
-
-  useLayoutEffect(() => {
-    if (!confirmation || !dialog.current) return;
-    dialog.current.returnValue = "";
-    dialog.current.showModal();
-  }, [confirmation]);
-
-  useLayoutEffect(() => {
-    dialog.current?.close("cancel");
-  }, [locationKey]);
-
-  useEffect(() => () => {
-    pending.current?.(false);
+  const answer = useCallback((accepted: boolean) => {
+    pending.current?.(accepted);
     pending.current = null;
+    setConfirmation(null);
   }, []);
 
+  const confirm = useCallback((question: Confirmation) => {
+    if (pending.current) return Promise.resolve(false);
+    setConfirmation(question);
+    return new Promise<boolean>((resolve) => { pending.current = resolve; });
+  }, []);
+
+  // Leaving the page counts as no, so a question never outlives the form that asked it.
+  useEffect(() => () => answer(false), [answer, locationKey]);
+
   return (
-    <ConfirmationContext.Provider value={confirm}>
+    <ConfirmationContext value={confirm}>
       {children}
-      <dialog ref={dialog} className="action-dialog panel" aria-labelledby={labelId} aria-describedby={descriptionId}
-        onClose={(event) => {
-          pending.current?.(event.currentTarget.returnValue === "confirm");
-          pending.current = null;
-          setConfirmation(null);
-        }}>
-        {confirmation && <>
-          <h2 id={labelId}>{confirmation.title}</h2>
-          <p id={descriptionId}>{confirmation.description}</p>
-          <form method="dialog" className="action-dialog__buttons">
-            <button className="button button--outline" type="submit" value="cancel">Batal</button>
-            <button className={`button ${confirmation.destructive ? "button--danger" : "button--primary"}`}
-              type="submit" value="confirm">{confirmation.confirmLabel}</button>
-          </form>
-        </>}
-      </dialog>
-    </ConfirmationContext.Provider>
+      {confirmation && (
+        <FormDialog title={confirmation.title} intro={confirmation.description} onClose={() => answer(false)}>
+          <div className="action-dialog__buttons">
+            <button className="button button--outline" type="button" onClick={() => answer(false)}>Batal</button>
+            <button className={`button ${confirmation.destructive ? "button--danger" : "button--primary"}`} type="button"
+              onClick={() => answer(true)}>{confirmation.confirmLabel}</button>
+          </div>
+        </FormDialog>
+      )}
+    </ConfirmationContext>
   );
 }

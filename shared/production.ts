@@ -1,5 +1,6 @@
-import { isOperationCount, type DayProduct } from "./operations";
-import type { MaterialStock } from "./inventory";
+import { isRecordedUnitCount } from "./counts";
+import { materialCostIdr, type MaterialStock } from "./inventory";
+import type { DayProduct } from "./operations";
 
 export const MAX_PLANNED_TRAYS = 1_000;
 
@@ -25,7 +26,7 @@ export type ProductionDay = {
   closed: boolean;
   trayCapacity: number | null;
   products: ProductionProduct[];
-  stages: { id: string; productCode: string; trays: number; units: number; confirmedAt: string }[];
+  stages: { id: string; productCode: string; trays: number; units: number }[];
 };
 
 type MaterialAmounts = Record<string, number>;
@@ -43,12 +44,8 @@ export function productionBalance(plan: ProductionPlan, unitsPerTray: number, pr
 }
 
 function estimateStageCost(materials: RecipeMaterial[], usage: MaterialAmounts) {
-  let cost = 0;
-  for (const { code, costPerKgIdr } of materials) {
-    if (costPerKgIdr == null) return null;
-    cost += usage[code] * costPerKgIdr / 1_000;
-  }
-  return Math.round(cost);
+  const costIdr = materialCostIdr(materials.map(({ code, costPerKgIdr }) => ({ grams: usage[code], costPerKgIdr })));
+  return costIdr === null ? null : Math.round(costIdr);
 }
 
 export function costPerBreadIdr(costIdr: number, units: number) {
@@ -61,7 +58,7 @@ export function assessStageUsage(materials: RecipeMaterial[], usage: MaterialAmo
   const amounts = Object.values(usage);
   const complete = materials.length === amounts.length
     && materials.every(({ code }) => Object.hasOwn(usage, code))
-    && amounts.every(isOperationCount) && amounts.some(grams => grams > 0);
+    && amounts.every(isRecordedUnitCount) && amounts.some(grams => grams > 0);
   const shortages = materials.filter(({ code, stockGrams }) => usage[code] > stockGrams)
     .map(({ code, name, stockGrams }) => ({ code, name, missingGrams: usage[code] - stockGrams }));
   return { complete, shortages, costIdr: complete ? estimateStageCost(materials, usage) : null };

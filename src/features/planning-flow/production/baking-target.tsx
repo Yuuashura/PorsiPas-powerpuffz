@@ -56,7 +56,7 @@ export function TargetTable({ day, selected, onSelect }: {
   return (
     <section className="panel" aria-labelledby="production-products-title">
       <h2 id="production-products-title">Target per produk</h2>
-      <SelectionTable titleId="production-products-title" nameColumn="Produk" columns={["Sisa loyang", "Rencana", "Jadi"]}
+      <SelectionTable titleId="production-products-title" columns={["Sisa loyang", "Rencana", "Jadi"]}
         selected={selected.code} onSelect={onSelect}
         rows={day.products.map((product) => productRow(product, [
           <TraysCell key="trays" day={day} product={product} />,

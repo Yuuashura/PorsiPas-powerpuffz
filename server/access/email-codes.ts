@@ -1,15 +1,16 @@
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
-import type { PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { EMAIL_CODE_LENGTH, EMAIL_CODE_MINUTES, formatWait, RESEND_SECONDS } from "../../shared/accounts";
 import { emailCodeProblem } from "../../shared/field-rules";
 import {
   bannedSeconds, codeEntryLimit, countFailure, describeBan, forgetCodeFailures, lockAddress, readCodeFailures, saveCodeFailures, type CodeRefusal,
 } from "./code-failures";
+import type { Mail, SendMail } from "../mailer";
 import { sha256 } from "./credentials";
 
 const maxCodesPerHour = 5;
 
-export type CodePurpose = "registration" | "password-reset" | "email-change";
+type CodePurpose = "registration" | "password-reset" | "email-change";
 export type IssuedCode = { token: string; code: string };
 export type CodeAnswer = { token: string; code: string };
 
@@ -65,6 +66,18 @@ export async function issueCode(
     [sha256(issued.token), purpose, email, hashCode(issued), EMAIL_CODE_MINUTES],
   );
   return issued;
+}
+
+/** Sends the mail with a code. An undelivered code must not make the visitor wait before trying again. */
+export async function deliverCode(pool: Pool, sendMail: SendMail, token: string, mail: Mail) {
+  try {
+    await sendMail(mail);
+  } catch (error) {
+    console.error("PorsiPas email:", error);
+    await pool.query("DELETE FROM email_codes WHERE token_hash = $1", [sha256(token)]);
+    return { status: 502, message: "Kode belum bisa dikirim ke email itu. Periksa alamatnya atau coba lagi nanti." };
+  }
+  return { status: 202, token };
 }
 
 type StoredCode = { email: string; codeHash: string; live: boolean };

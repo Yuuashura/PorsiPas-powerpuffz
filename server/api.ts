@@ -10,6 +10,7 @@ import { countSignInFailures } from "./access/sign-in-failures";
 import { mountActivityLog } from "./activity/activity-log";
 import { recordChanges } from "./activity/change-log";
 import { mountBakeryProfile } from "./bakery-profile";
+import { mountProductPhotos } from "./catalog";
 import { handleApiError } from "./http";
 import { mountInventoryRoutes } from "./inventory-routes";
 import type { SendMail } from "./mailer";
@@ -17,8 +18,11 @@ import { mountPlanningFlow } from "./planning-flow/routes";
 import { mountProductRemoval } from "./product-removal";
 import { mountShiftFlow } from "./shift-flow/routes";
 
+/** The activity history finds a route by its exact address, so another spelling of that address must not reach the route. */
+const exactRouter = () => express.Router({ caseSensitive: true, strict: true });
+
 export function createApi(pool: Pool, sendMail: SendMail) {
-  const api = express.Router();
+  const api = exactRouter();
   const signInFailures = countSignInFailures();
   api.use("/catalog", express.json({ limit: "800kb" }));
   api.use(express.json({ limit: "64kb" }));
@@ -36,9 +40,10 @@ export function createApi(pool: Pool, sendMail: SendMail) {
   mountBakeryProfile(api, pool);
   mountInventoryRoutes(api, pool);
   mountProductRemoval(api, pool);
+  mountProductPhotos(api, pool);
 
-  const planning = express.Router();
-  const shift = express.Router();
+  const planning = exactRouter();
+  const shift = exactRouter();
   mountPlanningFlow(planning, pool);
   mountShiftFlow(shift, pool);
   api.use((request, response, next) => (operationMode(response) === "planning" ? planning : shift)(request, response, next));

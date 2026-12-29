@@ -1,14 +1,14 @@
-import { catalogCode } from "./catalog";
+import { isCatalogCode } from "./catalog";
 import type { Product } from "./contracts";
 import { fifoCostIdr, type BreadLot } from "./bread-stock";
 import type { ProcessedStock } from "./processed-stock";
-import { isRecordedUnitCount } from "./shifts";
+import { isRecordedUnitCount } from "./counts";
 
 export const closingActions = [
   { key: "stored", label: "Simpan", summary: "Simpan untuk besok" },
   { key: "processed", label: "Olah", summary: "Masuk olahan" },
   { key: "redirected", label: "Alihkan", summary: "Donasi, promo, atau konsumsi internal" },
-  { key: "discarded", label: "Dibuang", summary: "Dibuang" },
+  { key: "discarded", label: "Buang", summary: "Dibuang" },
 ] as const;
 
 type ClosingAction = (typeof closingActions)[number]["key"];
@@ -31,7 +31,8 @@ export type ClosingItem = {
 export type ClosingData = {
   businessDate: string;
   closed: boolean;
-  wasteCostIdr?: number | null;
+  /** Stored when the day closed. Null while the day is open, or when part of the cost was unknown. */
+  wasteCostIdr: number | null;
   items: ClosingItem[];
   targets: ProcessedStock[];
   materialUsage: { code: string; name: string; grams: number }[];
@@ -62,7 +63,7 @@ function estimateDiscardedCost({ lots, unitCostIdr }: ClosingItem, discardedUnit
 // Null means no processing. Undefined rejects a missing or malformed destination before any write.
 export function processingTargetCode(processedUnits: number, targetCode: unknown): string | null | undefined {
   if (processedUnits === 0) return null;
-  return typeof targetCode === "string" && catalogCode.test(targetCode) ? targetCode : undefined;
+  return isCatalogCode(targetCode) ? targetCode : undefined;
 }
 
 export function evaluateClosingItem(item: ClosingItem, choice: ClosingChoice, targets: ProcessedStock[]) {
