@@ -1,12 +1,22 @@
 import { Pool, type PoolClient } from "pg";
 
+/** Supabase also accepts unencrypted connections, so this asks for encryption when the address does not choose. */
+export function needsEncryption(connectionString: string) {
+  const { hostname, searchParams } = new URL(connectionString);
+  return /\.supabase\.(co|com)$/.test(hostname) && !searchParams.has("sslmode");
+}
+
 export function connectDatabase() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error("Isi DATABASE_URL di .env sebelum menjalankan PorsiPas.");
   }
 
-  return new Pool({ connectionString, connectionTimeoutMillis: 3000 });
+  // The limit also covers waiting for a free connection. A hosted database is far away, so a busy moment takes longer than on a laptop.
+  const pool = new Pool({ connectionString, connectionTimeoutMillis: 15_000, ssl: needsEncryption(connectionString) ? { rejectUnauthorized: false } : undefined });
+  // A host may close a connection that waits in the pool. The pool opens a new one, but without a listener Node would stop the server.
+  pool.on("error", (error) => console.error("PorsiPas database:", error.message));
+  return pool;
 }
 
 export async function withTransaction<T>(pool: Pool, run: (client: PoolClient) => Promise<T>) {

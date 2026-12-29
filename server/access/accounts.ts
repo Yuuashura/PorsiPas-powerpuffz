@@ -1,12 +1,14 @@
 import { Router, type Request, type RequestHandler, type Response } from "express";
 import type { Pool } from "pg";
+import type { BakeryAccount } from "../../shared/accounts";
 import { bakeryNameProblem, newPasswordProblem } from "../../shared/field-rules";
 import { recordQuietly } from "../activity/activity-log";
 import { bakeryName } from "../bakery-profile";
 import { withTransaction } from "../database";
 import { refuse, sendOperationResult } from "../http";
+import { sendPage } from "../paging";
 import {
-  changePassword, describeDuplicate, emailTaken, findAccount, insertAccount, listAccounts, setAccountActive,
+  accountsQuery, changePassword, describeDuplicate, emailTaken, findAccount, insertAccount, setAccountActive,
 } from "./account-store";
 import { hashPassword, isNewPassword, parseNewCredentials, type Credentials } from "./credentials";
 import { currentSession } from "./sessions";
@@ -38,7 +40,11 @@ export function mountAccounts(api: Router, pool: Pool) {
   }
 
   accounts.use(requireSuperadmin);
-  accounts.get("/", async (_request, response) => { response.json(await listAccounts(pool)); });
+  accounts.get("/", async (request, response) => {
+    const { search = "" } = request.query;
+    if (typeof search !== "string") return refuse(response, "Kata pencarian tidak valid.");
+    return sendPage<BakeryAccount>(request, response, pool, accountsQuery, [search.trim()]);
+  });
   accounts.post("/", async (request, response) => {
     const name = bakeryName(request.body?.name);
     if (!name) return refuse(response, bakeryNameProblem(request.body?.name));

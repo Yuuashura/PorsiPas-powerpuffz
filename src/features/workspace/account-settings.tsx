@@ -87,9 +87,9 @@ function EmailCodeStep({ request, onRequestChange, onConfirmed }: {
 function EmailSetting({ email, onChanged }: { email: string; onChanged: () => void }) {
   const showToast = useToast();
   const navigate = useNavigate();
-  const { pathname, state } = useLocation();
+  const { pathname, search, state } = useLocation();
   const request = readCodeRequest(state);
-  const keep = (next: CodeRequest | null) => navigate(pathname, { replace: true, state: next });
+  const keep = (next: CodeRequest | null) => navigate({ pathname, search }, { replace: true, state: next });
   return (
     <AccountSetting label="Email" value={email} open={request !== null}>
       {(close) => request ? (

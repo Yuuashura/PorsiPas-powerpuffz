@@ -31,7 +31,6 @@ export function attemptCounter(limit: number) {
       attempts.set(key, { used: used + 1, freeAt });
     },
     clear(key: string) { attempts.delete(key); },
-    left: (key: string) => Math.max(0, limit - (attempts.get(key)?.used ?? 0)),
     /** Seconds until the key may try again, or 0 when it still has attempts left. */
     waitSeconds(key: string) {
       const current = attempts.get(key);

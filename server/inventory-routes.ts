@@ -2,16 +2,17 @@ import type { Router } from "express";
 import type { Pool } from "pg";
 import { isCatalogCode, normalizeCatalogCode } from "../shared/catalog";
 import { catalogCodeProblem, materialNameProblem, stockNoteProblem } from "../shared/field-rules";
-import { buildStockAdjustment, isCostIdr, isStockGrams, MAX_COST_IDR } from "../shared/inventory";
+import { buildStockAdjustment, isCostIdr, isStockGrams, MAX_COST_IDR, type StockMovement } from "../shared/inventory";
 import { isOperationId, refuse, sendOperationResult, trimText } from "./http";
-import { adjustMaterialStock, readInventory, readMaterials, registerMaterial } from "./inventory";
+import { adjustMaterialStock, movementsQuery, readMaterials, registerMaterial } from "./inventory";
+import { sendPage } from "./paging";
 import { operationMode, workspaceId } from "./access/sessions";
 
 const invalidPrice = `Isi harga per kg dengan bilangan bulat 0 sampai ${MAX_COST_IDR.toLocaleString("id-ID")} rupiah.`;
 
 export function mountInventoryRoutes(api: Router, pool: Pool) {
-  api.get("/inventory", async (_request, response) => {
-    response.json(await readInventory(pool, workspaceId(response)));
+  api.get("/inventory/movements", async (request, response) => {
+    await sendPage<StockMovement>(request, response, pool, movementsQuery, [workspaceId(response)]);
   });
 
   api.get("/inventory/materials", async (_request, response) => {

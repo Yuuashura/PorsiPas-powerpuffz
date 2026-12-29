@@ -20,22 +20,22 @@ export async function prepareDrying(
   );
 }
 
-export async function readDrying(pool: Pool, bakeryId: string, date?: string) {
-  const { rows } = await pool.query<DryingBatch>(
-    `SELECT b.id, b.business_date::text AS "businessDate", b.source_shift AS "sourceShift",
-            b.output_packages AS "outputPackages", b.output_pieces AS "outputPieces",
-            jsonb_agg(jsonb_build_object('productCode', p.code, 'name', p.name, 'units', i.input_units)
-                      ORDER BY p.name, p.code) AS inputs
-     FROM drying_batches b
-       JOIN drying_inputs i ON (i.bakery_id, i.batch_id) = (b.bakery_id, b.id)
-       JOIN products p ON (p.bakery_id, p.code) = (i.bakery_id, i.product_code)
-     WHERE b.bakery_id = $1 AND ($2::date IS NULL OR b.business_date = $2)
-     GROUP BY b.bakery_id, b.id
-     ORDER BY (b.source_shift IS NOT NULL AND b.output_packages IS NULL) DESC,
-              b.business_date DESC, b.source_shift DESC NULLS LAST, b.id`,
-    [bakeryId, date ?? null],
-  );
-  return rows;
+/** Batches that still wait for a result come first. A date narrows the list. */
+export const dryingQuery = `
+  SELECT b.id, b.business_date::text AS "businessDate", b.source_shift AS "sourceShift",
+         b.output_packages AS "outputPackages", b.output_pieces AS "outputPieces",
+         jsonb_agg(jsonb_build_object('productCode', p.code, 'name', p.name, 'units', i.input_units)
+                   ORDER BY p.name, p.code) AS inputs
+  FROM drying_batches b
+    JOIN drying_inputs i ON (i.bakery_id, i.batch_id) = (b.bakery_id, b.id)
+    JOIN products p ON (p.bakery_id, p.code) = (i.bakery_id, i.product_code)
+  WHERE b.bakery_id = $1 AND ($2::date IS NULL OR b.business_date = $2)
+  GROUP BY b.bakery_id, b.id
+  ORDER BY (b.source_shift IS NOT NULL AND b.output_packages IS NULL) DESC,
+           b.business_date DESC, b.source_shift DESC NULLS LAST, b.id`;
+
+export async function readDrying(pool: Pool, bakeryId: string, date: string) {
+  return (await pool.query<DryingBatch>(dryingQuery, [bakeryId, date])).rows;
 }
 
 export async function confirmDrying(pool: Pool, bakeryId: string, id: string, packages: number) {

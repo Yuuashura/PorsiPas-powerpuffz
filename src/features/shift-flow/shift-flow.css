@@ -8,11 +8,6 @@
 }
 .nav-icon--drying { border: 2px solid; border-radius: 3px; }
 .nav-icon--drying::after { display: block; width: 5px; height: 2px; margin: 4px auto; background: currentColor; content: ""; }
-.nav-icon--guide {
-  border: 2px solid;
-  border-radius: 2px;
-  background: linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat;
-}
 .nav-icon--closing { border: 2px solid; border-radius: 3px; }
 .nav-icon--closing::after { display: block; width: 6px; height: 4px; margin: 3px auto; border-bottom: 2px solid; border-left: 2px solid; transform: rotate(-45deg); content: ""; }
 .nav-icon--production {

@@ -35,15 +35,16 @@ async function answerUnverified(pool: Pool, sendMail: SendMail, response: Respon
 }
 
 export function mountSignIn(api: Router, pool: Pool, sendMail: SendMail, failures: SignInFailures) {
-  function refusePassword(request: Request, response: Response, name: string) {
+  function refusePassword(request: Request, response: Response, name: string, account?: Account) {
+    if (account?.bakeryId) void recordQuietly(pool, request, account.bakeryId, { kind: "sign-in", summary: "Percobaan masuk gagal, kata sandi salah" });
     const wait = failures.waitSeconds(request, name);
     if (wait) return refuseUntil(response, wait, attempts);
-    return response.status(401)
-      .json({ message: `Email, username, atau kata sandi tidak sesuai. Sisa ${failures.left(request, name)} percobaan.` });
+    return response.status(401).json({ message: "Email, username, atau kata sandi tidak sesuai." });
   }
 
   api.get("/session", async (request, response) => { response.json(await readSession(pool, request)); });
-  api.post("/session/login", limitRequests(30, attempts), async (request, response) => {
+  // Higher than the limit per account, so guesses at one account do not stop the others on the same network.
+  api.post("/session/login", limitRequests(100, attempts), async (request, response) => {
     const submitted = parseSignIn(request.body ?? {});
     if (!submitted) return refuse(response, "Isi email atau username dan kata sandi yang valid.");
     const { name, password } = submitted;
@@ -59,11 +60,11 @@ export function mountSignIn(api: Router, pool: Pool, sendMail: SendMail, failure
     }
     const unverified = await findUnverified(pool, name, password);
     if (unverified) {
-      failures.clear(request, name);
+      // Anyone can register a foreign address, so this must not reset the guesses at the account behind it.
+      if (!account) failures.clear(request, name);
       return answerUnverified(pool, sendMail, response, unverified);
     }
-    if (account?.bakeryId) void recordQuietly(pool, request, account.bakeryId, { kind: "sign-in", summary: "Percobaan masuk gagal, kata sandi salah" });
-    return refusePassword(request, response, name);
+    return refusePassword(request, response, name, account);
   });
   api.post("/session/logout", (request, response) => endSession(pool, request, response));
 }

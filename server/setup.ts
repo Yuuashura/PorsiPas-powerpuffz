@@ -1,14 +1,12 @@
-import { readFile } from "node:fs/promises";
 import { saveSuperadmin } from "./access/superadmin";
 import { connectDatabase } from "./database";
+import { prepareDatabase } from "./prepare-database";
 
 const pool = connectDatabase();
-const schema = await readFile(new URL("../db/schema.sql", import.meta.url), "utf8");
 const { SUPERADMIN_EMAIL: email, SUPERADMIN_PASSWORD: password } = process.env;
 
 try {
-  await pool.query(`BEGIN; ${schema} COMMIT;`);
-  console.log("Struktur database PorsiPas siap.");
+  console.log(await prepareDatabase(pool, true));
   if (email || password) {
     await saveSuperadmin(pool, { email, password });
     console.log("Akun superadmin siap.");

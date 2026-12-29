@@ -1,13 +1,15 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import type { InventoryData, MaterialStock, StockMovement } from "../../../shared/inventory";
+import type { MaterialStock, StockMovement } from "../../../shared/inventory";
 import { useToast } from "../../components/action-toast";
 import { PageHeading } from "../../components/page-heading";
+import { PagedList } from "../../components/paged-list";
 import { PageState } from "../../components/page-state";
 import { SelectionTable } from "../../components/selection-table";
 import { useApiData } from "../../lib/api";
 import { formatLocalTime, formatMoney, formatNumber } from "../../lib/format";
 import { notifyMaterialStockChange } from "../../lib/material-stock-change";
+import { usePages, type Pages } from "../../lib/use-pages";
 import { StockAdjustmentForm } from "./stock-adjustment-form";
 import { MaterialPriceForm } from "./material-setup";
 
@@ -37,12 +39,12 @@ const movementLabels: Record<StockMovement["kind"], string> = {
   usage: "Pemakaian harian",
 };
 
-function AdjustmentHistory({ movements, timezone }: { movements: StockMovement[]; timezone: string }) {
+function AdjustmentHistory({ list, timezone }: { list: Pages<StockMovement>; timezone: string }) {
   return (
     <section className="panel" aria-labelledby="stock-history-title">
       <h2 id="stock-history-title">Riwayat mutasi bahan</h2>
-      {movements.length ? (
-        <ul className="stock-history">
+      <PagedList list={list} label="riwayat mutasi bahan" empty={<p className="muted section-note">Belum ada mutasi bahan.</p>}>
+        {(movements) => <ul className="stock-history">
           {movements.map((movement) => (
             <li key={movement.id}>
               <div>
@@ -55,32 +57,34 @@ function AdjustmentHistory({ movements, timezone }: { movements: StockMovement[]
               <span>{formatNumber(movement.beforeGrams)} → {formatNumber(movement.afterGrams)} g</span>
             </li>
           ))}
-        </ul>
-      ) : <p className="muted section-note">Belum ada mutasi bahan.</p>}
+        </ul>}
+      </PagedList>
     </section>
   );
 }
 
-function InventoryWorkspace({ data, reload, timezone, planning }: {
-  data: InventoryData; reload: () => void; timezone: string; planning: boolean;
+function InventoryWorkspace({ materials, reload, timezone, planning }: {
+  materials: MaterialStock[]; reload: () => void; timezone: string; planning: boolean;
 }) {
-  const [selected, setSelected] = useState(data.materials[0]?.code ?? "");
+  const [selected, setSelected] = useState(materials[0]?.code ?? "");
   const showToast = useToast();
-  const material = data.materials.find(({ code }) => code === selected) ?? data.materials[0];
+  const history = usePages<StockMovement>("/api/inventory/movements");
+  const material = materials.find(({ code }) => code === selected) ?? materials[0];
   function saved(status: string) {
     notifyMaterialStockChange();
     showToast("success", status);
     reload();
+    history.reload();
   }
   return (
     <div className="operation-flow">
       <div className="two-column-layout">
-        {material ? <MaterialList materials={data.materials} selected={material.code} choose={setSelected} planning={planning} />
+        {material ? <MaterialList materials={materials} selected={material.code} choose={setSelected} planning={planning} />
           : <p className="state-panel">Belum ada bahan baku di persediaan.</p>}
         {material && <StockAdjustmentForm key={material.code} material={material} reload={reload} onSaved={saved} />}
       </div>
       {planning && material && <MaterialPriceForm key={material.code} material={material} onSaved={saved} />}
-      <AdjustmentHistory movements={data.movements} timezone={timezone} />
+      <AdjustmentHistory list={history} timezone={timezone} />
       <div className="closing-footer operation-footer">
         <Link className="button button--outline" to="/produk">Lihat katalog</Link>
         <Link className="button button--primary" to={planning ? "/rencana-produksi" : "/laporan"}>
@@ -92,13 +96,13 @@ function InventoryWorkspace({ data, reload, timezone, planning }: {
 }
 
 export function InventoryPage({ timezone, planning = false }: { timezone: string; planning?: boolean }) {
-  const { data: inventory, error, reload } = useApiData<InventoryData>("/api/inventory");
+  const { data: materials, error, reload } = useApiData<MaterialStock[]>("/api/inventory/materials");
   return (
     <>
       <PageHeading title="Persediaan bahan baku" description="Catat bahan masuk dari pasar, pemasok, atau gudang. Koreksi stok bila hitungan fisik berbeda."
         actions={<Link className="button button--primary" to="/persediaan/tambah">Tambah bahan baku</Link>} />
-      {error || !inventory ? <PageState error={error} retry={reload} /> : (
-        <InventoryWorkspace data={inventory} reload={reload} timezone={timezone} planning={planning} />
+      {error || !materials ? <PageState error={error} retry={reload} /> : (
+        <InventoryWorkspace materials={materials} reload={reload} timezone={timezone} planning={planning} />
       )}
     </>
   );

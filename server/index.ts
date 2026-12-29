@@ -4,13 +4,17 @@ import { fileURLToPath } from "node:url";
 import { createApi } from "./api";
 import { connectDatabase } from "./database";
 import { createMailSender } from "./mailer";
+import { prepareUntilReady } from "./prepare-database";
 
 const production = process.argv.includes("--production");
 const app = express();
 app.disable("x-powered-by");
 // Behind a hosting proxy this keeps request limits per visitor and marks the session cookie as HTTPS only.
 app.set("trust proxy", Number(process.env.TRUSTED_PROXIES ?? 0));
-app.use("/api", createApi(connectDatabase(), createMailSender(production)));
+const pool = connectDatabase();
+const prepared = prepareUntilReady(pool, { email: process.env.SUPERADMIN_EMAIL, password: process.env.SUPERADMIN_PASSWORD });
+// The home page works without a database. Requests for data wait for the first check, because the tables may still be on their way.
+app.use("/api", (_request, _response, next) => { void prepared.then(() => next()); }, createApi(pool, createMailSender(production)));
 
 if (production) {
   const dist = fileURLToPath(new URL("../dist", import.meta.url));

@@ -11,6 +11,15 @@ export function registrationCodeMail(code: string): MailText {
   };
 }
 
+/** The owner registered an address that already has a shop. The code opens that shop, so the text says what it changes. */
+export function existingAccountCodeMail(code: string): MailText {
+  return {
+    subject: `${code} adalah kode masuk PorsiPas`,
+    text: `Email ini sudah punya akun PorsiPas. Masukkan kode ${code} untuk membuka toko yang sudah ada.\n`
+      + `Kata sandinya diganti dengan yang baru saja kamu tulis. Data toko tidak berubah.\nKode berlaku ${EMAIL_CODE_MINUTES} menit.\n\n${ignoreNote}`,
+  };
+}
+
 export function passwordCodeMail(code: string): MailText {
   return {
     subject: `${code} adalah kode reset kata sandi PorsiPas`,

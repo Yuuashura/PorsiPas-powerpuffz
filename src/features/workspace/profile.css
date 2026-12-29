@@ -21,7 +21,7 @@
 .account-setting > :last-child { padding-bottom: 18px; }
 
 .activity-history { display: grid; gap: 14px; margin-top: 20px; }
-.activity-history > .button, .activity-history > .state-panel { justify-self: start; }
+.activity-history > .state-panel { justify-self: start; }
 .activity-history ol { margin: 0; padding: 0; list-style: none; }
 .activity-history li { display: grid; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .activity-history li > .muted, .activity-history > .muted { margin: 0; font-size: 0.9rem; }

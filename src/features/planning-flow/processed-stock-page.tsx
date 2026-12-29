@@ -1,16 +1,18 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import type { ProcessedBatch, ProcessedStock, ProcessedStockData } from "../../../shared/processed-stock";
+import type { ProcessedBatch, ProcessedStock } from "../../../shared/processed-stock";
 import { MAX_RECORDED_UNIT_COUNT } from "../../../shared/shifts";
 import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
 import { SelectField } from "../../components/form-field";
 import { PageHeading } from "../../components/page-heading";
+import { PagedList } from "../../components/paged-list";
 import { PageState } from "../../components/page-state";
 import { QuantityField } from "../../components/quantity-field";
 import { useApiData } from "../../lib/api";
 import { formatDate, formatNumber } from "../../lib/format";
 import { useJsonAction } from "../../lib/use-json-action";
+import { usePages } from "../../lib/use-pages";
 
 function BatchCard({ batch, onSaved }: { batch: ProcessedBatch; onSaved: (message: string) => void }) {
   const confirm = useConfirmAction();
@@ -68,16 +70,28 @@ function ProcessedExitForm({ product, onSaved }: { product: ProcessedStock; onSa
   );
 }
 
+function StockList({ products, onSaved }: { products: ProcessedStock[]; onSaved: (message: string) => void }) {
+  if (!products.length) return <Link className="button button--outline" to="/produk/tambah">Daftarkan produk olahan</Link>;
+  return products.map((product) => (
+    <div className="panel operation-editor" key={product.code}>
+      <h3>{product.name}</h3>
+      <p>{formatNumber(product.availableUnits)} {product.unit} tersedia</p>
+      {product.availableUnits > 0 && <ProcessedExitForm product={product} onSaved={onSaved} />}
+    </div>
+  ));
+}
+
 export function ProcessedStockPage({ onSaved }: { onSaved: () => void }) {
-  const { data, error, reload } = useApiData<ProcessedStockData>("/api/drying");
   const [search] = useSearchParams();
-  const showToast = useToast();
   const date = search.get("tanggal");
-  const batchId = search.get("batch");
-  const batches = data?.batches.filter((batch) => (!date || date === batch.businessDate) && (!batchId || batchId === batch.id));
+  const batch = search.get("batch");
+  const list = usePages<ProcessedBatch>("/api/drying", { date, batch });
+  const { data: products, error, reload } = useApiData<ProcessedStock[]>("/api/drying/stock");
+  const showToast = useToast();
 
   function saved(status: string) {
     showToast("success", status);
+    list.reload();
     reload();
     onSaved();
   }
@@ -85,33 +99,25 @@ export function ProcessedStockPage({ onSaved }: { onSaved: () => void }) {
   return (
     <>
       <PageHeading title="Olahan sisa roti" description="Konfirmasi hasil olahan dan catat stok keluar dalam satuan setiap produk." />
-      {error || !data ? <PageState error={error} retry={reload} /> : (
-        <div className="operation-flow">
-          <div className="two-column-layout">
-            <section className="operation-editor" aria-labelledby="processed-batches">
-              <h2 id="processed-batches">Antrean dan hasil olahan</h2>
-              {(date || batchId) && <Link to="/roti-kering">Tampilkan semua olahan</Link>}
-              {batches?.length ? batches.map((batch) => <BatchCard key={batch.id} batch={batch} onSaved={saved} />)
-                : <p className="state-panel">Belum ada olahan untuk ditampilkan.</p>}
-            </section>
-            <section className="operation-editor" aria-labelledby="processed-stock">
-              <h2 id="processed-stock">Stok olahan</h2>
-              {data.products.map((product) => (
-                <div className="panel operation-editor" key={product.code}>
-                  <h3>{product.name}</h3>
-                  <p>{formatNumber(product.availableUnits)} {product.unit} tersedia</p>
-                  {product.availableUnits > 0 && <ProcessedExitForm product={product} onSaved={saved} />}
-                </div>
-              ))}
-              {!data.products.length && <Link className="button button--outline" to="/produk/tambah">Daftarkan produk olahan</Link>}
-            </section>
-          </div>
-          <div className="closing-footer">
-            <Link className="button button--outline" to="/tutup-hari">Kembali ke tutup hari</Link>
-            <Link className="button button--primary" to="/laporan">Buka laporan</Link>
-          </div>
+      <div className="operation-flow">
+        <div className="two-column-layout">
+          <section className="operation-editor" aria-labelledby="processed-batches">
+            <h2 id="processed-batches">Antrean dan hasil olahan</h2>
+            {(date || batch) && <Link to="/roti-kering">Tampilkan semua olahan</Link>}
+            <PagedList list={list} label="olahan" empty={<p className="state-panel">Belum ada olahan untuk ditampilkan.</p>}>
+              {(batches) => batches.map((item) => <BatchCard key={item.id} batch={item} onSaved={saved} />)}
+            </PagedList>
+          </section>
+          <section className="operation-editor" aria-labelledby="processed-stock">
+            <h2 id="processed-stock">Stok olahan</h2>
+            {error || !products ? <PageState error={error} retry={reload} /> : <StockList products={products} onSaved={saved} />}
+          </section>
         </div>
-      )}
+        <div className="closing-footer">
+          <Link className="button button--outline" to="/tutup-hari">Kembali ke tutup hari</Link>
+          <Link className="button button--primary" to="/laporan">Buka laporan</Link>
+        </div>
+      </div>
     </>
   );
 }

@@ -3,11 +3,11 @@ import { MAX_RECORDED_UNIT_COUNT, type DryingBatch } from "../../../shared/shift
 import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
 import { PageHeading } from "../../components/page-heading";
-import { PageState } from "../../components/page-state";
+import { PagedList } from "../../components/paged-list";
 import { QuantityField } from "../../components/quantity-field";
-import { useApiData } from "../../lib/api";
 import { formatDate, formatDryingResult, formatNumber } from "../../lib/format";
 import { useJsonAction } from "../../lib/use-json-action";
+import { usePages } from "../../lib/use-pages";
 
 function DryingForm({ batchId, onSaved }: { batchId: string; onSaved: () => void }) {
   const confirm = useConfirmAction();
@@ -53,14 +53,19 @@ function BatchCard({ batch, onSaved }: { batch: DryingBatch; onSaved: () => void
 }
 
 export function DryingPage({ onSaved }: { onSaved: () => void }) {
-  const { data: batches, error, reload } = useApiData<DryingBatch[]>("/api/drying");
+  const list = usePages<DryingBatch>("/api/drying");
+  function saved() {
+    list.reload();
+    onSaved();
+  }
   return (
     <>
       <PageHeading title="Roti kering" description="Catat jumlah bungkus dari setiap pengolahan sisa roti." />
-      {error || !batches ? <PageState error={error} retry={reload} /> : batches.length
-        ? <div className="operation-flow">
-          {batches.map((batch) => <BatchCard key={batch.id} batch={batch} onSaved={() => { reload(); onSaved(); }} />)}
-        </div> : <p className="state-panel">Belum ada antrean. Pilih sisa roti saat <Link to="/ganti-shift">ganti shift</Link> atau <Link to="/tutup-hari">tutup hari</Link>.</p>}
+      <PagedList list={list} label="roti kering" empty={
+        <p className="state-panel">Belum ada antrean. Pilih sisa roti saat <Link to="/ganti-shift">ganti shift</Link> atau <Link to="/tutup-hari">tutup hari</Link>.</p>
+      }>
+        {(batches) => <div className="operation-flow">{batches.map((batch) => <BatchCard key={batch.id} batch={batch} onSaved={saved} />)}</div>}
+      </PagedList>
     </>
   );
 }

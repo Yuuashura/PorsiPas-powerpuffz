@@ -41,7 +41,7 @@ export function RegistrationCodePage({ onSignedIn }: { onSignedIn: () => void })
     <AccessLayout title="Cek emailmu" intro={<>Kode pendaftaran dikirim ke <strong>{request.email}</strong>.</>}
       help={<>
         <p>Emailnya salah? <Link to="/daftar">Isi ulang pendaftaran</Link></p>
-        <p>Jika email ini sudah punya akun, isinya pemberitahuan, bukan kode. <Link to="/masuk">Masuk</Link></p>
+        <p>Jika email ini sudah punya akun, kodenya membuka toko yang sudah ada dengan kata sandi barumu.</p>
       </>}>
       <RegistrationCodeForm request={request} submitLabel="Selesaikan pendaftaran" onSignedIn={onSignedIn}
         onRequestChange={(changed) => navigate(codePath, { replace: true, state: changed })} />

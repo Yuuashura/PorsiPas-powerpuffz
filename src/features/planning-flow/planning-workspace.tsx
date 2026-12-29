@@ -11,7 +11,6 @@ import { MaterialCreatePage } from "../inventory/material-setup";
 import { ProfilePage } from "../workspace/profile-page";
 import { subpageTitle } from "../workspace/subpage-title";
 import { useApiData } from "../../lib/api";
-import { formatDate } from "../../lib/format";
 import { CatalogPage } from "./catalog/catalog-page";
 import { ProductPage } from "./catalog/product-page";
 import { ClosingPage } from "./closing/closing-page";
@@ -46,8 +45,9 @@ function PlanningNavigation({ workspace, dashboard, sidebarOpen, onLogout }: {
     links: links.map(([path, name]) => ({ path, label: name, completed: path === "/stok-pagi" && dashboard?.morningConfirmed })),
   }));
 
+  // On a desktop the top bar opens the guide. A phone has no top bar, so the drawer keeps it.
   return (
-    <WorkspaceSidebar workspace={workspace} sidebarOpen={sidebarOpen} desktopSections={[setup, operations, evaluation, help]}
+    <WorkspaceSidebar workspace={workspace} sidebarOpen={sidebarOpen} desktopSections={[setup, operations, evaluation]}
       mobileSections={[operations, setup, evaluation, help]} onLogout={onLogout} />
   );
 }
@@ -63,10 +63,9 @@ export function PlanningWorkspace({ workspace, onSessionChange, onLogout }: {
   const title = menuItem?.[1] ?? subpageTitle(pathname);
 
   return (
-    <WorkspaceShell title={title} theme="planning-theme"
+    <WorkspaceShell title={title} theme="planning-theme" businessDate={dashboard?.businessDate}
       renderNavigation={(sidebarOpen) => <PlanningNavigation workspace={workspace} dashboard={dashboard}
-        sidebarOpen={sidebarOpen} onLogout={onLogout} />}
-      topbarActions={dashboard?.businessDate && <time dateTime={dashboard.businessDate}>{formatDate(dashboard.businessDate)}</time>}>
+        sidebarOpen={sidebarOpen} onLogout={onLogout} />}>
       <DailyStepPosition pathname={pathname} />
       <Routes>
         <Route path="/" element={dashboard && !error

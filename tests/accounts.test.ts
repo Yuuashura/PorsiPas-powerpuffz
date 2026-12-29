@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import type { BakeryAccount } from "../shared/accounts";
+import type { Page } from "../shared/paging";
 import type { PlanningCatalogData } from "../shared/catalog";
 import type { Session } from "../shared/workspace";
 import { saveSuperadmin } from "../server/access/superadmin";
@@ -11,7 +12,7 @@ const bakery = { name: "Bakery Baru", email: "baru@example.test", password: "kat
 const bakeryLogin = { identifier: bakery.email, password: bakery.password };
 
 async function findAccount(superadmin: Api, email: string) {
-  const account = (await superadmin.get<BakeryAccount[]>("/accounts")).find((item) => item.email === email);
+  const account = (await superadmin.get<Page<BakeryAccount>>(`/accounts?search=${email}`)).rows.find((item) => item.email === email);
   assert.ok(account, email);
   return account;
 }
@@ -28,7 +29,7 @@ test("account management and bakery data stay separate between roles", () => wit
     await expectStatus(apiClient(base, ""), path, 401, body, method);
     await expectStatus(api, path, 403, body, method);
   }
-  for (const path of ["/dashboard", "/inventory", "/profile", "/reports"]) await expectStatus(superadmin, path, 403);
+  for (const path of ["/dashboard", "/inventory/materials", "/profile", "/reports"]) await expectStatus(superadmin, path, 403);
   assert.equal((await findAccount(superadmin, "bakery@example.test")).active, true);
   assert.equal((await superadmin.get<Session>("/session")).role, "superadmin");
   assert.equal((await api.get<Session>("/session")).role, "bakery");
@@ -45,7 +46,7 @@ test("superadmin registers a bakery that starts with its own empty workspace", (
   await expectStatus(superadmin, "/accounts", 409, { ...bakery, email: "superadmin@example.test" });
   assert.equal((await pool.query("SELECT 1 FROM bakeries WHERE name = $1", [bakery.name])).rowCount, 1);
 
-  const accounts = await superadmin.get<BakeryAccount[]>("/accounts");
+  const accounts = (await superadmin.get<Page<BakeryAccount>>("/accounts")).rows;
   assert.equal(accounts.length, 2);
   assert.deepEqual(Object.keys(accounts[0]).sort(), ["active", "bakeryId", "bakeryName", "email", "username"]);
   const account = await signIn(base, bakery);
@@ -63,14 +64,14 @@ test("deactivation ends open sessions and reactivation restores the same bakery 
   await expectStatus(superadmin, `/accounts/${randomUUID()}/active`, 404, { active: false }, "PUT");
   await expectStatus(superadmin, path, 200, { active: false }, "PUT");
   assert.equal((await findAccount(superadmin, bakery.email)).active, false);
-  await expectStatus(account, "/inventory", 401);
+  await expectStatus(account, "/inventory/materials", 401);
   await expectStatus(apiClient(base, ""), "/session/login", 403, bakeryLogin);
   await expectStatus(apiClient(base, ""), "/session/login", 401, { ...bakeryLogin, password: "salah-sekali" });
 
   await expectStatus(superadmin, path, 200, { active: true }, "PUT");
-  await expectStatus(account, "/inventory", 401);
+  await expectStatus(account, "/inventory/materials", 401);
   const restored = await signIn(base, bakery);
-  assert.equal((await restored.get<{ materials: object[] }>("/inventory")).materials.length, 1);
+  assert.equal((await restored.get<object[]>("/inventory/materials")).length, 1);
 }));
 
 test("a password reset replaces the old password and signs out only that bakery", () => withBakery(async ({ api, base, pool }) => {

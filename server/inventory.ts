@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from "pg";
 import {
-  isStockGrams, stockAfterAdjustment, type InventoryData, type MaterialStock, type StockAdjustment, type StockMovement,
+  isStockGrams, stockAfterAdjustment, type MaterialStock, type StockAdjustment, type StockMovement,
 } from "../shared/inventory";
 import { withBakeryTransaction } from "./database";
 import { readProductionDayStatus } from "./shift-flow/shifts";
@@ -16,32 +16,25 @@ export async function readMaterials(pool: Pool, bakeryId: string) {
   return rows;
 }
 
-export async function readInventory(pool: Pool, bakeryId: string): Promise<InventoryData> {
-  const [materials, movements] = await Promise.all([
-    readMaterials(pool, bakeryId),
-    pool.query<StockMovement>(
-      `WITH history AS (
-         SELECT id::text, bakery_id, material_code, kind, note, before_grams, after_grams, recorded_at
-         FROM material_stock_adjustments WHERE bakery_id = $1
-         UNION ALL
-         SELECT concat(business_date, '/', material_code), bakery_id, material_code, 'usage', '', before_grams,
-                before_grams - used_grams, recorded_at
-         FROM daily_material_usage WHERE bakery_id = $1 AND used_grams > 0
-         UNION ALL
-         SELECT concat(stage.id, '/', material.code), stage.bakery_id, material.code, 'usage', '',
-                material."beforeGrams", material."beforeGrams" - material.grams, stage.confirmed_at
-         FROM production_stages stage
-         CROSS JOIN LATERAL jsonb_to_recordset(stage.material_usage) AS material(code text, grams integer, "beforeGrams" integer)
-         WHERE stage.bakery_id = $1 AND material."beforeGrams" IS NOT NULL AND material.grams > 0
-       )
-       SELECT ${movementFields}, m.name AS "materialName" FROM history a
-       JOIN materials m ON (m.bakery_id, m.code) = (a.bakery_id, a.material_code)
-       ORDER BY a.recorded_at DESC, a.id DESC LIMIT 20`,
-      [bakeryId],
-    ),
-  ]);
-  return { materials, movements: movements.rows };
-}
+/** Received, corrected and used material of one bakery, newest first. */
+export const movementsQuery = `
+  WITH history AS (
+    SELECT id::text, bakery_id, material_code, kind, note, before_grams, after_grams, recorded_at
+    FROM material_stock_adjustments WHERE bakery_id = $1
+    UNION ALL
+    SELECT concat(business_date, '/', material_code), bakery_id, material_code, 'usage', '', before_grams,
+           before_grams - used_grams, recorded_at
+    FROM daily_material_usage WHERE bakery_id = $1 AND used_grams > 0
+    UNION ALL
+    SELECT concat(stage.id, '/', material.code), stage.bakery_id, material.code, 'usage', '',
+           material."beforeGrams", material."beforeGrams" - material.grams, stage.confirmed_at
+    FROM production_stages stage
+    CROSS JOIN LATERAL jsonb_to_recordset(stage.material_usage) AS material(code text, grams integer, "beforeGrams" integer)
+    WHERE stage.bakery_id = $1 AND material."beforeGrams" IS NOT NULL AND material.grams > 0
+  )
+  SELECT ${movementFields}, m.name AS "materialName" FROM history a
+  JOIN materials m ON (m.bakery_id, m.code) = (a.bakery_id, a.material_code)
+  ORDER BY a.recorded_at DESC, a.id DESC`;
 
 export async function registerMaterial(pool: Pool, bakeryId: string, material: MaterialStock) {
   const inserted = await pool.query(

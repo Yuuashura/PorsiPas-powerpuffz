@@ -55,13 +55,12 @@ CREATE TABLE IF NOT EXISTS pending_email_changes (
 -- Wrong codes are counted per address, because every new code would otherwise start a new count.
 CREATE TABLE IF NOT EXISTS code_failures (
   email text PRIMARY KEY,
-  minute_ends_at timestamptz NOT NULL,
-  minute_failures smallint NOT NULL,
   day_ends_at timestamptz NOT NULL,
   day_failures smallint NOT NULL,
   banned_until timestamptz,
   visitors text[] NOT NULL
 );
+ALTER TABLE code_failures DROP COLUMN IF EXISTS minute_ends_at, DROP COLUMN IF EXISTS minute_failures;
 
 CREATE TABLE IF NOT EXISTS account_activity (
   id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
