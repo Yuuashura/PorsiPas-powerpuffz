@@ -98,7 +98,7 @@ export function mountAccountSettings(api: Router, pool: Pool, sendMail: SendMail
     failures.add(request, name);
     const password: unknown = request.body?.currentPassword;
     if (typeof password !== "string" || !await verifyPassword(password, account?.passwordHash)) {
-      return `Kata sandi sekarang tidak sesuai. Sisa ${failures.left(request, name)} percobaan.`;
+      return "Kata sandi sekarang tidak sesuai.";
     }
     failures.clear(request, name);
     return "";

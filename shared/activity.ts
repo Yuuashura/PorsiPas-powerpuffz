@@ -10,9 +10,6 @@ export type Activity = {
   id: string; kind: ActivityKind; summary: string; changes: ActivityChange[]; visitor: string | null; device: string | null; occurredAt: string;
 };
 
-export const ACTIVITY_PAGE = 20;
-export const MAX_ACTIVITIES = 200;
-
 export function isActivityKind(value: unknown): value is ActivityKind {
   return activityKinds.some(({ kind }) => kind === value);
 }

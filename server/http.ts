@@ -24,7 +24,7 @@ function describeFailure(error: { status?: number; code?: unknown }) {
   const errorClass = typeof error.code === "string" ? error.code.slice(0, 2) : "";
   if (errorClass === "22") return { status: 400, message: "Ada isian yang tidak bisa disimpan. Periksa kembali teks dan angkanya." };
   if (errorClass === "23") return { status: 409, message: "Isian bertentangan dengan catatan yang sudah ada. Muat ulang lalu periksa kembali." };
-  return { status: 503, message: "Database belum dapat diakses. Coba lagi setelah PostgreSQL berjalan." };
+  return { status: 503, message: "Database belum menjawab. Tunggu sebentar, lalu coba lagi." };
 }
 
 export const handleApiError: ErrorRequestHandler = (error, _request, response, next) => {

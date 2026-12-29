@@ -4,15 +4,35 @@ PorsiPas membantu bakery merencanakan produksi berdasarkan permintaan, memantau 
 
 ## Menjalankan aplikasi
 
-Siapkan Node.js 24 agar versinya sama dengan CI, serta PostgreSQL lokal. Salin `.env.example` ke `.env`, sesuaikan `DATABASE_URL` dengan database proyek, lalu isi `SUPERADMIN_EMAIL` dan `SUPERADMIN_PASSWORD` (8–128 karakter).
+Siapkan Node.js 24 agar versinya sama dengan CI, serta PostgreSQL lokal. Buat satu database kosong, misalnya dengan `createdb porsipas`. Salin `.env.example` ke `.env`, sesuaikan `DATABASE_URL` dengan database itu, lalu isi `SUPERADMIN_EMAIL` dan `SUPERADMIN_PASSWORD` (8–128 karakter).
 
 ```sh
 npm ci
-npm run db:setup
 npm run dev
 ```
 
-Buka [PorsiPas di localhost](http://127.0.0.1:5173). `npm run db:setup` memperbarui struktur database, mempertahankan transaksi yang sudah tersimpan, dan membuat akun superadmin dari `.env`. Untuk mengganti email atau kata sandi superadmin, ubah `.env` lalu jalankan perintah yang sama. Hanya ada satu superadmin, dan sesi lamanya berakhir setiap kali perintah ini dijalankan. Tanpa kedua variabel itu, superadmin yang tersimpan tidak berubah.
+Buka [PorsiPas di localhost](http://127.0.0.1:5173).
+
+Setiap kali dinyalakan, aplikasi memeriksa database dan menulis hasilnya di terminal:
+
+| Keadaan database | Yang dilakukan |
+|---|---|
+| Kosong | Membuat semua tabel, lalu akun superadmin dari `.env` |
+| Lengkap | Tidak membuat apa pun. Data dan superadmin yang ada tidak disentuh |
+| Ada tabel atau kolom tambahan yang kurang | Menambahkan yang kurang saja. Data lama tetap |
+| Kolom utama hilang | Tidak mengubah apa pun dan menyebut nama kolomnya, karena datanya harus dipulihkan dari cadangan |
+| Berisi tabel proyek lain | Menolak, supaya `DATABASE_URL` yang salah tidak mengotori database itu |
+| PostgreSQL belum berjalan, atau databasenya belum ada | Menulis penyebabnya, lalu mencoba lagi setiap 5 detik |
+
+### Memakai Supabase
+
+Supabase bisa dipakai sebagai PostgreSQL biasa. Di dasbor Supabase buka **Connect**, pilih **Session pooler** atau **Transaction pooler**, lalu salin alamatnya ke `DATABASE_URL`. Aplikasi menyalakan enkripsi sendiri untuk alamat Supabase. Pilih region yang dekat, misalnya Singapura, karena setiap permintaan menempuh jarak itu beberapa kali. Alamat `db.<ref>.supabase.co` hanya bisa dipakai dari jaringan IPv6.
+
+Supabase juga menyajikan tabel lewat web API publik. Aplikasi menyalakan Row Level Security tanpa kebijakan di semua tabelnya, jadi web API itu tidak bisa membaca apa pun. Jangan menambahkan kebijakan atau mematikan RLS.
+
+### Superadmin
+
+Untuk mengganti email atau kata sandi superadmin, ubah `.env` lalu jalankan `npm run db:setup`. Hanya ada satu superadmin, dan sesi lamanya berakhir setiap kali perintah itu dijalankan. Tanpa kedua variabel itu, superadmin yang tersimpan tidak berubah.
 
 ## Beranda, akun, dan halaman Masuk
 
@@ -20,9 +40,9 @@ Pengunjung yang belum masuk melihat beranda di `/` berisi penjelasan aplikasi, c
 
 1. **Daftar** (`/daftar`) meminta email, username, dan kata sandi, lalu mengirim kode 6 angka ke email itu. Akun baru dibuat setelah kodenya benar. Username menjadi nama awal toko dan bisa dipakai untuk masuk.
 2. **Lupa kata sandi** (`/lupa-kata-sandi`) mengirim kode ke email akun. Kata sandi baru mengeluarkan bakery dari semua perangkat.
-3. Kode berlaku 10 menit. Satu email bisa meminta kode sekali per menit dan 5 kali per jam. Sepuluh kode salah dalam 1 menit menghentikan isian sampai menit itu selesai. Tiga puluh kode salah dalam sehari memblokir email itu selama 2 jam, baik untuk meminta kode maupun memasukkannya. Login ikut diblokir hanya dari jaringan yang memasukkan kode salah, supaya orang lain tidak bisa mengunci pemilik akun. Halaman daftar dan reset tidak memberi tahu apakah sebuah email punya akun.
+3. Kode berlaku 10 menit. Satu email bisa meminta kode sekali per menit dan 5 kali per jam. Tiga puluh kode salah dalam sehari memblokir email itu selama 2 jam, baik untuk meminta kode maupun memasukkannya. Login ikut diblokir hanya dari jaringan yang memasukkan kode salah, supaya orang lain tidak bisa mengunci pemilik akun. Halaman daftar dan reset tidak memberi tahu apakah sebuah email punya akun. Jika email yang didaftarkan sudah punya toko, kodenya membuka toko itu dengan kata sandi yang baru ditulis, dan datanya tetap.
 4. Jika pendaftaran belum selesai, masuk dengan email atau username dan kata sandi yang sama membuka pop-up **Akun belum diverifikasi** dan mengirim kode baru. Pendaftaran yang belum diverifikasi disimpan 7 hari.
-5. Lima kata sandi salah mengunci akun itu selama 15 menit untuk pengunjung tersebut. Pengunjung lain dan akun lain tidak ikut terkunci. Mengganti kata sandi lewat email membuka kuncinya.
+5. Tiga puluh kata sandi salah mengunci akun itu selama 15 menit untuk pengunjung tersebut. Pengunjung lain dan akun lain tidak ikut terkunci. Mengganti kata sandi lewat email membuka kuncinya.
 6. Superadmin masuk dari halaman yang sama. Superadmin melihat daftar akun, bisa mendaftarkan bakery tanpa kode, mengganti kata sandinya, dan menonaktifkan akun tanpa menghapus data toko. Superadmin tidak bisa membuka data operasional bakery. Kata sandi superadmin hanya diganti lewat `.env`.
 
 ### Mengelola akun dan melihat riwayat
@@ -30,7 +50,9 @@ Pengunjung yang belum masuk melihat beranda di `/` berisi penjelasan aplikasi, c
 Buka **Profil bakery** (`/pengaturan`) di kedua mode.
 
 - **Akun dan keamanan** mengganti email, username, atau kata sandi. Setiap perubahan meminta kata sandi sekarang. Username harus belum dipakai. Email baru harus dibuktikan dengan kode, lalu email lama mendapat pemberitahuan. Mengganti kata sandi mengeluarkan perangkat lain.
-- **Riwayat akun** mencatat login, percobaan masuk yang gagal, perubahan akun, dan setiap perubahan data toko beserta nilai sebelum dan sesudahnya. Setiap catatan menyimpan waktu, perangkat, dan alamat IP. Hanya bakery itu yang bisa melihatnya. Halaman menampilkan paling banyak 200 catatan terbaru. Perubahan sebelum fitur ini ada tidak tercatat.
+- **Riwayat akun** mencatat login, percobaan masuk yang gagal, perubahan akun, dan setiap perubahan data toko beserta nilai sebelum dan sesudahnya. Setiap catatan menyimpan waktu, perangkat, dan alamat IP. Hanya bakery itu yang bisa melihatnya. Perubahan sebelum fitur ini ada tidak tercatat.
+
+Riwayat akun, Riwayat mutasi bahan, Olahan sisa atau Roti kering, dan daftar akun superadmin menampilkan 20 baris per halaman. Nomor halaman tersimpan di alamat, jadi muat ulang dan tombol kembali tetap di halaman yang sama. Olahan yang menunggu hasil selalu berada paling atas. Superadmin bisa mencari akun lewat nama, email, atau username.
 
 ### Mengirim kode lewat Gmail
 
@@ -70,7 +92,7 @@ Alasan penolakan tampil di bawah kolomnya dalam bahasa Indonesia, dan kursor pin
 4. Catat penjualan dan permintaan yang tidak terpenuhi jika diketahui. Staf dapat mengoreksi asal lot atau menghapus penjualan yang salah catat sebelum tutup hari. Di **Tutup hari**, cocokkan alokasi simpan, olah, alihkan, dan buang dengan sisa tiap produk. Biaya limbah mengikuti biaya bahan yang tercatat untuk lot yang dibuang.
 5. Jika akan mengolah sisa, buat produk berjenis **Olahan** dan pilih satuannya di **Produk & resep**. Saat tutup hari, pilih produk tujuan untuk sisa yang masuk **Olah**. Konfirmasi hasil di **Olahan sisa** setelah pengolahan selesai dan catat penjualan atau pengeluaran lain. Di **Laporan harian**, periksa produksi, pemakaian bahan, pemilahan, hasil olahan, dan stok keluar.
 
-Petunjuk per langkah tersedia melalui **Buka panduan** di Dasbor.
+Petunjuk per langkah tersedia lewat **Panduan** di kanan atas, yang terbuka di tab baru supaya isian tidak hilang. Di HP, Panduan ada di dalam **Menu**.
 
 ### Ruang kerja shift yang sudah ada
 

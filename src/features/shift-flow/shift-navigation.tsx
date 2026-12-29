@@ -12,10 +12,11 @@ const shiftMenu = [
   { path: "/persediaan", label: "Persediaan", title: "Persediaan bahan baku", icon: "dashboard", section: "Setup toko" },
   { path: "/laporan", label: "Laporan", title: "Laporan operasional", icon: "production", section: "Evaluasi" },
   { path: "/pengaturan", label: "Pengaturan", title: "Profil bakery", icon: "dashboard", section: "Setup toko" },
-  { path: "/panduan", label: "Panduan", icon: "guide", section: "Bantuan" },
+  { path: "/panduan", label: "Panduan", section: "Bantuan" },
 ];
 
-const desktopSections: WorkspaceMenuSection[] = [{ links: shiftMenu }];
+// On a desktop the top bar opens the guide. A phone has no top bar, so the drawer keeps it.
+const desktopSections: WorkspaceMenuSection[] = [{ links: shiftMenu.filter(({ section }) => section !== "Bantuan") }];
 const mobileSections: WorkspaceMenuSection[] = ["Operasional harian", "Setup toko", "Evaluasi", "Bantuan"].map((label) => ({
   label,
   links: shiftMenu.filter(({ section }) => section === label),

@@ -90,7 +90,9 @@ test("an email change belongs to the bakery that asked for it and can be sent ag
 test("guessing the current password from an open screen is limited", () => withBakery(async ({ api, pool }) => {
   await usePassword(pool);
   const guess = { username: "roti.kami", currentPassword: "salah" };
-  for (let tries = 0; tries < 5; tries += 1) await expectStatus(api, "/account/username", 400, guess, "PUT");
+  for (let tries = 0; tries < 30; tries += 1) {
+    assert.equal((await refusal(await expectStatus(api, "/account/username", 400, guess, "PUT"))).message, "Kata sandi sekarang tidak sesuai.");
+  }
   assert.match((await refusal(await expectStatus(api, "/account/username", 400, { ...guess, currentPassword }, "PUT"))).message, /Terlalu banyak percobaan/);
   assert.equal(await username(api), null);
 }));

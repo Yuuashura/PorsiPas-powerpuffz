@@ -53,18 +53,29 @@ export async function signInSuperadmin(pool: Pool, base: string) {
 
 const readSql = (path: string) => readFile(new URL(path, import.meta.url), "utf8");
 
-export async function withBakery(run: (context: {
-  api: Api; pool: Pool; base: string; schema: string; mailbox: Mail[];
-}) => Promise<void>, planning = false, sendMail?: SendMail) {
+/** Gives a test its own empty place in the test database and removes it afterwards. */
+export async function withEmptyDatabase(run: (pool: Pool) => Promise<void>) {
   const admin = connectDatabase();
   const schemaName = `test_porsipas_${randomBytes(6).toString("hex")}`;
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, options: `-c search_path=${schemaName}` });
+  try {
+    await admin.query(`CREATE SCHEMA ${schemaName}`);
+    await run(pool);
+  } finally {
+    await pool.end();
+    await admin.query(`DROP SCHEMA IF EXISTS ${schemaName} CASCADE`);
+    await admin.end();
+  }
+}
+
+type BakeryTest = (context: { api: Api; pool: Pool; base: string; schema: string; mailbox: Mail[] }) => Promise<void>;
+
+export const withBakery = (run: BakeryTest, planning = false, sendMail?: SendMail) => withEmptyDatabase(async (pool) => {
   const mailbox: Mail[] = [];
   const app = express().use("/api", createApi(pool, sendMail ?? (async (mail) => { mailbox.push(mail); })));
   const server = app.listen(0, "127.0.0.1");
   try {
     await once(server, "listening");
-    await admin.query(`CREATE SCHEMA ${schemaName}`);
     const schema = await readSql("../db/schema.sql");
     await pool.query(schema);
     await pool.query(await readSql("./fixtures/shift-bakery.sql"));
@@ -77,8 +88,5 @@ export async function withBakery(run: (context: {
     await run({ api: await signIn(base, credentials), pool, base, schema, mailbox });
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
-    await pool.end();
-    await admin.query(`DROP SCHEMA IF EXISTS ${schemaName} CASCADE`);
-    await admin.end();
   }
-}
+});

@@ -33,7 +33,6 @@ export type StockMovement = {
   recordedAt: string;
 };
 
-export type InventoryData = { materials: MaterialStock[]; movements: StockMovement[] };
 
 export function isStockGrams(value: unknown): value is number {
   return isIntegerInRange(value, 0, MAX_STOCK_GRAMS);

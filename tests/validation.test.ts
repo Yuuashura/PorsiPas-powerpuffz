@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
-import type { InventoryData } from "../shared/inventory";
+import type { MaterialStock } from "../shared/inventory";
 import type { OperationDay } from "../shared/operations";
 import type { ProductionDay } from "../shared/production";
 import type { ReportData } from "../shared/reports";
@@ -63,7 +63,7 @@ test("catalog and inventory name the refused field before anything is written", 
   await expectReason(api, "/inventory/adjustments", 400, /[Aa]lasan/, {
     id: randomUUID(), materialCode: "ADONAN", kind: "correction", grams: 1, expectedGrams: 600, note: " ",
   });
-  assert.equal((await api.get<InventoryData>("/inventory")).materials.some(({ code }) => code === "GULA"), false);
+  assert.equal((await api.get<MaterialStock[]>("/inventory/materials")).some(({ code }) => code === "GULA"), false);
 
   const product = { code: "PIA", name: "Pia", kind: "Manis", variety: "", unitsPerTray: 8, openingUnits: 0, openingCostIdr: null, recipe: [] };
   const productRefusals: [Partial<Record<keyof typeof product | "photoData", unknown>>, RegExp][] = [

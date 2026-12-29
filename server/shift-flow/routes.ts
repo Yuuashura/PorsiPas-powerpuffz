@@ -1,11 +1,12 @@
 import type { Router } from "express";
 import type { Pool } from "pg";
 import { catalogCode } from "../../shared/catalog";
-import { isRecordedUnitCount } from "../../shared/shifts";
+import { isRecordedUnitCount, type DryingBatch } from "../../shared/shifts";
 import { workspaceId } from "../access/sessions";
 import { isBusinessDate, isOperationId, refuse, sendOperationResult } from "../http";
+import { sendPage } from "../paging";
 import { mountCatalog } from "./catalog";
-import { confirmDrying, readDrying } from "./drying";
+import { confirmDrying, dryingQuery } from "./drying";
 import { readProductionReport } from "./reports";
 import { endShift } from "./shift-closing";
 import { isShiftNumberParameter, parseShiftSubmission } from "./shift-input";
@@ -49,8 +50,8 @@ export function mountShiftFlow(api: Router, pool: Pool) {
     return sendOperationResult(response, await endShift(pool, workspaceId(response), businessDate, Number(shift), submission));
   });
 
-  api.get("/drying", async (_request, response) => {
-    response.json(await readDrying(pool, workspaceId(response)));
+  api.get("/drying", async (request, response) => {
+    await sendPage<DryingBatch>(request, response, pool, dryingQuery, [workspaceId(response), null]);
   });
 
   api.post("/drying/:id/confirm", async (request, response) => {

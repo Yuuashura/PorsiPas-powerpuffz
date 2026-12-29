@@ -5,7 +5,6 @@ import { PageNotFound, PageState } from "../../components/page-state";
 import { WorkspaceAvatar } from "../../components/workspace-avatar";
 import { WorkspaceShell } from "../../components/workspace-shell";
 import { useApiData } from "../../lib/api";
-import { formatDate } from "../../lib/format";
 import { GuidePage } from "../guide/guide-page";
 import { InventoryPage } from "../inventory/inventory-page";
 import { MaterialCreatePage } from "../inventory/material-setup";
@@ -29,12 +28,9 @@ export function ShiftWorkspace({ workspace, onSessionChange, onLogout }: {
   const dashboardPageState = <PageState error={error} retry={reloadDashboard} />;
 
   return (
-    <WorkspaceShell title={getShiftPageTitle(pathname)}
+    <WorkspaceShell title={getShiftPageTitle(pathname)} businessDate={dashboard?.businessDate}
       renderNavigation={(sidebarOpen) => <ShiftNavigation workspace={workspace} sidebarOpen={sidebarOpen} onLogout={onLogout} />}
-      topbarActions={<>
-        {dashboard?.businessDate && <time dateTime={dashboard.businessDate}>{formatDate(dashboard.businessDate)}</time>}
-        <Link to="/pengaturan" aria-label="Profil bakery"><WorkspaceAvatar name={workspace.bakeryName} /></Link>
-      </>}>
+      topbarActions={<Link to="/pengaturan" aria-label="Profil bakery"><WorkspaceAvatar name={workspace.bakeryName} /></Link>}>
       <Routes>
         <Route path="/" element={availableDashboard ? <Dashboard data={availableDashboard} /> : dashboardPageState} />
         <Route path="/roti-kering" element={<DryingPage onSaved={reloadDashboard} />} />

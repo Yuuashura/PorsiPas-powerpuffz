@@ -5,7 +5,7 @@ import type { Pool } from "pg";
 import type { PlanningCatalogData } from "../shared/catalog";
 import type { BakeryProfile, Session } from "../shared/workspace";
 import { formatWait } from "../shared/accounts";
-import { codeEntryLimit, countFailure, type CodeFailures } from "../server/access/code-failures";
+import { codeEntryLimit, countFailure } from "../server/access/code-failures";
 import { hashPassword } from "../server/access/credentials";
 import type { Mail } from "../server/mailer";
 import { addressGroup } from "../server/request-limit";
@@ -65,12 +65,54 @@ test("a visitor registers with an emailed code and starts with an empty workspac
   }
 }));
 
-test("registration does not reveal an existing email but reports a taken username", () => withBakery(async ({ base, pool, mailbox }) => {
+test("an address with a shop gets a code that opens that shop with the new password", () => withBakery(async ({ api, base, pool, mailbox }) => {
+  const anonymous = apiClient(base, "");
+  const email = "bakery@example.test";
+  const login = { identifier: email, password: visitor.password };
+  const before = await api.get<Session>("/session");
+  const products = (await api.get<PlanningCatalogData>("/catalog")).products.length;
+  await requestCode(base, "/registration", { ...visitor, email });
+  assert.match(mailbox[0].text, /sudah punya akun PorsiPas/);
+
+  const { token } = await (await expectStatus(anonymous, "/session/login", 202, login)).json();
+  assert.match(mailbox[1].text, /sudah punya akun PorsiPas/);
+  await skipWaitingTime(pool);
+  const resent = await requestCode(base, "/registration/resend", { token });
+  await expectStatus(api, "/profile", 200);
+  const confirmed = await expectStatus(anonymous, "/registration/confirm", 200, { token: resent, code: lastCode(mailbox) });
+
+  await expectStatus(api, "/profile", 401);
+  const owner = apiClient(base, confirmed.headers.getSetCookie()[0].split(";")[0]);
+  assert.deepEqual(await owner.get<Session>("/session"), { ...before, username: visitor.username });
+  assert.equal((await owner.get<PlanningCatalogData>("/catalog")).products.length, products);
+  assert.equal((await pool.query("SELECT 1 FROM workspace_accounts")).rowCount, 1);
+  await expectStatus(anonymous, "/session/login", 200, login);
+}, true));
+
+test("a shop that already has a username keeps it when its owner registers again", () => withBakery(async ({ base, pool, mailbox }) => {
+  await pool.query("UPDATE workspace_accounts SET username = 'roti.lama'");
+  const token = await requestCode(base, "/registration", { ...visitor, email: "bakery@example.test" });
+  await expectStatus(apiClient(base, ""), "/registration/confirm", 200, { token, code: lastCode(mailbox) });
+  assert.deepEqual((await pool.query("SELECT username FROM workspace_accounts")).rows, [{ username: "roti.lama" }]);
+}));
+
+test("registering a foreign address does not reset the guesses at its password", () => withBakery(async ({ base }) => {
+  const anonymous = apiClient(base, "");
+  const email = "bakery@example.test";
+  await requestCode(base, "/registration", { ...visitor, email });
+  for (let tries = 0; tries < 29; tries += 1) await expectStatus(anonymous, "/session/login", 401, { identifier: email, password: "tebakan-salah" });
+  await expectStatus(anonymous, "/session/login", 202, { identifier: email, password: visitor.password });
+  await expectStatus(anonymous, "/session/login", 429, { identifier: email, password: "tebakan-salah" });
+}));
+
+test("no code opens the superadmin or a disabled shop, and a taken username is reported", () => withBakery(async ({ base, pool, mailbox }) => {
   await signInSuperadmin(pool, base);
+  await pool.query("UPDATE workspace_accounts SET disabled_at = now()");
   for (const email of ["bakery@example.test", "superadmin@example.test"]) {
     await requestCode(base, "/registration", { ...visitor, email });
     assert.match(mailbox.at(-1)!.subject, /sudah terdaftar/);
     assert.doesNotMatch(mailbox.at(-1)!.text, /\d{6}/);
+    await expectStatus(apiClient(base, ""), "/session/login", 401, { identifier: email, password: visitor.password });
   }
   await pool.query("UPDATE workspace_accounts SET username = 'roti.baru' WHERE email = 'bakery@example.test'");
   const refused = await expectStatus(apiClient(base, ""), "/registration", 409, visitor);
@@ -78,20 +120,12 @@ test("registration does not reveal an existing email but reports a taken usernam
   assert.equal(mailbox.length, 2);
 }));
 
-test("ten wrong codes in a minute pause the address, and an expired code stays refused", () => withBakery(async ({ base, pool, mailbox }) => {
+test("an expired code stays refused and a right code forgets the wrong ones", () => withBakery(async ({ base, pool, mailbox }) => {
   const anonymous = apiClient(base, "");
   const token = await requestCode(base, "/registration", visitor);
   const code = lastCode(mailbox);
-  for (let tries = 0; tries < 9; tries += 1) {
-    await expectStatus(anonymous, "/registration/confirm", 400, { token, code: wrongVersion(code) });
-  }
-  const paused = await (await expectStatus(anonymous, "/registration/confirm", 429, { token, code: wrongVersion(code) })).json();
-  assert.equal(paused.field, "code");
-  assert.match(paused.message, /10 kali salah dalam 1 menit/);
-  assert.ok(paused.retryAfter > 50 && paused.retryAfter <= 60);
-  await expectStatus(anonymous, "/registration/confirm", 429, { token, code });
-
-  await pool.query("UPDATE code_failures SET minute_ends_at = now()");
+  const wrong = await (await expectStatus(anonymous, "/registration/confirm", 400, { token, code: wrongVersion(code) })).json();
+  assert.equal(wrong.field, "code");
   await pool.query("UPDATE email_codes SET expires_at = now()");
   await expectStatus(anonymous, "/registration/confirm", 400, { token, code });
   await pool.query("UPDATE email_codes SET expires_at = now() + interval '1 minute'");
@@ -104,9 +138,9 @@ test("thirty wrong codes in a day ban codes and sign-in for two hours", () => wi
   const login = { identifier: visitor.email, password: visitor.password };
   const token = await requestCode(base, "/registration", visitor);
   const code = lastCode(mailbox);
-  await expectStatus(anonymous, "/registration/confirm", 400, { token, code: wrongVersion(code) });
-  await pool.query("UPDATE code_failures SET day_failures = 29");
-  const banned = await (await expectStatus(anonymous, "/registration/confirm", 429, { token, code: wrongVersion(code) })).json();
+  const wrong = { token, code: wrongVersion(code) };
+  for (let tries = 0; tries < 29; tries += 1) await expectStatus(anonymous, "/registration/confirm", 400, wrong);
+  const banned = await (await expectStatus(anonymous, "/registration/confirm", 429, wrong)).json();
   assert.match(banned.message, /30 kali salah.*2 jam/);
   assert.ok(banned.retryAfter > 7190 && banned.retryAfter <= 7200);
   await expectStatus(anonymous, "/registration/confirm", 429, { token, code });
@@ -141,25 +175,18 @@ test("a stranger's wrong reset codes ban the stranger's network and not the owne
   await expectStatus(anonymous, "/session/login", 200, login);
 }));
 
-test("wrong codes are counted per minute and per day, and a ban starts a fresh count", () => {
+test("wrong codes are counted per day, and a ban starts a fresh count", () => {
   const start = new Date("2026-12-29T08:00:00Z");
   const after = (minutes: number) => new Date(start.getTime() + minutes * 60_000);
-  let failures: CodeFailures | undefined;
-  for (let tries = 0; tries < 9; tries += 1) failures = countFailure(failures, "a", start);
-  assert.equal(codeEntryLimit(failures, start), undefined);
-  failures = countFailure(failures, "b", start);
-  assert.equal(codeEntryLimit(failures, start)?.retryAfter, 60);
-  assert.equal(codeEntryLimit(failures, after(1)), undefined);
-  for (let tries = 0; tries < 19; tries += 1) failures = countFailure(failures, "a", after(1 + tries));
-  assert.deepEqual([failures.dayFailures, failures.bannedUntil], [29, null]);
+  let failures = countFailure(undefined, "b", start);
+  for (let tries = 0; tries < 28; tries += 1) failures = countFailure(failures, "a", after(tries));
+  assert.deepEqual([failures.dayFailures, codeEntryLimit(failures, after(28))], [29, undefined]);
   assert.equal(countFailure(failures, "a", after(24 * 60)).dayFailures, 1);
   failures = countFailure(failures, "a", after(60));
-  assert.deepEqual([failures.bannedUntil, failures.visitors], [after(180), ["a", "b"]]);
+  assert.deepEqual([failures.bannedUntil, failures.visitors], [after(180), ["b", "a"]]);
   assert.equal(codeEntryLimit(failures, after(61))?.retryAfter, 119 * 60);
   assert.equal(codeEntryLimit(failures, after(180)), undefined);
-  assert.deepEqual(countFailure(failures, "c", after(181)), {
-    minuteEndsAt: after(182), minuteFailures: 1, dayEndsAt: after(181 + 24 * 60), dayFailures: 1, bannedUntil: null, visitors: ["c"],
-  });
+  assert.deepEqual(countFailure(failures, "c", after(181)), { dayEndsAt: after(181 + 24 * 60), dayFailures: 1, bannedUntil: null, visitors: ["c"] });
   assert.deepEqual([45, 60, 61, 7200, 5400].map(formatWait), ["45 detik", "1 menit", "2 menit", "2 jam", "1 jam 30 menit"]);
 });
 
@@ -300,19 +327,16 @@ test("unverified sign-ins stay within the hourly code limit", () => withBakery(a
   assert.equal(mailbox.length, 5);
 }));
 
-test("five wrong passwords lock one account for the visitor and leave other accounts open", () => withBakery(async ({ base, pool }) => {
+test("thirty wrong passwords lock one account for the visitor and leave other accounts open", () => withBakery(async ({ base, pool }) => {
   const anonymous = apiClient(base, "");
   await signInSuperadmin(pool, base);
   const password = "kata-sandi-benar";
   await pool.query("UPDATE workspace_accounts SET password_hash = $1", [await hashPassword(password)]);
   const guess = { identifier: "bakery@example.test", password: "salah-sekali" };
-  const lefts = [];
-  for (let tries = 0; tries < 4; tries += 1) {
-    lefts.push(/Sisa (\d)/.exec((await (await expectStatus(anonymous, "/session/login", 401, guess)).json()).message)?.[1]);
-  }
-  assert.deepEqual(lefts, ["4", "3", "2", "1"]);
+  const wrong = await (await expectStatus(anonymous, "/session/login", 401, guess)).json();
+  assert.deepEqual(wrong, { message: "Email, username, atau kata sandi tidak sesuai." });
   await expectStatus(anonymous, "/session/login", 200, { ...guess, password });
-  for (let tries = 0; tries < 4; tries += 1) await expectStatus(anonymous, "/session/login", 401, guess);
+  for (let tries = 0; tries < 29; tries += 1) await expectStatus(anonymous, "/session/login", 401, guess);
 
   const locked = await (await expectStatus(anonymous, "/session/login", 429, guess)).json();
   assert.equal(locked.field, "attempts");
@@ -326,7 +350,7 @@ test("a password reset lifts the sign-in lock for the email and the username", (
   await pool.query("UPDATE workspace_accounts SET username = 'roti.lama'");
   const names = ["bakery@example.test", "roti.lama"];
   for (const identifier of names) {
-    for (let tries = 0; tries < 5; tries += 1) await anonymous.request("/session/login", { identifier, password: "salah-sekali" });
+    for (let tries = 0; tries < 30; tries += 1) await anonymous.request("/session/login", { identifier, password: "salah-sekali" });
     await expectStatus(anonymous, "/session/login", 429, { identifier, password: "salah-sekali" });
   }
   const token = await requestCode(base, "/password-reset", { email: names[0] });
@@ -338,16 +362,16 @@ test("a password reset lifts the sign-in lock for the email and the username", (
 
 test("parallel guesses cannot pass the sign-in limit together", () => withBakery(async ({ base }) => {
   const guess = { identifier: "tidak-ada", password: "salah-sekali" };
-  const answers = await Promise.all(Array.from({ length: 12 }, () => apiClient(base, "").request("/session/login", guess)));
+  const answers = await Promise.all(Array.from({ length: 40 }, () => apiClient(base, "").request("/session/login", guess)));
   const refused = answers.filter(({ status }) => status === 429).length;
-  assert.ok(refused >= 7, String(refused));
+  assert.ok(refused >= 10, String(refused));
 }));
 
 test("too many sign-in attempts from one address are refused", () => withBakery(async ({ base }) => {
   const anonymous = apiClient(base, "");
   const guess = { identifier: "tidak-ada", password: "" };
   // The harness already signed in once. Every guess names another account, so only the limit per address applies.
-  await Promise.all(Array.from({ length: 29 }, (_, index) => anonymous.request("/session/login", { ...guess, identifier: `akun-${index}` })));
+  await Promise.all(Array.from({ length: 99 }, (_, index) => anonymous.request("/session/login", { ...guess, identifier: `akun-${index}` })));
   const refused = await expectStatus(anonymous, "/session/login", 429, guess);
   assert.ok(Number(refused.headers.get("Retry-After")) > 0);
 }));

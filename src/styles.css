@@ -274,7 +274,10 @@ body:has(.workspace-menu-drawer[open]) { overflow: hidden; }
   .sidebar[inert] { transform: translateX(-100%); }
 }
 .topbar__meta { display: flex; align-items: center; gap: 14px; }
-.topbar__meta time { font-size: 14px; font-weight: 400; }
+.topbar__meta time { font-size: 14px; font-weight: 400; text-align: end; text-wrap: balance; }
+/* On a small tablet only the date takes a second line. */
+.topbar .button { flex: none; }
+.topbar .button[aria-current="page"] { background: var(--tint); }
 .avatar {
   display: inline-grid;
   width: 36px;
@@ -516,6 +519,16 @@ body:has(.workspace-menu-drawer[open]) { overflow: hidden; }
 }
 .stock-editor__actions label:has(input:checked) { border-color: var(--blue); background: var(--tint); }
 .stock-editor__actions input { accent-color: var(--blue); }
+.paged-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.pagination { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px 12px; }
+.pagination p { margin: 0; font-size: 15px; font-weight: 650; text-align: center; }
+.pagination > :first-child { justify-self: start; }
+.pagination > :last-child { justify-self: end; }
+@container page (width < 460px) {
+  .pagination { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pagination p { grid-row: 1; grid-column: 1 / -1; }
+  .pagination > .button { justify-self: stretch; }
+}
 .stock-history { margin-top: 10px; }
 .stock-history li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
 .stock-history li div { min-width: 0; overflow-wrap: anywhere; }

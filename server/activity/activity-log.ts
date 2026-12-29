@@ -1,9 +1,9 @@
 import type { Request, Router } from "express";
 import type { Pool, PoolClient } from "pg";
-import { ACTIVITY_PAGE, isActivityKind, MAX_ACTIVITIES, type Activity, type ActivityChange, type ActivityKind } from "../../shared/activity";
-import { isIntegerInRange } from "../../shared/counts";
+import { isActivityKind, type Activity, type ActivityChange, type ActivityKind } from "../../shared/activity";
 import { workspaceId } from "../access/sessions";
 import { refuse } from "../http";
+import { sendPage } from "../paging";
 import { describeDevice } from "./device";
 
 export type ActivityEntry = { kind: ActivityKind; summary: string; changes?: ActivityChange[]; operationId?: string };
@@ -28,15 +28,11 @@ export function recordQuietly(pool: Pool, request: Request | null, bakeryId: str
 
 export function mountActivityLog(api: Router, pool: Pool) {
   api.get("/activity", async (request, response) => {
-    const { kind, limit = String(ACTIVITY_PAGE) } = request.query;
-    const amount = Number(limit);
+    const { kind } = request.query;
     if (kind !== undefined && !isActivityKind(kind)) return refuse(response, "Pilih jenis riwayat yang tersedia.");
-    if (!isIntegerInRange(amount, 1, MAX_ACTIVITIES)) return refuse(response, `Riwayat menampilkan paling banyak ${MAX_ACTIVITIES} catatan.`);
-    const { rows } = await pool.query<Activity>(
+    return sendPage<Activity>(request, response, pool,
       `SELECT id::text, kind, summary, changes, visitor, device, occurred_at AS "occurredAt" FROM account_activity
-       WHERE bakery_id = $1 AND ($2::text IS NULL OR kind = $2) ORDER BY id DESC LIMIT $3`,
-      [workspaceId(response), kind ?? null, amount],
-    );
-    return response.json(rows);
+       WHERE bakery_id = $1 AND ($2::text IS NULL OR kind = $2) ORDER BY account_activity.id DESC`,
+      [workspaceId(response), kind ?? null]);
   });
 }

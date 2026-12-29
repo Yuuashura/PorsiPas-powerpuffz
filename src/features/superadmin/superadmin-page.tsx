@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type { BakeryAccount } from "../../../shared/accounts";
 import { bakeryNameProblem, emailProblem } from "../../../shared/field-rules";
 import { ActionConfirmationProvider } from "../../components/action-confirmation";
@@ -7,9 +7,9 @@ import { BrandMark } from "../../components/brand-mark";
 import { TextField } from "../../components/form-field";
 import { LogoutButton } from "../../components/logout-button";
 import { PageHeading } from "../../components/page-heading";
-import { PageState } from "../../components/page-state";
-import { useApiData } from "../../lib/api";
+import { PagedList } from "../../components/paged-list";
 import { useJsonAction } from "../../lib/use-json-action";
+import { useListAddress, usePages, type Pages } from "../../lib/use-pages";
 import { AccountRow } from "./account-row";
 import { NewPasswordField } from "./new-password-field";
 import "./superadmin.css";
@@ -38,17 +38,35 @@ function RegisterBakeryForm({ onRegistered }: { onRegistered: () => void }) {
   );
 }
 
-function AccountList({ accounts, onChanged }: { accounts: BakeryAccount[]; onChanged: () => void }) {
-  if (!accounts.length) return <p>Belum ada akun. Isi formulir Daftarkan bakery untuk membuat akun pertama.</p>;
+const searchParameter = "cari";
+
+function AccountSearch() {
+  const { search, setFilter } = useListAddress();
+  const [text, setText] = useState(search.get(searchParameter) ?? "");
   return (
-    <ul className="account-list">
-      {accounts.map((account) => <AccountRow key={account.bakeryId} account={account} onChanged={onChanged} />)}
-    </ul>
+    <TextField label="Cari akun" type="search" placeholder="Nama, email, atau username" maxLength={254} value={text}
+      onChange={(event) => {
+        setText(event.target.value);
+        setFilter(searchParameter, event.target.value.trim());
+      }} />
+  );
+}
+
+function AccountList({ list, searching }: { list: Pages<BakeryAccount>; searching: boolean }) {
+  return (
+    <PagedList list={list} label="akun bakery" empty={
+      <p>{searching ? "Tidak ada akun yang cocok. Coba kata lain." : "Belum ada akun. Isi formulir Daftarkan bakery untuk membuat akun pertama."}</p>
+    }>
+      {(accounts) => <ul className="account-list">
+        {accounts.map((account) => <AccountRow key={account.bakeryId} account={account} onChanged={list.reload} />)}
+      </ul>}
+    </PagedList>
   );
 }
 
 export function SuperadminPage({ email, onLogout }: { email: string; onLogout: () => void }) {
-  const { data: accounts, error, reload } = useApiData<BakeryAccount[]>("/api/accounts");
+  const searchText = useListAddress().search.get(searchParameter);
+  const list = usePages<BakeryAccount>("/api/accounts", { search: searchText });
   useEffect(() => { document.title = "Akun bakery · PorsiPas"; }, []);
   return (
     <div className="planning-theme superadmin-layout">
@@ -64,10 +82,10 @@ export function SuperadminPage({ email, onLogout }: { email: string; onLogout: (
           <div className="two-column-layout">
             <section className="panel">
               <h2>Akun terdaftar</h2>
-              {error || !accounts ? <PageState error={error} retry={reload} />
-                : <AccountList accounts={accounts} onChanged={reload} />}
+              <AccountSearch />
+              <AccountList list={list} searching={Boolean(searchText)} />
             </section>
-            <RegisterBakeryForm onRegistered={reload} />
+            <RegisterBakeryForm onRegistered={list.reload} />
           </div>
         </main>
       </ActionConfirmationProvider>

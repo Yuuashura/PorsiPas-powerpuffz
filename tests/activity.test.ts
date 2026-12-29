@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 import type { Activity } from "../shared/activity";
+import type { Page } from "../shared/paging";
 import { findDescription } from "../server/activity/change-log";
 import { describeDevice } from "../server/activity/device";
 import type { OperationDay } from "../shared/operations";
@@ -10,7 +11,8 @@ import { expectStatus, signIn, signInSuperadmin, withBakery, type Api } from "./
 
 const cokelat = "UNY-CKT";
 
-const changesOf = (api: Api) => api.get<Activity[]>("/activity?kind=change");
+const activityOf = async (api: Api, query = "") => (await api.get<Page<Activity>>(`/activity${query}`)).rows;
+const changesOf = (api: Api) => activityOf(api, "?kind=change");
 
 test("every route that changes shop data has a description", async () => {
   const folders = ["server/planning-flow", "server/shift-flow"];
@@ -53,7 +55,7 @@ test("a working day leaves a readable trail and a repeated request leaves one en
 
   const other = { name: "Toko Lain", email: "lain@example.test", password: "kata-sandi-lain" };
   await expectStatus(await signInSuperadmin(pool, base), "/accounts", 201, other);
-  assert.deepEqual((await (await signIn(base, other)).get<Activity[]>("/activity")).map(({ summary }) => summary), ["Masuk"]);
+  assert.deepEqual((await activityOf(await signIn(base, other))).map(({ summary }) => summary), ["Masuk"]);
 }, true));
 
 test("sign-ins, failed attempts and admin changes appear with their device", () => withBakery(async ({ api, base, pool }) => {
@@ -62,13 +64,13 @@ test("sign-ins, failed attempts and admin changes appear with their device", () 
   await expectStatus(api, "/session/login", 401, { identifier: "bakery@example.test", password: "salah" });
   await expectStatus(superadmin, `/accounts/${id}/password`, 200, { password: "kata-sandi-admin" }, "PUT");
   const again = await signIn(base, { email: "bakery@example.test", password: "kata-sandi-admin" });
-  const entries = await again.get<Activity[]>("/activity");
+  const entries = await activityOf(again);
   assert.deepEqual(entries.map(({ kind, summary }) => [kind, summary]), [
     ["sign-in", "Masuk"], ["account", "Admin mengganti kata sandi"], ["sign-in", "Percobaan masuk gagal, kata sandi salah"], ["sign-in", "Masuk"],
   ]);
   assert.deepEqual([entries[0].visitor, entries[1].visitor, entries[1].device], ["127.0.0.1", null, "Admin PorsiPas"]);
-  assert.equal((await again.get<Activity[]>("/activity?kind=sign-in&limit=2")).length, 2);
-  for (const query of ["kind=lain", "limit=0", "limit=201", "limit=abc"]) await expectStatus(again, `/activity?${query}`, 400);
+  assert.equal((await activityOf(again, "?kind=sign-in")).length, 3);
+  for (const query of ["kind=lain", "page=0", "page=-1", "page=abc", "page=1&page=2"]) await expectStatus(again, `/activity?${query}`, 400);
 }));
 
 test("devices are named the way owners know them", () => {

@@ -10,7 +10,8 @@
 }
 .superadmin-bar .brand { margin: 0; }
 .superadmin-bar__email { margin-inline-start: auto; min-width: 0; overflow-wrap: anywhere; font-size: 0.875rem; }
-.account-list { margin: 12px 0 0; padding: 0; list-style: none; }
+.superadmin-layout .panel:not(.operation-editor) > .stacked-field { margin-block: 12px; }
+.account-list { margin: 0; padding: 0; list-style: none; }
 .account-list li {
   display: flex;
   flex-wrap: wrap;

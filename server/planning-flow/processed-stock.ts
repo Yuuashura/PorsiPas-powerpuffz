@@ -1,10 +1,11 @@
 import type { Router } from "express";
 import type { Pool, PoolClient } from "pg";
-import type { ProcessedBatch, ProcessedExitKind, ProcessedExitTotal, ProcessedStock, ProcessedStockData } from "../../shared/processed-stock";
+import type { ProcessedBatch, ProcessedExitKind, ProcessedExitTotal, ProcessedStock } from "../../shared/processed-stock";
 import type { ClosingSelection } from "../../shared/closing";
 import { isRecordedUnitCount } from "../../shared/shifts";
 import { withBakeryTransaction } from "../database";
-import { isOperationId, refuse, sendOperationResult } from "../http";
+import { isBusinessDate, isOperationId, refuse, sendOperationResult } from "../http";
+import { sendPage } from "../paging";
 import { workspaceId } from "../access/sessions";
 import { dayError } from "./day-transaction";
 
@@ -44,20 +45,22 @@ export async function readProcessedProducts(database: Pool | PoolClient, bakeryI
   return rows;
 }
 
-export async function readProcessedBatches(pool: Pool, bakeryId: string, date?: string) {
-  const { rows } = await pool.query<ProcessedBatch>(
-    `SELECT b.id, b.business_date::text AS "businessDate", b.product_code AS "productCode", target.name AS "productName",
-            b.output_unit AS unit, b.output_units AS "outputUnits",
-            jsonb_agg(jsonb_build_object('name', source.name, 'units', i.input_units) ORDER BY source.name) AS inputs
-     FROM drying_batches b
-     JOIN products target ON (target.bakery_id, target.code) = (b.bakery_id, b.product_code)
-     JOIN drying_inputs i ON (i.bakery_id, i.batch_id) = (b.bakery_id, b.id)
-     JOIN products source ON (source.bakery_id, source.code) = (i.bakery_id, i.product_code)
-     WHERE b.bakery_id = $1 AND b.output_unit IS NOT NULL AND ($2::date IS NULL OR b.business_date = $2)
-     GROUP BY b.bakery_id, b.id, target.name
-     ORDER BY (b.output_units IS NULL) DESC, b.business_date DESC, target.name, b.id`, [bakeryId, date ?? null],
-  );
-  return rows;
+/** Batches that still wait for a result come first. A date or a batch id narrows the list. */
+const batchesQuery = `
+  SELECT b.id, b.business_date::text AS "businessDate", b.product_code AS "productCode", target.name AS "productName",
+         b.output_unit AS unit, b.output_units AS "outputUnits",
+         jsonb_agg(jsonb_build_object('name', source.name, 'units', i.input_units) ORDER BY source.name) AS inputs
+  FROM drying_batches b
+  JOIN products target ON (target.bakery_id, target.code) = (b.bakery_id, b.product_code)
+  JOIN drying_inputs i ON (i.bakery_id, i.batch_id) = (b.bakery_id, b.id)
+  JOIN products source ON (source.bakery_id, source.code) = (i.bakery_id, i.product_code)
+  WHERE b.bakery_id = $1 AND b.output_unit IS NOT NULL
+    AND ($2::date IS NULL OR b.business_date = $2) AND ($3::text IS NULL OR b.id = $3)
+  GROUP BY b.bakery_id, b.id, target.name
+  ORDER BY (b.output_units IS NULL) DESC, b.business_date DESC, target.name, b.id`;
+
+export async function readProcessedBatches(pool: Pool, bakeryId: string, date: string) {
+  return (await pool.query<ProcessedBatch>(batchesQuery, [bakeryId, date, null])).rows;
 }
 
 export async function readProcessedExits(pool: Pool, bakeryId: string, date: string) {
@@ -114,12 +117,13 @@ function recordProcessedExit(pool: Pool, bakeryId: string, exit: {
 }
 
 export function mountProcessedStock(api: Router, pool: Pool) {
-  api.get("/drying", async (_request, response) => {
-    const bakeryId = workspaceId(response);
-    const [products, batches] = await Promise.all([readProcessedProducts(pool, bakeryId), readProcessedBatches(pool, bakeryId)]);
-    const data: ProcessedStockData = { products, batches };
-    response.json(data);
+  api.get("/drying", async (request, response) => {
+    const { date = null, batch = null } = request.query;
+    if (date !== null && !isBusinessDate(date)) return refuse(response, "Tanggal olahan tidak valid.");
+    if (batch !== null && typeof batch !== "string") return refuse(response, "Olahan tidak valid.");
+    return sendPage<ProcessedBatch>(request, response, pool, batchesQuery, [workspaceId(response), date, batch]);
   });
+  api.get("/drying/stock", async (_request, response) => { response.json(await readProcessedProducts(pool, workspaceId(response))); });
 
   api.post("/drying/:id/confirm", async (request, response) => {
     const outputUnits: unknown = request.body?.outputUnits;

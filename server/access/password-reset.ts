@@ -7,16 +7,10 @@ import { refuse, sendOperationResult } from "../http";
 import type { SendMail } from "../mailer";
 import { addressGroup, limitRequests } from "../request-limit";
 import { passwordCodeMail } from "./account-mail";
-import { changePassword, findAccount } from "./account-store";
+import { changePassword, findRecoverable } from "./account-store";
 import { hashPassword, isNewPassword, normalizeAccountEmail } from "./credentials";
 import { discardCodes, issueCode, parseCodeAnswer, redeemCode, wrongCode, type CodeAnswer } from "./email-codes";
 import type { SignInFailures } from "./sign-in-failures";
-
-/** The superadmin password comes from .env, so only active bakery accounts can be recovered by email. */
-async function findRecoverable(database: Pool | PoolClient, email: string) {
-  const account = await findAccount(database, email);
-  return account?.active && account.bakeryId ? { email, username: account.username, bakeryId: account.bakeryId } : null;
-}
 
 async function deliverCode(pool: Pool, sendMail: SendMail, email: string, code: string) {
   if (await findRecoverable(pool, email)) await sendMail({ to: email, ...passwordCodeMail(code) });

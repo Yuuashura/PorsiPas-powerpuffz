@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
-import type { BakeryAccount } from "../../shared/accounts";
 
 type Database = Pool | PoolClient;
 export type Account = { email: string; username: string | null; bakeryId: string | null; passwordHash: string; active: boolean };
@@ -9,14 +8,12 @@ export type NewAccount = { bakeryName: string; email: string; username: string |
 export const emailTaken = { status: 409, message: "Email sudah dipakai akun lain." };
 export const usernameTaken = { status: 409, field: "username", message: "Username sudah dipakai. Pilih username lain." };
 
-export async function listAccounts(pool: Pool) {
-  const { rows } = await pool.query<BakeryAccount>(
-    `SELECT b.id AS "bakeryId", b.name AS "bakeryName", a.email, a.username, a.disabled_at IS NULL AS active
-     FROM workspace_accounts a JOIN bakeries b ON b.id = a.bakery_id
-     ORDER BY lower(b.name), a.email`,
-  );
-  return rows;
-}
+/** The search looks for the text as typed, so "%" and "_" have no special meaning. */
+export const accountsQuery = `
+  SELECT b.id AS "bakeryId", b.name AS "bakeryName", a.email, a.username, a.disabled_at IS NULL AS active
+  FROM workspace_accounts a JOIN bakeries b ON b.id = a.bakery_id
+  WHERE strpos(lower(concat_ws(' ', b.name, a.email, a.username)), lower($1)) > 0
+  ORDER BY lower(b.name), a.email`;
 
 /** Usernames cannot contain "@", so one text never matches the email of one account and the username of another. */
 export async function findAccount(database: Database, emailOrUsername: string): Promise<Account | undefined> {
@@ -26,6 +23,12 @@ export async function findAccount(database: Database, emailOrUsername: string): 
      UNION ALL SELECT email, NULL, NULL, password_hash, true FROM superadmins WHERE email = $1`, [emailOrUsername],
   );
   return rows[0];
+}
+
+/** The superadmin password comes from .env, so only active bakery accounts can be recovered by email. */
+export async function findRecoverable(database: Database, email: string) {
+  const account = await findAccount(database, email);
+  return account?.active && account.bakeryId ? { email, username: account.username, bakeryId: account.bakeryId } : null;
 }
 
 export async function findBakeryAccount(database: Database, bakeryId: string) {
@@ -49,7 +52,13 @@ export async function insertAccount(client: PoolClient, { bakeryName, email, use
   return bakeryId;
 }
 
-/** Explains a refused insertAccount, or returns undefined when the error means something else. */
+/** Hands an existing shop to the person who proved its email. A username is only added when the shop has none, and its data stays. */
+export async function reopenAccount(client: PoolClient, bakeryId: string, { username, passwordHash }: Pick<NewAccount, "username" | "passwordHash">) {
+  await client.query("UPDATE workspace_accounts SET username = COALESCE(username, $2) WHERE bakery_id = $1", [bakeryId, username]);
+  await changePassword(client, bakeryId, passwordHash);
+}
+
+/** Explains a refused insertAccount, or reopenAccount, or returns undefined when the error means something else. */
 export function describeDuplicate(error: unknown) {
   if (typeof error !== "object" || error === null || !("code" in error) || error.code !== "23505") return;
   return "constraint" in error && error.constraint === "workspace_accounts_username_key" ? usernameTaken : emailTaken;
