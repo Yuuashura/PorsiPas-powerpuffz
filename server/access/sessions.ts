@@ -1,7 +1,8 @@
 import { randomBytes } from "node:crypto";
 import type { Request, RequestHandler, Response } from "express";
 import type { Pool } from "pg";
-import type { OperationMode, Session, Workspace } from "../../shared/workspace";
+import type { Session, Workspace } from "../../shared/workspace";
+import { currentSession } from "../session-context";
 import { sha256 } from "./credentials";
 
 const cookieName = "porsipas_session";
@@ -69,18 +70,6 @@ export async function endSession(pool: Pool, request: Request, response: Respons
   const token = cookieToken(request);
   if (token) await pool.query("DELETE FROM workspace_sessions WHERE token_hash = $1", [sha256(token)]);
   response.clearCookie(cookieName, { path: "/" }).json({ signedIn: false });
-}
-
-export function currentSession(response: Response): Session {
-  return response.locals.session;
-}
-
-export function workspaceId(response: Response): string {
-  return response.locals.bakeryId;
-}
-
-export function operationMode(response: Response): OperationMode {
-  return response.locals.operationMode;
 }
 
 export const refuseCrossSiteWrites: RequestHandler = (request, response, next) => {

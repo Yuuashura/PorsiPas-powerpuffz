@@ -1,6 +1,6 @@
 import { useToast } from "../../components/action-toast";
 import { formatCountdown } from "../../lib/format";
-import { useJsonAction } from "../../lib/use-json-action";
+import { useJsonAction } from "../../components/use-json-action";
 import { newCodeRequest, type CodeRequest } from "./code-request";
 import { useSecondsLeft } from "./use-seconds-left";
 

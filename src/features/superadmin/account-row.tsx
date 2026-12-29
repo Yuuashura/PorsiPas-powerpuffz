@@ -3,7 +3,7 @@ import type { BakeryAccount } from "../../../shared/accounts";
 import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
 import { SubmitButton } from "../../components/submit-button";
-import { useJsonAction } from "../../lib/use-json-action";
+import { useJsonAction } from "../../components/use-json-action";
 import { NewPasswordField } from "./new-password-field";
 
 function PasswordForm({ account, onSaved }: { account: BakeryAccount; onSaved: () => void }) {

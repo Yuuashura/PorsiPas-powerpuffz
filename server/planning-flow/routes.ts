@@ -4,7 +4,7 @@ import { isIntegerInRange, isRecordedUnitCount } from "../../shared/counts";
 import type { MorningCount } from "../../shared/operations";
 import type { DraftSelection } from "../../shared/planning";
 import { MAX_PLANNED_TRAYS } from "../../shared/production";
-import { workspaceId } from "../access/sessions";
+import { workspaceId } from "../session-context";
 import { isBusinessDate, isOperationId, refuse, sendOperationResult } from "../http";
 import { parseClosingSelections, readClosing, saveClosing } from "./closing";
 import { mountCatalog } from "./catalog";

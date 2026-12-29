@@ -1,6 +1,15 @@
-.dough-text { display: inline-flex; position: relative; white-space: pre; }
+.dough-text {
+  display: inline-flex;
+  position: relative;
+  white-space: pre;
+}
+
 /* Each letter is as tall as the link, so the pull starts anywhere on it. It grows from the baseline, where dough would stick. */
-.dough-text__letter { display: block; line-height: 44px; transform-origin: 50% 62%; }
+.dough-text__letter {
+  display: block;
+  line-height: 44px;
+  transform-origin: 50% 62%;
+}
 
 /* A strip of dough under the word. */
 .dough-text::after {
@@ -13,26 +22,51 @@
   content: "";
   scale: 0 1;
 }
-:is(a:hover, a:focus-visible) > .dough-text::after { scale: 1; }
+
+:is(a:hover, a:focus-visible) > .dough-text::after {
+  scale: 1;
+}
 
 @media (prefers-reduced-motion: no-preference) {
-  .dough-text__letter, .dough-text::after {
+  .dough-text__letter,
+  .dough-text::after {
     /* Overshoots twice before it rests, like dough that springs back. */
     --dough: 620ms linear(0, 0.42 9%, 0.98 20%, 1.2 29%, 1.13 38%, 0.95 51%, 0.97 62%, 1.02 76%, 1);
+
     transition: scale var(--dough);
   }
+
   @media (hover: hover) and (pointer: fine) {
-    .dough-text__letter:hover { scale: 0.9 1.62; transition-duration: 180ms; }
+    .dough-text__letter:hover {
+      scale: 0.9 1.62;
+      transition-duration: 180ms;
+    }
+
     .dough-text__letter:hover + .dough-text__letter,
-    .dough-text__letter:has(+ .dough-text__letter:hover) { scale: 0.95 1.34; transition-duration: 220ms; }
+    .dough-text__letter:has(+ .dough-text__letter:hover) {
+      scale: 0.95 1.34;
+      transition-duration: 220ms;
+    }
+
     .dough-text__letter:hover + .dough-text__letter + .dough-text__letter,
-    .dough-text__letter:has(+ .dough-text__letter + .dough-text__letter:hover) { scale: 1 1.13; transition-duration: 260ms; }
+    .dough-text__letter:has(+ .dough-text__letter + .dough-text__letter:hover) {
+      scale: 1 1.13;
+      transition-duration: 260ms;
+    }
   }
+
   /* The keyboard has no pointer to follow, so the pull runs through the word once. */
-  a:focus-visible > .dough-text > .dough-text__letter { animation: dough-pull 520ms ease-out calc(var(--letter) * 38ms); }
+  a:focus-visible > .dough-text > .dough-text__letter {
+    animation: dough-pull 520ms ease-out calc(var(--letter) * 38ms);
+  }
 }
 
 @keyframes dough-pull {
-  35% { scale: 0.9 1.5; }
-  65% { scale: 1.06 0.9; }
+  35% {
+    scale: 0.9 1.5;
+  }
+
+  65% {
+    scale: 1.06 0.9;
+  }
 }

@@ -115,8 +115,9 @@ export function PlanEditor({ day, productCode, pending, onInventoryVisit, clearP
 
   /** An emptied number has no meaning yet, so it is filled in before another product hides it. */
   function openProduct(code: string) {
-    const field = form.current?.querySelector<HTMLInputElement>(".batch-own input");
-    if (field?.value !== "" || field.reportValidity()) setDraft({ ...draft, activeCode: code });
+    const field = form.current?.elements.namedItem("own-trays");
+    const emptied = field instanceof HTMLInputElement && field.value === "";
+    if (!emptied || field.reportValidity()) setDraft({ ...draft, activeCode: code });
   }
 
   function update(trays: TraySelection) {

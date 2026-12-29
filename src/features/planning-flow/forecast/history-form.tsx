@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type SubmitEvent } from "react";
 import { FORECAST_HISTORY_DAYS } from "../../../../shared/forecast";
 import { MAX_RECORDED_UNIT_COUNT } from "../../../../shared/counts";
 import { useConfirmAction } from "../../../components/action-confirmation";
@@ -6,7 +6,7 @@ import { useToast } from "../../../components/action-toast";
 import { TextField } from "../../../components/form-field";
 import { QuantityField } from "../../../components/quantity-field";
 import { SubmitButton } from "../../../components/submit-button";
-import { useJsonAction } from "../../../lib/use-json-action";
+import { useJsonAction } from "../../../components/use-json-action";
 import { historyDateProblem, readHistory } from "./history-draft";
 
 function HistoryFields({ rowId, dates, changeDate, beforeDate }: {
@@ -24,6 +24,16 @@ function HistoryFields({ rowId, dates, changeDate, beforeDate }: {
       {stockout && <QuantityField label="Permintaan tambahan (opsional)" name={`unmet-${rowId}`} max={MAX_RECORDED_UNIT_COUNT}
         required={false} placeholder="Kosong jika belum diketahui" />}
     </fieldset>
+  );
+}
+
+function HistoryActions({ rows, sending, add, removeLast }: { rows: number; sending: boolean; add: () => void; removeLast: () => void }) {
+  return (
+    <div className="closing-footer">
+      {rows > 1 && <button className="button button--outline" type="button" disabled={sending} onClick={removeLast}>Hapus catatan terakhir</button>}
+      {rows < FORECAST_HISTORY_DAYS && <button className="button button--outline" type="button" disabled={sending} onClick={add}>Tambah tanggal</button>}
+      <SubmitButton sending={sending}>Simpan riwayat</SubmitButton>
+    </div>
   );
 }
 
@@ -46,34 +56,29 @@ export function HistoryForm({ date, productCode, onSaved }: { date: string; prod
     showToast("info", "Catatan terakhir dihapus dari formulir.");
   }
 
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const history = readHistory(new FormData(event.currentTarget), rowIds);
+    if (!await confirm({
+      title: "Simpan riwayat penjualan?",
+      description: "Entri riwayat awal pada tanggal yang sama akan diperbarui. Aplikasi akan menghitung ulang perkiraan.",
+      confirmLabel: "Simpan riwayat",
+    })) return;
+    if (!await send(`/api/operation-days/${date}/history`, { productCode, history })) return;
+    showToast("success", "Riwayat tersimpan. Perkiraan sudah diperbarui.");
+    setDates([""]);
+    setRevision((previous) => previous + 1);
+    onSaved();
+  }
+
   return (
     <details className="panel material-setup animated-details">
       <summary>Masukkan riwayat penjualan awal</summary>
-      <form key={revision} className="operation-editor" onSubmit={async (event) => {
-        event.preventDefault();
-        const history = readHistory(new FormData(event.currentTarget), rowIds);
-        if (!await confirm({
-          title: "Simpan riwayat penjualan?",
-          description: "Entri riwayat awal pada tanggal yang sama akan diperbarui. Aplikasi akan menghitung ulang perkiraan.",
-          confirmLabel: "Simpan riwayat",
-        })) return;
-        if (await send(`/api/operation-days/${date}/history`, { productCode, history })) {
-          showToast("success", "Riwayat tersimpan. Perkiraan sudah diperbarui.");
-          setDates([""]);
-          setRevision((previous) => previous + 1);
-          onSaved();
-        }
-      }}>
+      <form key={revision} className="operation-editor" onSubmit={submit}>
         <p>Isi penjualan pada hari sebelumnya. Hari operasional boleh tidak berurutan.</p>
         {rowIds.map((rowId) => <HistoryFields key={rowId} rowId={rowId} dates={dates} beforeDate={date}
           changeDate={(value) => setDates(dates.map((item, index) => index === rowId ? value : item))} />)}
-        <div className="closing-footer">
-          {dates.length > 1 && <button className="button button--outline" type="button" disabled={sending}
-            onClick={removeLastEntry}>Hapus catatan terakhir</button>}
-          {dates.length < FORECAST_HISTORY_DAYS && <button className="button button--outline" type="button" disabled={sending}
-            onClick={() => setDates([...dates, ""])}>Tambah tanggal</button>}
-          <SubmitButton sending={sending}>Simpan riwayat</SubmitButton>
-        </div>
+        <HistoryActions rows={dates.length} sending={sending} add={() => setDates([...dates, ""])} removeLast={removeLastEntry} />
       </form>
     </details>
   );

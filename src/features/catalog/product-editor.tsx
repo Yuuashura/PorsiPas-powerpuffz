@@ -9,7 +9,7 @@ import { FieldFrame, SelectField, TextField } from "../../components/form-field"
 import { ProductPhoto } from "../../components/product-photo";
 import { SubmitButton } from "../../components/submit-button";
 import { preparePhoto } from "../../lib/prepare-photo";
-import { useJsonAction } from "../../lib/use-json-action";
+import { useJsonAction } from "../../components/use-json-action";
 import { DeleteProductButton } from "./delete-product-button";
 
 type PhotoDraft = { data?: string; processing: boolean };

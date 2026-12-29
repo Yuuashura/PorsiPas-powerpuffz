@@ -10,7 +10,7 @@ import { QuantityField } from "../../../components/quantity-field";
 import { SubmitButton } from "../../../components/submit-button";
 import { useApiData } from "../../../lib/api";
 import { formatNumber } from "../../../lib/format";
-import { useJsonAction } from "../../../lib/use-json-action";
+import { useJsonAction } from "../../../components/use-json-action";
 import { StockCountRow, stockCountFieldNames } from "./stock-count-row";
 
 const usageFieldName = (materialCode: string) => `usage-${materialCode}`;

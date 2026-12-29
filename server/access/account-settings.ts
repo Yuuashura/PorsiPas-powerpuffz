@@ -10,7 +10,8 @@ import { emailChangeCodeMail, emailChangedMail, existingAccountMail } from "./ac
 import { changePassword, describeDuplicate, emailTaken, findAccount, findBakeryAccount, usernameTaken } from "./account-store";
 import { hashPassword, isNewPassword, normalizeAccountEmail, normalizeUsername, sha256, verifyPassword } from "./credentials";
 import { deliverCode, discardCodes, issueCode, parseCodeAnswer, readToken, redeemCode, wrongCode, type CodeAnswer } from "./email-codes";
-import { beginSession, workspaceId } from "./sessions";
+import { beginSession } from "./sessions";
+import { workspaceId } from "../session-context";
 import type { SignInFailures } from "./sign-in-failures";
 
 const sameAsBefore = (field: string, message: string) => ({ status: 400, field, message });

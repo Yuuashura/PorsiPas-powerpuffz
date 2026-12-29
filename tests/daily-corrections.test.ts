@@ -9,7 +9,7 @@ import type { ForecastDay } from "../shared/forecast";
 import { dayAfter, type OperationDay } from "../shared/operations";
 import type { ProductionDay } from "../shared/production";
 import { dailyWaste, type ReportData } from "../shared/reports";
-import { nextDailyAction } from "../src/features/planning-flow/daily-steps";
+import { nextDailyAction } from "../src/features/planning-flow/next-action";
 import { bread, cheese, expectStatus, planningBakery, withBakery, type Api } from "./harness";
 
 async function openDay(api: Api, fit: Record<string, number> = {}) {

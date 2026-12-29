@@ -9,6 +9,7 @@
   --navy: #201d17;
   --blue: #201d17;
   --crust: #a4561f;
+
   /* Uneven corners make a straight 2px border look drawn by hand. */
   --sketch: 255px 14px 225px 14px / 14px 225px 14px 255px;
   --sketch-panel: 240px 6px 200px 6px / 6px 200px 6px 240px;
@@ -23,184 +24,254 @@
   --green-bg: #e6ecdd;
   --red: #851f21;
   --red-bg: #f9e4dd;
+
   background: var(--page);
   color: var(--ink);
 }
 
 @scope (.planning-theme) {
-  :focus-visible, .quantity-input:focus-within { outline-color: #765023; }
-  .sidebar { background: var(--surface); color: var(--ink); border-color: var(--line); }
-  .sidebar :focus-visible { outline-color: #765023; }
-  .brand { color: var(--ink); }
-  .workspace { border-color: var(--line); }
-  .topbar { background: var(--surface); color: var(--ink); }
-  .topbar time { font-size: 0.95rem; font-weight: 400; }
-  .menu-section { display: grid; gap: 3px; margin-bottom: 12px; }
-  .menu-section h2 { color: var(--muted); font-family: var(--font-text); font-size: 0.875rem; font-weight: 650; }
-  .navigation a { color: var(--ink); min-height: 36px; justify-content: space-between; border-radius: 0; }
-  .navigation a:hover { background: var(--tint); }
-  .navigation a[aria-current="page"] { background: var(--ink); color: var(--surface); }
-  .menu-complete { color: #426348; }
-  .navigation a[aria-current="page"] .menu-complete { color: #c4e0bd; }
-  .page-heading h1 { font-size: clamp(1.6rem, 3.7vw, 2.5rem); }
-  .panel h2, .daily-production h2 { font-size: clamp(1.02rem, 2.5vw, 1.3rem); }
-  .notice, .product-photo, .quantity-input,
-  .stacked-field :is(input, select), .operation-table input,
-  .stock-badge, .dashboard-banner { border-radius: 0; }
-  :is(.panel, .state-panel, .product-card, .action-dialog) { border-width: 2px; border-radius: var(--sketch-panel); }
-  :is(.stacked-field :is(input, select), .quantity-input, .operation-table input) { border-width: 2px; }
-  .stacked-field .quantity-input input { border-width: 0; }
+  :focus-visible,
+  .quantity-input:focus-within {
+    outline-color: #765023;
+  }
+
+  .sidebar {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: var(--line);
+  }
+
+  .sidebar :focus-visible {
+    outline-color: #765023;
+  }
+
+  .brand {
+    color: var(--ink);
+  }
+
+  .workspace {
+    border-color: var(--line);
+  }
+
+  .topbar {
+    background: var(--surface);
+    color: var(--ink);
+  }
+
+  .topbar time {
+    font-size: 0.95rem;
+    font-weight: 400;
+  }
+
+  .menu-section {
+    display: grid;
+    gap: 3px;
+    margin-bottom: 12px;
+  }
+
+  .menu-section h2 {
+    color: var(--muted);
+    font-family: var(--font-text);
+    font-size: 0.875rem;
+    font-weight: 650;
+  }
+
+  .navigation a {
+    color: var(--ink);
+    min-height: 36px;
+    justify-content: space-between;
+    border-radius: 0;
+  }
+
+  .navigation a:hover {
+    background: var(--tint);
+  }
+
+  .navigation a[aria-current="page"] {
+    background: var(--ink);
+    color: var(--surface);
+  }
+
+  .menu-complete {
+    color: #426348;
+  }
+
+  .navigation a[aria-current="page"] .menu-complete {
+    color: #c4e0bd;
+  }
+
+  .page-heading h1 {
+    font-size: clamp(1.6rem, 3.7vw, 2.5rem);
+  }
+
+  .panel h2,
+  .daily-production h2 {
+    font-size: clamp(1.02rem, 2.5vw, 1.3rem);
+  }
+
+  .notice,
+  .product-photo,
+  .quantity-input,
+  .stacked-field :is(input, select),
+  .operation-table input,
+  .stock-badge,
+  .dashboard-banner {
+    border-radius: 0;
+  }
+
+  :is(.panel, .state-panel, .product-card, .action-dialog) {
+    border-width: 2px;
+    border-radius: var(--sketch-panel);
+  }
+
+  :is(.stacked-field :is(input, select), .quantity-input, .operation-table input) {
+    border-width: 2px;
+  }
+
+  .stacked-field .quantity-input input {
+    border-width: 0;
+  }
 
   /* Only things that can be pressed carry a hard shadow. Pressing one pushes it into the page. */
-  .button { border: 2px solid var(--line); border-radius: var(--sketch); box-shadow: 3px 3px 0 var(--shadow, var(--line)); }
-  .button--primary, .button--primary:not(:disabled, [aria-disabled="true"]):hover { background: var(--butter); color: var(--ink); }
-  .button--danger { color: var(--surface); }
-  .button:not(:disabled, [aria-disabled="true"]):hover { box-shadow: 5px 5px 0 var(--shadow, var(--line)); translate: -2px -2px; }
-  .button:not(:disabled, [aria-disabled="true"]):active { box-shadow: 0 0 0 var(--shadow, var(--line)); translate: 3px 3px; }
-  .button:is(:disabled, [aria-disabled="true"]) { border-color: var(--muted); background: var(--tint); box-shadow: none; color: var(--muted); }
-  .catalog-card:hover { box-shadow: 5px 5px 0 var(--line); }
+  .button {
+    border: 2px solid var(--line);
+    border-radius: var(--sketch);
+    box-shadow: 3px 3px 0 var(--shadow, var(--line));
+  }
+
+  .button--primary,
+  .button--primary:not(:disabled, [aria-disabled="true"]):hover {
+    background: var(--butter);
+    color: var(--ink);
+  }
+
+  .button--danger {
+    color: var(--surface);
+  }
+
+  .button:not(:disabled, [aria-disabled="true"]):hover {
+    box-shadow: 5px 5px 0 var(--shadow, var(--line));
+    translate: -2px -2px;
+  }
+
+  .button:not(:disabled, [aria-disabled="true"]):active {
+    box-shadow: 0 0 0 var(--shadow, var(--line));
+    translate: 3px 3px;
+  }
+
+  .button:is(:disabled, [aria-disabled="true"]) {
+    border-color: var(--muted);
+    background: var(--tint);
+    box-shadow: none;
+    color: var(--muted);
+  }
+
+  .catalog-card:hover {
+    box-shadow: 5px 5px 0 var(--line);
+  }
 
   /* On a butter surface the main button turns dark, so it still stands out from its background. */
-  .dashboard-banner { border: 2px solid var(--line); border-radius: var(--sketch-panel); background: var(--butter); color: var(--ink); }
-  .dashboard-banner p { opacity: 1; }
-  .dashboard-banner__breads > .product-photo { border: 2px solid var(--line); }
+  .dashboard-banner {
+    border: 2px solid var(--line);
+    border-radius: var(--sketch-panel);
+    background: var(--butter);
+    color: var(--ink);
+  }
+
+  .dashboard-banner p {
+    opacity: 1;
+  }
+
+  .dashboard-banner__breads > .product-photo {
+    border: 2px solid var(--line);
+  }
+
   :is(.home-hero, .dashboard-banner) :is(.button--primary, .button--primary:hover) {
     --shadow: var(--crust);
+
     border-color: var(--ink);
     background: var(--ink);
     color: var(--surface);
   }
-  :is(.home-hero, .dashboard-banner) :is(.button--outline, .button--outline:hover) { border-color: var(--line); background: var(--surface); color: var(--ink); }
-  :is(.home-hero, .dashboard-banner) :focus-visible { outline-color: var(--ink); }
-  .notice { border: 1px solid currentColor; }
-  .panel, .state-panel, .product-card { background: var(--surface); }
-  .panel { min-width: 0; }
-  .production-summary { margin-top: 18px; border: 2px solid var(--line); border-radius: var(--sketch-panel); background: var(--surface); color: var(--ink); }
-  .production-summary > div + div { border-color: var(--line); }
-  .production-summary dt { color: var(--muted); font-size: 0.95rem; }
-  .production-summary dd { font-size: clamp(1.35rem, 2vw, 2rem); }
-  .stock-badge--ready { background: var(--green-bg); color: var(--green); }
-  .stock-badge--empty, .forecast-notice { background: #f8ebcc; color: #654808; }
-  .catalog-filters [aria-pressed="true"] { color: var(--surface); background: var(--ink); }
-  .setup-steps { margin: 0; padding: 0; list-style: none; }
-  .setup-steps li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding: 10px 0; }
-  .setup-steps li span { color: var(--muted); }
-  .setup-steps a { text-decoration: underline; }
-  .daily-flow-guide { margin-block: 16px; }
-  .daily-flow-guide__steps {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
-    gap: 6px 12px;
-    margin: 10px 0 0;
-    padding: 0;
-    list-style: none;
-  }
-  .daily-flow-guide__steps a {
-    display: grid;
-    grid-template-columns: 1.5rem minmax(0, 1fr);
-    align-items: start;
-    gap: 8px;
-    min-height: 44px;
-    height: 100%;
-    padding: 8px;
-    border-top: 1px solid var(--line);
-  }
-  .daily-flow-guide__steps a:hover { background: var(--tint); }
-  .daily-flow-guide__steps a[aria-current="step"] { background: linear-gradient(var(--nav-current) 0 0) no-repeat 0 0 / 100% 100%; }
-  .daily-flow-guide__steps small { display: block; color: var(--muted); font-size: 0.875rem; }
-  .daily-flow-guide__steps .daily-flow-guide__next { color: var(--ink); font-weight: 700; }
-  .daily-flow-guide__number { text-align: center; font-weight: 700; }
-  .daily-step-position {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 12px;
-    margin: -6px 0 12px;
-    color: var(--muted);
-    font-size: 0.9rem;
-  }
-  .daily-step-position a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; }
-  /* Numbers and headings keep whole words. Only a product or material name may break, and its column gives way last. */
-  .operation-table tbody th { min-width: 8.5rem; overflow-wrap: anywhere; }
-  .closing-mobile-label { display: none; }
-  .forecast-selector { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
-  :is(.forecast-selector, .allocation-target) select { min-height: 44px; padding: 8px; border: 1px solid var(--line); min-width: 0; max-width: 100%; background: var(--surface); }
-  .forecast-history, .forecast-result, .batch-choices, .production-editor, .closing-summary { display: grid; gap: 12px; }
-  .chart-breakdown, .chart-note { font-size: 0.9rem; }
-  .chart-breakdown summary { cursor: pointer; font-weight: 650; }
-  .chart-breakdown dl { margin-top: 8px; }
-  .chart-breakdown dl > div { padding: 7px 0; border-top: 1px solid var(--line); }
-  .chart-breakdown dt { font-weight: 650; }
-  .forecast-estimate strong { display: block; font-size: 1.6rem; }
-  .forecast-result dl div, .closing-summary dl div { display: flex; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); }
-  .batch-option { display: flex; gap: 10px; border: 1px solid var(--line); padding: 12px; margin-top: 8px; }
-  .batch-option:has(input:checked) { outline: 2px solid var(--ink); outline-offset: -2px; background: var(--tint); }
-  :is(.batch-option, .batch-own) small { display: block; margin-block: 4px; }
-  .check-field, .plan-acknowledge { display: flex; align-items: start; gap: 10px; }
-  .check-field input, .plan-acknowledge input, .batch-option input { accent-color: var(--ink); width: 17px; min-height: 17px; }
-  .history-row { margin-block: 8px; padding: 10px; border: 1px solid var(--line); }
-  .recipe-line { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; padding: 8px 0; }
-  .recipe-line .stacked-field { gap: 0; }
-  .recipe-line label { margin: 0; }
-  .recipe-line .quantity-input input { appearance: textfield; text-align: end; padding-inline-end: 4px; }
-  .recipe-line .quantity-input input::-webkit-inner-spin-button { appearance: none; }
-  .sale-corrections { display: grid; gap: 8px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
-  .sale-corrections .button { width: 100%; }
-  .sale-corrections form + .button { margin-top: 12px; }
-  .stage-materials { display: grid; gap: 12px; margin-top: 8px; }
-  .production-editor .stage-counts + h3 { margin-top: 12px; }
-  /* Read from across the kitchen, so the trays that are left outweigh everything around them. */
-  .baking-target__headline { font-family: var(--font-heading); font-size: clamp(2.1rem, 6vw, 3.4rem); font-weight: 800; line-height: 1.05; letter-spacing: -0.03em; }
-  .baking-target > :is(p, dl) { margin-top: 8px; }
-  .baking-target dl { display: flex; flex-wrap: wrap; gap: 8px 32px; margin-top: 14px; }
-  .baking-target dt { color: var(--muted); font-size: 0.9rem; }
-  .baking-target dd { font-size: 1.15rem; font-weight: 700; }
-  .trays-left { font-family: var(--font-heading); font-size: 1.9rem; font-weight: 800; line-height: 1; }
-  .closing-form { display: grid; gap: 14px; overflow-wrap: anywhere; }
-  .closing-summary dd { flex-shrink: 0; max-width: 55%; text-align: end; }
-  .closing-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-block: 14px; }
-  .closing-counts dd { margin: 4px 0 0; font-size: 1.2rem; font-weight: 700; }
-  .closing-counts dd.muted { font-size: 0.9rem; font-weight: 400; }
-  .closing-layout { display: grid; gap: 16px; }
-  .closing-layout fieldset { margin: 12px 0; padding: 0; min-width: 0; border: 0; }
-  .allocation-table { width: 100%; border-collapse: collapse; }
-  .allocation-table :is(th, td) { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--line); }
-  .allocation-table input { width: 100%; min-width: 0; max-width: 11ch; min-height: 44px; padding: 5px; border: 1px solid var(--line); background: var(--soft); }
-  .closing-remaining { min-width: 10rem; }
-  .closing-remaining small { display: block; margin-top: 4px; }
-  .allocation-error { color: var(--red); }
-  .allocation-targets { display: grid; grid-template-rows: 1fr; margin-block-start: 16px; }
-  .allocation-targets[data-open="false"] { grid-template-rows: 0fr; margin-block-start: 0; opacity: 0; visibility: hidden; }
-  .allocation-targets__body { min-block-size: 0; overflow: clip; overflow-clip-margin: 6px; }
-  .allocation-targets h3 { margin-block-end: 8px; font-size: 1rem; }
-  .allocation-targets__fields { display: flex; flex-wrap: wrap; gap: 12px 20px; }
-  .allocation-target { flex: 0 1 17rem; min-width: 0; }
-  .allocation-target[data-active="false"] { display: none; }
 
-  @container page (width < 745px) {
-    .closing-mobile-label { display: block; font-size: 0.875rem; color: var(--muted); }
-    .closing-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); overflow-wrap: anywhere; }
-    .closing-counts dt { font-size: 0.875rem; }
-    .allocation-table, .allocation-table :is(tbody, tfoot) { display: block; }
-    .allocation-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-    .allocation-table tr {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px 14px;
-      padding-block: 14px;
-      border-top: 1px solid var(--line);
-    }
-    .allocation-table :is(th, td) { padding: 0; border: 0; }
-    .allocation-table input { max-width: none; margin-top: 4px; }
-    .allocation-table tbody :is(th, .closing-remaining) { grid-column: 1 / -1; }
-    .closing-remaining .closing-mobile-label { display: inline; }
-    .allocation-table tfoot { font-weight: 650; }
-    .allocation-table tfoot th { align-self: center; }
+  :is(.home-hero, .dashboard-banner) :is(.button--outline, .button--outline:hover) {
+    border-color: var(--line);
+    background: var(--surface);
+    color: var(--ink);
   }
-  @media (max-width: 480px) {
-    .operation-table tbody th { min-width: 0; }
-    .recipe-line > :is(.stacked-field, small) { grid-column: 1 / -1; }
-    .stage-counts { grid-template-columns: minmax(0, 1fr); }
-    .production-summary > div + div { border-left: 0; }
+
+  :is(.home-hero, .dashboard-banner) :focus-visible {
+    outline-color: var(--ink);
+  }
+
+  .notice {
+    border: 1px solid currentcolor;
+  }
+
+  .panel,
+  .state-panel,
+  .product-card {
+    background: var(--surface);
+  }
+
+  .panel {
+    min-width: 0;
+  }
+
+  .production-summary {
+    margin-top: 18px;
+    border: 2px solid var(--line);
+    border-radius: var(--sketch-panel);
+    background: var(--surface);
+    color: var(--ink);
+  }
+
+  .production-summary > div + div {
+    border-color: var(--line);
+  }
+
+  .production-summary dt {
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+
+  .production-summary dd {
+    font-size: clamp(1.35rem, 2vw, 2rem);
+  }
+
+  .stock-badge--ready {
+    background: var(--green-bg);
+    color: var(--green);
+  }
+
+  .stock-badge--empty,
+  .forecast-notice {
+    background: #f8ebcc;
+    color: #654808;
+  }
+
+  .catalog-filters [aria-pressed="true"] {
+    color: var(--surface);
+    background: var(--ink);
+  }
+
+  /* Numbers and headings keep whole words. Only a product or material name may break, and its column gives way last. */
+  .operation-table tbody th {
+    min-width: 8.5rem;
+    overflow-wrap: anywhere;
+  }
+
+  @media (width <= 480px) {
+    .operation-table tbody th {
+      min-width: 0;
+    }
+
+    .stage-counts {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .production-summary > div + div {
+      border-left: 0;
+    }
   }
 }

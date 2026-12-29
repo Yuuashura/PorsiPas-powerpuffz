@@ -8,7 +8,7 @@ import { PagedList } from "../../components/paged-list";
 import { QuantityField } from "../../components/quantity-field";
 import { SubmitButton } from "../../components/submit-button";
 import { formatDate, formatNumber } from "../../lib/format";
-import { useJsonAction } from "../../lib/use-json-action";
+import { useJsonAction } from "../../components/use-json-action";
 import { usePages } from "../../lib/use-pages";
 import { formatDryingResult } from "./drying-result";
 

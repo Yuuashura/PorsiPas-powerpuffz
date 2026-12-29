@@ -1,6 +1,6 @@
 import type { OperationDay } from "../../../../shared/operations";
 import { useApiData } from "../../../lib/api";
-import { useJsonAction } from "../../../lib/use-json-action";
+import { useJsonAction } from "../../../components/use-json-action";
 
 export function useOperationDay() {
   return useApiData<OperationDay | null>("/api/operation-days/current");

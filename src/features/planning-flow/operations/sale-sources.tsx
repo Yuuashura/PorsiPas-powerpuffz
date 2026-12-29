@@ -6,7 +6,7 @@ import { useToast } from "../../../components/action-toast";
 import { QuantityField } from "../../../components/quantity-field";
 import { SubmitButton } from "../../../components/submit-button";
 import { formatDate, formatLocalTime, formatNumber } from "../../../lib/format";
-import { useJsonAction } from "../../../lib/use-json-action";
+import { useJsonAction } from "../../../components/use-json-action";
 
 function sourceName(lot: BreadLot, timezone: string) {
   const date = formatDate(lot.originDate);

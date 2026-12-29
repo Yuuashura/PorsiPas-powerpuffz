@@ -1,4 +1,4 @@
-import { useJsonAction } from "../lib/use-json-action";
+import { useJsonAction } from "./use-json-action";
 import { useConfirmAction } from "./action-confirmation";
 
 export function LogoutButton({ onLogout, onLogoutConfirmed, className = "button button--outline" }: {

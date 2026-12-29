@@ -1,0 +1,470 @@
+/* The planning pages: daily steps, forecast, plan, kitchen, sales and closing. The colours and shared parts come from planning-theme.css. */
+@scope (.planning-theme) {
+  .setup-steps {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .setup-steps li {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    border-top: 1px solid var(--line);
+    padding: 10px 0;
+  }
+
+  .setup-steps li span {
+    color: var(--muted);
+  }
+
+  .setup-steps a {
+    text-decoration: underline;
+  }
+
+  .daily-flow-guide {
+    margin-block: 16px;
+  }
+
+  .daily-flow-guide__steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 6px 12px;
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .daily-flow-guide__steps a {
+    display: grid;
+    grid-template-columns: 1.5rem minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
+    min-height: 44px;
+    height: 100%;
+    padding: 8px;
+    border-top: 1px solid var(--line);
+  }
+
+  .daily-flow-guide__steps a:hover {
+    background: var(--tint);
+  }
+
+  .daily-flow-guide__steps a[aria-current="step"] {
+    background: linear-gradient(var(--nav-current) 0 0) no-repeat 0 0 / 100% 100%;
+  }
+
+  .daily-flow-guide__steps small {
+    display: block;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
+
+  .daily-flow-guide__steps .daily-flow-guide__next {
+    color: var(--ink);
+    font-weight: 700;
+  }
+
+  .daily-flow-guide__number {
+    text-align: center;
+    font-weight: 700;
+  }
+
+  .daily-step-position {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin: -6px 0 12px;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  .daily-step-position a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    text-decoration: underline;
+  }
+
+  .closing-mobile-label {
+    display: none;
+  }
+
+  .forecast-selector {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  :is(.forecast-selector, .allocation-target) select {
+    min-height: 44px;
+    padding: 8px;
+    border: 1px solid var(--line);
+    min-width: 0;
+    max-width: 100%;
+    background: var(--surface);
+  }
+
+  .forecast-history,
+  .forecast-result,
+  .batch-choices,
+  .production-editor,
+  .closing-summary {
+    display: grid;
+    gap: 12px;
+  }
+
+  .chart-breakdown,
+  .chart-note {
+    font-size: 0.9rem;
+  }
+
+  .chart-breakdown summary {
+    cursor: pointer;
+    font-weight: 650;
+  }
+
+  .chart-breakdown dl {
+    margin-top: 8px;
+  }
+
+  .chart-breakdown dl > div {
+    padding: 7px 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .chart-breakdown dt {
+    font-weight: 650;
+  }
+
+  .forecast-estimate strong {
+    display: block;
+    font-size: 1.6rem;
+  }
+
+  .forecast-result dl div,
+  .closing-summary dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .batch-option {
+    display: flex;
+    gap: 10px;
+    border: 1px solid var(--line);
+    padding: 12px;
+    margin-top: 8px;
+  }
+
+  .batch-option:has(input:checked) {
+    outline: 2px solid var(--ink);
+    outline-offset: -2px;
+    background: var(--tint);
+  }
+
+  :is(.batch-option, .batch-own) small {
+    display: block;
+    margin-block: 4px;
+  }
+
+  .check-field,
+  .plan-acknowledge {
+    display: flex;
+    align-items: start;
+    gap: 10px;
+  }
+
+  .check-field input,
+  .plan-acknowledge input,
+  .batch-option input {
+    accent-color: var(--ink);
+    width: 17px;
+    min-height: 17px;
+  }
+
+  .history-row {
+    margin-block: 8px;
+    padding: 10px;
+    border: 1px solid var(--line);
+  }
+
+  .recipe-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+    padding: 8px 0;
+  }
+
+  .recipe-line .stacked-field {
+    gap: 0;
+  }
+
+  .recipe-line label {
+    margin: 0;
+  }
+
+  .recipe-line .quantity-input input {
+    appearance: textfield;
+    text-align: end;
+    padding-inline-end: 4px;
+  }
+
+  .recipe-line .quantity-input input::-webkit-inner-spin-button {
+    appearance: none;
+  }
+
+  .sale-corrections {
+    display: grid;
+    gap: 8px;
+    margin-top: 22px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+  }
+
+  .sale-corrections .button {
+    width: 100%;
+  }
+
+  .sale-corrections form + .button {
+    margin-top: 12px;
+  }
+
+  .stage-materials {
+    display: grid;
+    gap: 12px;
+    margin-top: 8px;
+  }
+
+  .production-editor .stage-counts + h3 {
+    margin-top: 12px;
+  }
+
+  /* Read from across the kitchen, so the trays that are left outweigh everything around them. */
+  .baking-target__headline {
+    font-family: var(--font-heading);
+    font-size: clamp(2.1rem, 6vw, 3.4rem);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -0.03em;
+  }
+
+  .baking-target > :is(p, dl) {
+    margin-top: 8px;
+  }
+
+  .baking-target dl {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 32px;
+    margin-top: 14px;
+  }
+
+  .baking-target dt {
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  .baking-target dd {
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+
+  .trays-left {
+    font-family: var(--font-heading);
+    font-size: 1.9rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .closing-form {
+    display: grid;
+    gap: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .closing-summary dd {
+    flex-shrink: 0;
+    max-width: 55%;
+    text-align: end;
+  }
+
+  .closing-counts {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-block: 14px;
+  }
+
+  .closing-counts dd {
+    margin: 4px 0 0;
+    font-size: 1.2rem;
+    font-weight: 700;
+  }
+
+  .closing-counts dd.muted {
+    font-size: 0.9rem;
+    font-weight: 400;
+  }
+
+  .closing-layout {
+    display: grid;
+    gap: 16px;
+  }
+
+  .closing-layout fieldset {
+    margin: 12px 0;
+    padding: 0;
+    min-width: 0;
+    border: 0;
+  }
+
+  .allocation-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .allocation-table :is(th, td) {
+    padding: 8px 6px;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .allocation-table input {
+    width: 100%;
+    min-width: 0;
+    max-width: 11ch;
+    min-height: 44px;
+    padding: 5px;
+    border: 1px solid var(--line);
+    background: var(--soft);
+  }
+
+  .closing-remaining {
+    min-width: 10rem;
+  }
+
+  .closing-remaining small {
+    display: block;
+    margin-top: 4px;
+  }
+
+  .allocation-error {
+    color: var(--red);
+  }
+
+  .allocation-targets {
+    display: grid;
+    grid-template-rows: 1fr;
+    margin-block-start: 16px;
+  }
+
+  .allocation-targets[data-open="false"] {
+    grid-template-rows: 0fr;
+    margin-block-start: 0;
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .allocation-targets__body {
+    min-block-size: 0;
+    overflow: clip;
+    overflow-clip-margin: 6px;
+  }
+
+  .allocation-targets h3 {
+    margin-block-end: 8px;
+    font-size: 1rem;
+  }
+
+  .allocation-targets__fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+  }
+
+  .allocation-target {
+    flex: 0 1 17rem;
+    min-width: 0;
+  }
+
+  .allocation-target[data-active="false"] {
+    display: none;
+  }
+
+  @container page (width < 745px) {
+    .closing-mobile-label {
+      display: block;
+      font-size: 0.875rem;
+      color: var(--muted);
+    }
+
+    .closing-counts {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      overflow-wrap: anywhere;
+    }
+
+    .closing-counts dt {
+      font-size: 0.875rem;
+    }
+
+    .allocation-table,
+    .allocation-table :is(tbody, tfoot) {
+      display: block;
+    }
+
+    .allocation-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .allocation-table tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px 14px;
+      padding-block: 14px;
+      border-top: 1px solid var(--line);
+    }
+
+    .allocation-table :is(th, td) {
+      padding: 0;
+      border: 0;
+    }
+
+    .allocation-table input {
+      max-width: none;
+      margin-top: 4px;
+    }
+
+    .allocation-table tbody :is(th, .closing-remaining) {
+      grid-column: 1 / -1;
+    }
+
+    .closing-remaining .closing-mobile-label {
+      display: inline;
+    }
+
+    .allocation-table tfoot {
+      font-weight: 650;
+    }
+
+    .allocation-table tfoot th {
+      align-self: center;
+    }
+  }
+
+  @media (width <= 480px) {
+    .recipe-line > :is(.stacked-field, small) {
+      grid-column: 1 / -1;
+    }
+  }
+}

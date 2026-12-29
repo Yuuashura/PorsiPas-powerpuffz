@@ -1,15 +1,35 @@
-.selection-row { cursor: pointer; }
-.selection-row[data-selected="true"] { background: var(--tint); }
-.selection-button { width: 100%; min-height: 44px; text-align: left; }
+.selection-row {
+  cursor: pointer;
+}
+
+.selection-row[data-selected="true"] {
+  background: var(--tint);
+}
+
+.selection-button {
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+}
 
 @media (hover: hover) and (pointer: fine) {
-  .selection-row[data-selected="false"]:hover { background: var(--soft); }
+  .selection-row[data-selected="false"]:hover {
+    background: var(--soft);
+  }
 }
 
 /* One shared highlight slides to the chosen row. Browsers without anchor positioning color the row itself. */
 @supports (anchor-name: --selected-row) and (top: anchor(top)) {
-  .selection-table { position: relative; isolation: isolate; }
-  .selection-row[data-selected="true"] { anchor-name: --selected-row; background: transparent; }
+  .selection-table {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .selection-row[data-selected="true"] {
+    anchor-name: --selected-row;
+    background: transparent;
+  }
+
   .selection-table::before {
     position: absolute;
     z-index: -1;

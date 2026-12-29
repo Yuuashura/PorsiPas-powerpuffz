@@ -11,6 +11,7 @@ import { PageHeading } from "../../../components/page-heading";
 import { QuantityField } from "../../../components/quantity-field";
 import { useApiData } from "../../../lib/api";
 import { useMaterialStockRefresh } from "../../../lib/material-stock-change";
+import { ProductNotFound } from "../../catalog/product-catalog";
 import { ProductEditor } from "../../catalog/product-editor";
 import { assessRecipe, initialRecipe, planningProductInput } from "./product-draft";
 import { RecipeCost, RecipeFields } from "./recipe-fields";
@@ -79,7 +80,7 @@ function ProductDetails({ code }: { code?: string }) {
   useMaterialStockRefresh(reload);
   if (!catalog) return <PageState error={error} retry={reload} />;
   const product = catalog.products.find((item) => item.code === code);
-  if (code && !product) return <p className="state-panel">Produk tidak ditemukan. <Link to="/produk">Buka katalog</Link></p>;
+  if (code && !product) return <ProductNotFound />;
   return (
     <>
       <OutdatedNotice error={error} retry={reload} />

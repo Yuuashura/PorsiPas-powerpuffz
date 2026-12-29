@@ -2,7 +2,7 @@ import { MAX_PHOTO_BYTES, normalizeCatalogCode, productKinds, type ProductInput 
 import { catalogCodeProblem, productCodeProblem, productNameProblem, varietyProblem } from "../shared/field-rules";
 import type { Router } from "express";
 import type { Pool } from "pg";
-import { workspaceId } from "./access/sessions";
+import { workspaceId } from "./session-context";
 import { trimText } from "./http";
 
 /** Lists carry the address of a photo. The version in it changes with the photo, so a browser downloads each photo once. */

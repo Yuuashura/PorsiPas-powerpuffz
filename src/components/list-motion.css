@@ -1,31 +1,83 @@
 /* The browser draws moving entries above the page. The bars get their own layer, so entries pass behind them. */
-.topbar { view-transition-name: topbar; }
-.sidebar { view-transition-name: sidebar; }
-.workspace-menu-bar { view-transition-name: menu-bar; }
+.topbar {
+  view-transition-name: topbar;
+}
 
-::view-transition-group(root), ::view-transition-group(topbar), ::view-transition-group(sidebar), ::view-transition-group(menu-bar) { animation-duration: 0s; }
-::view-transition-old(topbar), ::view-transition-old(sidebar), ::view-transition-old(menu-bar) { display: none; }
-::view-transition-new(topbar), ::view-transition-new(sidebar), ::view-transition-new(menu-bar) { animation: none; }
+.sidebar {
+  view-transition-name: sidebar;
+}
+
+.workspace-menu-bar {
+  view-transition-name: menu-bar;
+}
+
+::view-transition-group(root),
+::view-transition-group(topbar),
+::view-transition-group(sidebar),
+::view-transition-group(menu-bar) {
+  animation-duration: 0s;
+}
+
+::view-transition-old(topbar),
+::view-transition-old(sidebar),
+::view-transition-old(menu-bar) {
+  display: none;
+}
+
+::view-transition-new(topbar),
+::view-transition-new(sidebar),
+::view-transition-new(menu-bar) {
+  animation: none;
+}
 
 @media (prefers-reduced-motion: no-preference) {
-  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 320ms; }
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 320ms;
+  }
 
   /* An entry that stays looks the same before and after, so only its place moves. */
-  ::view-transition-group(.list-move) { animation-duration: 380ms; animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1); }
-  ::view-transition-old(.list-move) { display: none; }
-  ::view-transition-new(.list-move) { animation: none; }
+  ::view-transition-group(.list-move) {
+    animation-duration: 380ms;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  ::view-transition-old(.list-move) {
+    display: none;
+  }
+
+  ::view-transition-new(.list-move) {
+    animation: none;
+  }
 
   /* Entries that leave are gone before the new ones arrive, so the two never blur into each other. */
-  ::view-transition-old(.list-exit) { animation: list-leave 200ms ease-in both; }
-  ::view-transition-new(.list-enter) { animation: list-arrive 280ms ease-out 140ms both; }
+  ::view-transition-old(.list-exit) {
+    animation: list-leave 200ms ease-in both;
+  }
+
+  ::view-transition-new(.list-enter) {
+    animation: list-arrive 280ms ease-out 140ms both;
+  }
 }
+
 @media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none; }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
 }
 
 @keyframes list-leave {
-  to { opacity: 0; scale: 0.96; }
+  to {
+    opacity: 0;
+    scale: 0.96;
+  }
 }
+
 @keyframes list-arrive {
-  from { opacity: 0; translate: 0 12px; }
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
 }

@@ -4,7 +4,7 @@ import { totalAllocations } from "../../shared/closing";
 import type { DayOutcome, ReportData } from "../../shared/reports";
 import { readClosing } from "./closing";
 import { carriedOver } from "./operations";
-import { workspaceId } from "../access/sessions";
+import { workspaceId } from "../session-context";
 import { readProcessedBatches, readProcessedExits } from "./processed-stock";
 
 const comparedDays = 7;

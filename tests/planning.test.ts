@@ -66,6 +66,19 @@ test("shared materials maximize demand fulfilled before comparing surplus", () =
   assert.equal(tied.summary.surplus, 1);
 });
 
+test("a catalog too large to search completely still gets a plan that fits the oven and the materials", () => {
+  const breads = Array.from({ length: 12 }, (_, index) => product(`R${index}`, 7 + (index % 5), 61 + index * 3, 310 + (index * 37) % 90));
+  const day: ProductionDay = {
+    businessDate: "2026-12-12", closed: false, trayCapacity: 40, stages: [],
+    products: breads.map((bread) => ({ ...bread, materials: bread.materials.map((material) => ({ ...material, stockGrams: 11_000 })) })),
+  };
+  const alternative = recommendAlternative(day);
+  assert.equal(alternative?.complete, false, "the page then says that a better plan may exist");
+  assert.equal(alternative.summary.capacityExceeded, false);
+  assert.equal(alternative.summary.hasShortage, false);
+  assert.ok(alternative.summary.fulfilled > 0);
+});
+
 test("simulation compares surplus and fulfillment independently against SMA and last production", () => {
   const records = [170, 160, 84, 84, 84, 84, 110].map((soldUnits, index) => ({
     businessDate: `2026-12-0${index + 1}`, soldUnits, stockout: false, unmetUnits: null,

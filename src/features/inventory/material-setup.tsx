@@ -8,7 +8,7 @@ import { PageHeading } from "../../components/page-heading";
 import { QuantityField } from "../../components/quantity-field";
 import { SubmitButton } from "../../components/submit-button";
 import { notifyMaterialStockChange } from "../../lib/material-stock-change";
-import { useJsonAction } from "../../lib/use-json-action";
+import { useJsonAction } from "../../components/use-json-action";
 
 export function MaterialCreatePage({ planning = false }: { planning?: boolean }) {
   const navigate = useNavigate();

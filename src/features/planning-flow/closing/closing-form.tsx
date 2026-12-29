@@ -5,7 +5,7 @@ import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
 import { OutdatedNotice } from "../../../components/page-state";
 import { SubmitButton } from "../../../components/submit-button";
-import { useJsonAction } from "../../../lib/use-json-action";
+import { useJsonAction } from "../../../components/use-json-action";
 import { MaterialUsage } from "../material-usage";
 import { AllocationTable } from "./allocation-table";
 import { deriveClosingDraft, type ClosingDraft, type ClosingEdits } from "./closing-draft";

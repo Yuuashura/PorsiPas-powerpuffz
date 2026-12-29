@@ -6,7 +6,7 @@ import { buildStockAdjustment, isCostIdr, isStockGrams, MAX_COST_IDR, movementKi
 import { isOperationId, refuse, sendOperationResult, trimText } from "./http";
 import { adjustMaterialStock, movementsQuery, readMaterials, registerMaterial, removeMaterial } from "./inventory";
 import { sendPage } from "./paging";
-import { operationMode, workspaceId } from "./access/sessions";
+import { operationMode, workspaceId } from "./session-context";
 
 const invalidPrice = `Isi harga per kg dengan bilangan bulat 0 sampai ${MAX_COST_IDR.toLocaleString("id-ID")} rupiah.`;
 

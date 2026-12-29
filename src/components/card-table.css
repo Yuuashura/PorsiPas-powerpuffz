@@ -1,10 +1,26 @@
-.card-table td { white-space: nowrap; }
-.card-table__label { display: none; }
+.card-table td {
+  white-space: nowrap;
+}
+
+.card-table__label {
+  display: none;
+}
 
 /* On a phone every row becomes a card, so the name gets the full width and each number keeps its label. */
 @container page (width < 445px) {
-  .card-table, .card-table tbody { display: block; }
-  .card-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .card-table,
+  .card-table tbody {
+    display: block;
+  }
+
+  .card-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
   .card-table tbody > tr {
     display: grid;
     grid-template-columns: repeat(var(--cells, 2), minmax(0, 1fr));
@@ -13,8 +29,23 @@
     padding: 12px 10px;
     border-top: 1px solid var(--line);
   }
-  .card-table tbody > tr > :is(th, td) { padding: 0; border: 0; }
-  .card-table tbody > tr > th { grid-column: 1 / -1; }
-  .card-table td { white-space: normal; }
-  .card-table__label { display: block; color: var(--muted); font-size: 0.875rem; }
+
+  .card-table tbody > tr > :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+
+  .card-table tbody > tr > th {
+    grid-column: 1 / -1;
+  }
+
+  .card-table td {
+    white-space: normal;
+  }
+
+  .card-table__label {
+    display: block;
+    color: var(--muted);
+    font-size: 0.875rem;
+  }
 }

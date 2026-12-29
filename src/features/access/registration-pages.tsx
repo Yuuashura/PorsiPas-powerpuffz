@@ -1,6 +1,6 @@
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { SubmitButton } from "../../components/submit-button";
-import { useJsonAction } from "../../lib/use-json-action";
+import { useJsonAction } from "../../components/use-json-action";
 import { AccessLayout } from "./access-layout";
 import { EmailField, UsernameField } from "./account-fields";
 import { newCodeRequest, readCodeRequest } from "./code-request";

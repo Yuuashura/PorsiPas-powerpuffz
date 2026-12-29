@@ -77,7 +77,7 @@ function TrayChoice({ product, trays, choice, busy, choose }: ChoiceProps) {
     <>
       <RoundedBatches product={product} trays={cleared ? null : trays} busy={busy} choose={decide} />
       {canEditPlan(product) && <div className="batch-own">
-        <QuantityField label="Loyang yang akan dibuat" unit="loyang" max={maxDraftTrays(product)} readOnly={busy}
+        <QuantityField label="Loyang yang akan dibuat" name="own-trays" unit="loyang" max={maxDraftTrays(product)} readOnly={busy}
           hint={trayHint(product, trays)} value={cleared ? "" : trays} onFocus={(event) => event.target.select()}
           onChange={({ target }) => target.value === "" ? setClearedChoice(choice) : decide(Number(target.value))} />
         {!cleared && !rounded && <BatchResult product={product} trays={trays} />}

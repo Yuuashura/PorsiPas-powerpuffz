@@ -21,15 +21,20 @@ export function connectDatabase() {
 
 export async function withTransaction<T>(pool: Pool, run: (client: PoolClient) => Promise<T>) {
   const client = await pool.connect();
+  // A lost connection is reported twice, to the running query and as an event. Without a listener the event would stop the server.
+  const alreadyReported = () => undefined;
+  client.on("error", alreadyReported);
   try {
     await client.query("BEGIN");
     const result = await run(client);
     await client.query("COMMIT");
     return result;
   } catch (error) {
-    await client.query("ROLLBACK");
+    // On a lost connection the rollback fails too. PostgreSQL has undone the work by then, and the first error is the one that explains it.
+    await client.query("ROLLBACK").catch(() => undefined);
     throw error;
   } finally {
+    client.off("error", alreadyReported);
     client.release();
   }
 }

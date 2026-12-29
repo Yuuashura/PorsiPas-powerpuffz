@@ -9,8 +9,18 @@ import { TextField } from "../../components/form-field";
 import { QuantityField } from "../../components/quantity-field";
 import { SubmitButton } from "../../components/submit-button";
 import { formatMoney, formatNumber } from "../../lib/format";
-import { useJsonAction } from "../../lib/use-json-action";
+import { useJsonAction } from "../../components/use-json-action";
 import { assessAdjustment, newAdjustment, type AdjustmentDraft } from "./adjustment-draft";
+
+function KindChoice({ kind, choose, disabled }: { kind: AdjustmentKind; choose: (kind: AdjustmentKind) => void; disabled: boolean }) {
+  return (
+    <fieldset className="stock-editor__actions" disabled={disabled}>
+      <legend className="sr-only">Jenis perubahan stok</legend>
+      <label><input type="radio" name="stock-action" checked={kind === "receipt"} onChange={() => choose("receipt")} />Catat bahan masuk</label>
+      <label><input type="radio" name="stock-action" checked={kind === "correction"} onChange={() => choose("correction")} />Koreksi stok</label>
+    </fieldset>
+  );
+}
 
 function PriceField({ draft, change, currentPrice, sending }: {
   draft: AdjustmentDraft; change: (draft: AdjustmentDraft) => void; currentPrice: number | null; sending: boolean;
@@ -88,11 +98,7 @@ export function StockAdjustmentDialog({ material, planning, onSaved, reload, onC
     <FormDialog title={`Ubah stok ${name}`} onClose={onClose}
       intro={`Stok sekarang ${formatNumber(stockGrams)} g${planning && costPerKgIdr != null ? `, harga sekarang ${formatMoney(costPerKgIdr)} per kg` : ""}.`}>
       <form className="operation-editor" onSubmit={submitAdjustment} aria-busy={sending}>
-        <fieldset className="stock-editor__actions" disabled={sending}>
-          <legend className="sr-only">Jenis perubahan stok</legend>
-          <label><input type="radio" name="stock-action" checked={!isCorrection} onChange={() => chooseAdjustment("receipt")} />Catat bahan masuk</label>
-          <label><input type="radio" name="stock-action" checked={isCorrection} onChange={() => chooseAdjustment("correction")} />Koreksi stok</label>
-        </fieldset>
+        <KindChoice kind={draft.kind} choose={chooseAdjustment} disabled={sending} />
         <AdjustmentFields key={draft.kind} draft={draft} change={setDraft} material={material} assessed={assessed} sending={sending} />
         {failed && (
           <button className="text-action" type="button" onClick={() => { clearFailure(); reload(); }}>Muat ulang stok</button>

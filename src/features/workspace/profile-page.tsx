@@ -11,7 +11,7 @@ import { PageState } from "../../components/page-state";
 import { QuantityField } from "../../components/quantity-field";
 import { SubmitButton } from "../../components/submit-button";
 import { useApiData } from "../../lib/api";
-import { useJsonAction } from "../../lib/use-json-action";
+import { useJsonAction } from "../../components/use-json-action";
 import { AccountSettings } from "./account-settings";
 import { ActivityHistory, useActivityLog } from "./activity-history";
 import "./profile.css";
