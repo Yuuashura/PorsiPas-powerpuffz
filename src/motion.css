@@ -43,7 +43,7 @@
     }
   }
 
-  .workspace-page, .access-form { animation: page-arrive 300ms cubic-bezier(0.2, 0.78, 0.3, 1); }
+  .workspace-page { animation: page-arrive 300ms cubic-bezier(0.2, 0.78, 0.3, 1); }
 
   /* Cards follow the reading order. The last one is readable within half a second, so daily work does not wait for the page. */
   .workspace-page :where(.panel, .product-card, .production-summary, .state-panel, .dashboard-notes > .notice, .operation-flow > .notice, .account-list > li):not(dialog) {

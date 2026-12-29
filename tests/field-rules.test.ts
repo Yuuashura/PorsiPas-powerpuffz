@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  bakeryNameProblem, catalogCodeProblem, emailProblem, materialNameProblem, newPasswordProblem, openingHoursProblem,
-  productCodeProblem, productNameProblem, stockNoteProblem, varietyProblem, type FieldRule,
+  bakeryNameProblem, catalogCodeProblem, emailCodeProblem, emailProblem, materialNameProblem, newPasswordProblem, openingHoursProblem,
+  productCodeProblem, productNameProblem, stockNoteProblem, usernameProblem, varietyProblem, type FieldRule,
 } from "../shared/field-rules";
 
 function accepts(rule: FieldRule, values: unknown[]) {
@@ -52,6 +52,14 @@ test("email and passwords match what the login form can send", () => {
   refuses(newPasswordProblem, ["1234567"], /minimal 8 karakter/);
   refuses(newPasswordProblem, ["a".repeat(129)], /maksimal 128 karakter/);
   refuses(newPasswordProblem, [" 12345678", "12345678 ", "        "], /spasi/);
+});
+
+test("usernames never look like an email and codes keep their leading zeros", () => {
+  accepts(usernameProblem, ["roti", "Roti.Melati", " toko_24 ", "a-b", "24jam", "a".repeat(30)]);
+  refuses(usernameProblem, ["", undefined], /^Username wajib diisi\.$/);
+  refuses(usernameProblem, ["ab", "a".repeat(31), "roti melati", "roti@melati", ".roti", "róti", 123], /3 sampai 30 karakter/);
+  accepts(emailCodeProblem, ["012345", " 999999 "]);
+  refuses(emailCodeProblem, ["12345", "1234567", "12a456", 123456], /6 angka/);
 });
 
 test("closing time has to follow opening time", () => {

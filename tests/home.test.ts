@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readCodeRequest } from "../src/features/access/code-request";
 import { adminContacts } from "../src/features/home/admin-contacts";
 import { productionExample } from "../src/features/home/production-example";
 
@@ -18,4 +19,10 @@ test("the home page example matches the planning rules", () => {
   assert.deepEqual([forecastUnits, neededUnits], [83, 79]);
   assert.deepEqual(choices.map(({ trays, produced, shortage, surplus }) => [trays, produced, shortage, surplus]),
     [[6, 72, 7, 0], [7, 84, 0, 5]]);
+});
+
+test("the code page only opens from a complete request", () => {
+  const request = { token: "abc", email: "toko@example.test" };
+  assert.deepEqual(readCodeRequest({ ...request, lain: 1 }), request);
+  for (const state of [null, undefined, "abc", {}, { token: "abc" }, { ...request, email: 1 }]) assert.equal(readCodeRequest(state), null);
 });

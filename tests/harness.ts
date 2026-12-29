@@ -6,10 +6,11 @@ import type { AddressInfo } from "node:net";
 import express from "express";
 import { Pool } from "pg";
 import type { ProductionDashboard } from "../shared/shifts";
-import { saveSuperadmin } from "../server/accounts";
+import { hashPassword } from "../server/access/credentials";
+import { saveSuperadmin } from "../server/access/superadmin";
 import { createApi } from "../server/api";
-import { hashPassword } from "../server/credentials";
 import { connectDatabase } from "../server/database";
+import type { Mail, SendMail } from "../server/mailer";
 
 const shiftBakery = "dapur-unyil";
 export const planningBakery = "demo-perencanaan-porsipas";
@@ -39,8 +40,8 @@ export async function expectStatus(api: Api, path: string, expectedStatus: numbe
   return result;
 }
 
-export async function signIn(base: string, credentials: Credentials) {
-  const login = await expectStatus(apiClient(base, ""), "/session/login", 200, credentials);
+export async function signIn(base: string, { email, password }: Credentials) {
+  const login = await expectStatus(apiClient(base, ""), "/session/login", 200, { identifier: email, password });
   return apiClient(base, login.headers.getSetCookie()[0].split(";")[0]);
 }
 
@@ -53,12 +54,13 @@ export async function signInSuperadmin(pool: Pool, base: string) {
 const readSql = (path: string) => readFile(new URL(path, import.meta.url), "utf8");
 
 export async function withBakery(run: (context: {
-  api: Api; pool: Pool; base: string; schema: string;
-}) => Promise<void>, planning = false) {
+  api: Api; pool: Pool; base: string; schema: string; mailbox: Mail[];
+}) => Promise<void>, planning = false, sendMail?: SendMail) {
   const admin = connectDatabase();
   const schemaName = `test_porsipas_${randomBytes(6).toString("hex")}`;
   const pool = new Pool({ connectionString: process.env.DATABASE_URL, options: `-c search_path=${schemaName}` });
-  const app = express().use("/api", createApi(pool));
+  const mailbox: Mail[] = [];
+  const app = express().use("/api", createApi(pool, sendMail ?? (async (mail) => { mailbox.push(mail); })));
   const server = app.listen(0, "127.0.0.1");
   try {
     await once(server, "listening");
@@ -72,7 +74,7 @@ export async function withBakery(run: (context: {
     await pool.query("INSERT INTO workspace_accounts (email, bakery_id, password_hash) VALUES ($1, $2, $3)",
       [credentials.email, planning ? planningBakery : shiftBakery, await hashPassword(credentials.password)]);
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
-    await run({ api: await signIn(base, credentials), pool, base, schema });
+    await run({ api: await signIn(base, credentials), pool, base, schema, mailbox });
   } finally {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await pool.end();

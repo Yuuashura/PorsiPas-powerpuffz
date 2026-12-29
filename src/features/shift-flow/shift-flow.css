@@ -1,0 +1,44 @@
+.nav-icon { display: inline-block; width: 15px; height: 15px; flex: none; color: currentColor; }
+.nav-icon--dashboard {
+  background:
+    linear-gradient(currentColor, currentColor) top left / 6px 6px no-repeat,
+    linear-gradient(currentColor, currentColor) top right / 6px 6px no-repeat,
+    linear-gradient(currentColor, currentColor) bottom left / 6px 6px no-repeat,
+    linear-gradient(currentColor, currentColor) bottom right / 6px 6px no-repeat;
+}
+.nav-icon--drying { border: 2px solid; border-radius: 3px; }
+.nav-icon--drying::after { display: block; width: 5px; height: 2px; margin: 4px auto; background: currentColor; content: ""; }
+.nav-icon--guide {
+  border: 2px solid;
+  border-radius: 2px;
+  background: linear-gradient(currentColor, currentColor) center / 1px 100% no-repeat;
+}
+.nav-icon--closing { border: 2px solid; border-radius: 3px; }
+.nav-icon--closing::after { display: block; width: 6px; height: 4px; margin: 3px auto; border-bottom: 2px solid; border-left: 2px solid; transform: rotate(-45deg); content: ""; }
+.nav-icon--production {
+  background: linear-gradient(currentColor, currentColor) bottom left / 3px 40% no-repeat,
+    linear-gradient(currentColor, currentColor) bottom center / 3px 70% no-repeat,
+    linear-gradient(currentColor, currentColor) bottom right / 3px 100% no-repeat;
+}
+
+.shift-count {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+  min-width: 0;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.shift-count__product { align-self: center; min-width: 0; overflow-wrap: anywhere; }
+.shift-count__product > small { display: block; margin-top: 5px; }
+.shift-count__result { align-self: center; color: var(--muted); font-size: 14px; }
+.shift-count__result strong { color: var(--blue-dark); }
+.shift-report-table :is(th, td) { overflow-wrap: anywhere; }
+
+@media (max-width: 600px) {
+  .shift-count { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .shift-count__product { grid-column: 1 / -1; }
+  .shift-report-table { table-layout: fixed; }
+  .shift-report-table :is(th, td) { padding-inline: 4px; font-size: 14px; }
+}

@@ -33,3 +33,7 @@ export function OutdatedNotice({ error, retry }: LoadState) {
     </div>
   );
 }
+
+export function PageNotFound() {
+  return <div className="state-panel"><h1>Halaman tidak ditemukan</h1><Link to="/">Kembali ke dasbor</Link></div>;
+}

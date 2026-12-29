@@ -18,18 +18,39 @@ Buka [PorsiPas di localhost](http://127.0.0.1:5173). `npm run db:setup` memperba
 
 Pengunjung yang belum masuk melihat beranda di `/` berisi penjelasan aplikasi, contoh hitungan, alur harian, dan kontak admin. Sesudah masuk, alamat yang sama membuka dasbor bakery atau daftar akun superadmin. Isi `VITE_ADMIN_WHATSAPP` atau `VITE_ADMIN_EMAIL` di `.env` untuk menampilkan kontak. Keduanya terlihat oleh semua pengunjung, jadi jangan memakai email masuk superadmin. Jalankan ulang `npm run dev` atau `npm run build` setelah mengubahnya.
 
-Superadmin dan bakery memakai halaman Masuk yang sama. Server menentukan layar dari akun yang masuk.
+1. **Daftar** (`/daftar`) meminta email, username, dan kata sandi, lalu mengirim kode 6 angka ke email itu. Akun baru dibuat setelah kodenya benar. Username menjadi nama awal toko dan bisa dipakai untuk masuk.
+2. **Lupa kata sandi** (`/lupa-kata-sandi`) mengirim kode ke email akun. Kata sandi baru mengeluarkan bakery dari semua perangkat.
+3. Kode berlaku 10 menit dan 5 kali percobaan. Satu email bisa meminta kode sekali per menit dan 5 kali per jam. Halaman daftar dan reset tidak memberi tahu apakah sebuah email punya akun.
+4. Superadmin masuk dari halaman yang sama. Superadmin melihat daftar akun, bisa mendaftarkan bakery tanpa kode, mengganti kata sandinya, dan menonaktifkan akun tanpa menghapus data toko. Superadmin tidak bisa membuka data operasional bakery. Kata sandi superadmin hanya diganti lewat `.env`.
 
-1. Superadmin masuk lalu mengisi nama bakery, email, dan kata sandi awal di **Daftarkan bakery**. Sampaikan email dan kata sandi itu ke pemilik bakery.
-2. Bakery masuk dan mulai dengan katalog kosong dalam mode perencanaan. Tidak ada pendaftaran mandiri.
-3. **Ganti kata sandi** membuat kata sandi lama tidak berlaku dan mengeluarkan bakery dari semua perangkat.
-4. **Nonaktifkan** mengeluarkan bakery dan menolak percobaan masuk berikutnya. Data toko tetap tersimpan dan bisa dibuka lagi setelah **Aktifkan**.
+### Mengirim kode lewat Gmail
 
-Superadmin tidak bisa membuka data operasional bakery, dan akun bakery tidak bisa membuka pengelolaan akun.
+1. Aktifkan Verifikasi 2 Langkah di akun Google yang akan mengirim email.
+2. Buat sandi aplikasi di [halaman Sandi aplikasi Google](https://myaccount.google.com/apppasswords). Google memberi 16 huruf. Kata sandi Gmail biasa tidak bisa dipakai.
+3. Isi `GMAIL_USER` dengan alamat Gmail itu dan `GMAIL_APP_PASSWORD` dengan 16 huruf tadi di `.env`, lalu jalankan ulang aplikasi.
+
+Selama keduanya kosong, `npm run dev` menampilkan kode di terminal supaya alurnya tetap bisa dicoba. `npm start` tidak pernah menampilkan kode dan menolak pendaftaran sampai Gmail diisi.
+
+### Sebelum dibuka untuk umum
+
+Jalankan aplikasi di belakang HTTPS. Isi `TRUSTED_PROXIES` dengan jumlah proxy di depan aplikasi, biasanya 1, supaya batas percobaan dihitung per pengunjung dan cookie sesi hanya dikirim lewat HTTPS. Batas percobaan disimpan di memori satu proses. Jika nanti memakai beberapa proses server, pindahkan ke penyimpanan bersama.
+
+## Struktur kode
+
+| Folder | Isi |
+|---|---|
+| `shared/` | Aturan bisnis dan validasi yang dipakai browser serta server |
+| `server/access/` | Akun, sesi, kode email, pendaftaran, dan reset kata sandi |
+| `server/planning-flow/`, `src/features/planning-flow/` | Mode perencanaan |
+| `server/shift-flow/`, `src/features/shift-flow/` | Mode shift |
+| `src/features/access/`, `home/`, `superadmin/` | Halaman masuk, beranda, dan pengelolaan akun |
+| `src/components/`, `src/lib/` | Komponen dan fungsi bersama |
+
+`npm run lint` menolak impor yang melanggar batas ini, misalnya mode perencanaan yang mengambil kode mode shift.
 
 ## Validasi isian
 
-Alasan penolakan tampil di bawah kolomnya dalam bahasa Indonesia, dan kursor pindah ke kolom pertama yang perlu diperbaiki. Aturan teks, kode, email, kata sandi, dan jam buka ada di [`shared/field-rules.ts`](./shared/field-rules.ts). Formulir dan API memakai aturan yang sama, jadi alasannya juga sama. [`form-field.tsx`](./src/components/form-field.tsx) dan [`quantity-field.tsx`](./src/components/quantity-field.tsx) menampilkannya dengan validasi bawaan browser. Harga bahan per kg dan biaya per roti dibatasi Rp100.000.000 untuk mencegah salah ketik. Stok, izin, dan status hari tetap diperiksa ulang di server.
+Alasan penolakan tampil di bawah kolomnya dalam bahasa Indonesia, dan kursor pindah ke kolom pertama yang perlu diperbaiki. Aturan teks, kode, email, username, kata sandi, dan jam buka ada di [`shared/field-rules.ts`](./shared/field-rules.ts). Formulir dan API memakai aturan yang sama, jadi alasannya juga sama. [`form-field.tsx`](./src/components/form-field.tsx) dan [`quantity-field.tsx`](./src/components/quantity-field.tsx) menampilkannya dengan validasi bawaan browser. Harga bahan per kg dan biaya per roti dibatasi Rp100.000.000 untuk mencegah salah ketik. Stok, izin, dan status hari tetap diperiksa ulang di server.
 
 ## Mencoba alur perencanaan
 

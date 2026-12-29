@@ -112,10 +112,15 @@ function useField<Control extends FieldControl>({ hint, rule, onChange, onBlur }
   };
 }
 
-export function TextField({ label, hint, rule, onChange, onBlur, ...input }:
-FieldText & { rule?: Rule } & ComponentPropsWithoutRef<"input">) {
+/** An action such as showing a password sits inside the right edge of the input. */
+export function TextField({ label, hint, rule, action, onChange, onBlur, ...input }:
+FieldText & { rule?: Rule; action?: ReactNode } & ComponentPropsWithoutRef<"input">) {
   const { id, problem, attributes } = useField<HTMLInputElement>({ hint, rule, onChange, onBlur });
-  return <FieldFrame id={id} label={label} hint={hint} problem={problem}><input {...input} {...attributes} /></FieldFrame>;
+  return (
+    <FieldFrame id={id} label={label} hint={hint} problem={problem}>
+      {action ? <div className="field-with-action"><input {...input} {...attributes} />{action}</div> : <input {...input} {...attributes} />}
+    </FieldFrame>
+  );
 }
 
 export function SelectField({ label, hint, rule, onChange, onBlur, ...select }:

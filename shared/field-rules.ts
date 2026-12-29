@@ -1,4 +1,4 @@
-import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from "./accounts";
+import { EMAIL_CODE_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, USERNAME_MAX_LENGTH } from "./accounts";
 import { isCatalogCode, normalizeCatalogCode } from "./catalog";
 import { MAX_STOCK_NOTE_LENGTH } from "./inventory";
 
@@ -10,6 +10,9 @@ export type FieldRule = (value: unknown) => string;
 const invisibleCharacter = /[\p{Cc}\u200b\u2060\u202a-\u202e\u2066-\u2069\ufeff\u115f\u1160\u3164\uffa0]/u;
 const letterOrDigit = /[\p{L}\p{N}]/u;
 const emailShape = /^[^\s@,;]+@[^\s@.,;]+(?:\.[^\s@.,;]+)+$/;
+// An "@" stays forbidden, because the sign-in form accepts an email or a username in one field.
+const usernameShape = new RegExp(`^[a-z0-9][a-z0-9._-]{2,${USERNAME_MAX_LENGTH - 1}}$`, "i");
+const emailCodeShape = new RegExp(`^\\d{${EMAIL_CODE_LENGTH}}$`);
 const clockTime = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 function readText(value: unknown) {
@@ -53,6 +56,19 @@ export const emailProblem: FieldRule = (value) => {
   if (email === "") return "Email wajib diisi.";
   const complete = email !== null && email.length <= 254 && emailShape.test(email) && !invisibleCharacter.test(email);
   return complete ? "" : "Tulis email lengkap, misalnya toko@contoh.com.";
+};
+
+export const usernameProblem: FieldRule = (value) => {
+  const username = readText(value);
+  if (username === "") return "Username wajib diisi.";
+  return username !== null && usernameShape.test(username) ? ""
+    : `Username 3 sampai ${USERNAME_MAX_LENGTH} karakter, memakai huruf a sampai z, angka, titik, garis bawah, atau tanda hubung, tanpa spasi.`;
+};
+
+export const emailCodeProblem: FieldRule = (value) => {
+  const code = readText(value);
+  if (code === "") return "Kode wajib diisi.";
+  return code !== null && emailCodeShape.test(code) ? "" : `Kode terdiri dari ${EMAIL_CODE_LENGTH} angka.`;
 };
 
 export const newPasswordProblem: FieldRule = (value) => {

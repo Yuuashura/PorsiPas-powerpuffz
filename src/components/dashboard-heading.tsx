@@ -12,7 +12,7 @@ export function DashboardHeading({ description, nextAction, products }: {
 }) {
   const pictured = products.filter(({ photoData, photoIndex }) => photoData || photoIndex !== null).slice(0, shownBreads);
   return (
-    <header className="dashboard-banner on-dark">
+    <header className="dashboard-banner">
       <div>
         <h1>Produksi hari ini</h1>
         <p>{description}</p>

@@ -16,8 +16,11 @@
     "build": "npm run typecheck && vite build"
   },
   "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
+    "@fontsource-variable/bricolage-grotesque": "^6.0.2",
     "chart.js": "^4.6.4",
     "express": "^5.3.0",
+    "nodemailer": "^11.4.1",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

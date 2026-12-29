@@ -75,6 +75,7 @@ export function ProfilePage({ workspace, onChanged, onLogout }: {
           <section className="panel operation-editor">
             <h2>Ruang kerja</h2>
             <p>{workspace.email}</p>
+            {workspace.username && <p>Username {workspace.username}</p>}
             <h3>Langkah penyiapan</h3>
             <Link className="button button--outline" to="/produk">Atur produk</Link>
             <Link className="button button--outline" to="/persediaan">Cek persediaan bahan</Link>

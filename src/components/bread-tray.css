@@ -3,10 +3,11 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(6px, 1vw, 12px);
   padding: clamp(6px, 1vw, 12px);
-  border: 2px solid #d4b98a;
-  background: #38332a;
+  border: 3px solid var(--line);
+  background: var(--crust);
+  box-shadow: 10px 10px 0 var(--line);
 }
-.bread-tray > .product-photo { aspect-ratio: 1; border-radius: 0; }
+.bread-tray > .product-photo { aspect-ratio: 1; border: 2px solid var(--line); border-radius: 0; }
 
 @media (prefers-reduced-motion: no-preference) {
   .bread-tray { animation: tray-arrive 480ms cubic-bezier(0.2, 0.8, 0.25, 1) backwards; }

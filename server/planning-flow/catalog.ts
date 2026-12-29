@@ -12,7 +12,7 @@ import { withBakeryTransaction } from "../database";
 import { parseProductIdentity, productFields } from "../catalog";
 import { refuse } from "../http";
 import { dayError } from "./day-transaction";
-import { workspaceId } from "../workspace";
+import { workspaceId } from "../access/sessions";
 
 async function readCatalog(pool: Pool, bakeryId: string): Promise<PlanningCatalogData> {
   const [products, materials] = await Promise.all([

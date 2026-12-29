@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { productionBalance, remainingPlanTrays, type ProductionDay, type ProductionProduct } from "../../../../shared/production";
 import { useConfirmAction } from "../../../components/action-confirmation";
@@ -53,27 +53,41 @@ function ActivePlanControls({ product, day, onSaved, balance }: EditorProps & { 
   );
 }
 
-function ProductionEditor({ day, product, onSaved }: EditorProps) {
-  const plan = product.plan;
-  const balance = plan && productionBalance(plan, product.unitsPerTray, product.producedUnits);
-  let editor;
-  let title = "Konfirmasi tahap berikutnya";
-  if (day.closed || plan?.closed) {
-    editor = <div className="notice"><h3>Rencana ditutup</h3>
-      {balance && <p>{formatNumber(balance.remainingUnits)} roti tidak terealisasi.</p>}</div>;
-  } else if (!product.morningConfirmed) {
-    editor = <div className="notice"><p>Konfirmasi stok pagi sebelum mulai produksi.</p><Link to="/stok-pagi">Periksa stok pagi</Link></div>;
-  } else if (!balance) {
-    title = "Buat rencana produksi";
-    editor = <Link className="button button--outline" to={`/rencana-produksi?produk=${encodeURIComponent(product.code)}`}>
-      Bandingkan pilihan batch
-    </Link>;
-  } else {
-    if (balance.remainingTrays === 0) title = "Tidak ada loyang tersisa";
-    editor = <ActivePlanControls product={product} day={day} onSaved={onSaved} balance={balance} />;
-  }
+function EditorPanel({ product, title, children }: { product: ProductionProduct; title: string; children: ReactNode }) {
+  return <section className="panel production-editor"><h2>{title}</h2><ProductIdentity product={product} />{children}</section>;
+}
 
-  return <section className="panel production-editor"><h2>{title}</h2><ProductIdentity product={product} />{editor}</section>;
+function ProductionEditor({ day, product, onSaved }: EditorProps) {
+  const { plan } = product;
+  const balance = plan && productionBalance(plan, product.unitsPerTray, product.producedUnits);
+  const nextStage = "Konfirmasi tahap berikutnya";
+  if (day.closed || plan?.closed) {
+    return (
+      <EditorPanel product={product} title={nextStage}>
+        <div className="notice"><h3>Rencana ditutup</h3>
+          {balance && <p>{formatNumber(balance.remainingUnits)} roti tidak terealisasi.</p>}</div>
+      </EditorPanel>
+    );
+  }
+  if (!product.morningConfirmed) {
+    return (
+      <EditorPanel product={product} title={nextStage}>
+        <div className="notice"><p>Konfirmasi stok pagi sebelum mulai produksi.</p><Link to="/stok-pagi">Periksa stok pagi</Link></div>
+      </EditorPanel>
+    );
+  }
+  if (!balance) {
+    return (
+      <EditorPanel product={product} title="Buat rencana produksi">
+        <Link className="button button--outline" to={`/rencana-produksi?produk=${encodeURIComponent(product.code)}`}>Bandingkan pilihan batch</Link>
+      </EditorPanel>
+    );
+  }
+  return (
+    <EditorPanel product={product} title={balance.remainingTrays === 0 ? "Tidak ada loyang tersisa" : nextStage}>
+      <ActivePlanControls product={product} day={day} onSaved={onSaved} balance={balance} />
+    </EditorPanel>
+  );
 }
 
 function ProductionWorkspace({ day, refresh, productCode }: { day: ProductionDay; refresh: () => void; productCode: string | null }) {

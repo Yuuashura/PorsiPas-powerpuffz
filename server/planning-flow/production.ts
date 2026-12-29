@@ -3,7 +3,7 @@ import type { DashboardData, PlannedProduct } from "../../shared/contracts";
 import { productionNeed } from "../../shared/planning";
 import type { OperationDay } from "../../shared/operations";
 import { remainingPlanTrays } from "../../shared/production";
-import { readProcessedProducts } from "./olahan";
+import { readProcessedProducts } from "./processed-stock";
 import { readForecasts } from "./forecast";
 import { readOperationDay } from "./operations";
 import { readProductionPlans } from "./production-stages";

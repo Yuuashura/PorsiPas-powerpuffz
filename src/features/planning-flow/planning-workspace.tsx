@@ -1,15 +1,15 @@
 import { useState } from "react";
-import { Link, Route, Routes, useLocation } from "react-router-dom";
+import { Route, Routes, useLocation } from "react-router-dom";
 import type { DashboardData } from "../../../shared/contracts";
 import type { Workspace } from "../../../shared/workspace";
-import { PageState } from "../../components/page-state";
-import { getWorkspacePageTitle } from "../../components/workspace-navigation";
+import { PageNotFound, PageState } from "../../components/page-state";
 import { WorkspaceSidebar } from "../../components/workspace-sidebar";
 import { WorkspaceShell } from "../../components/workspace-shell";
 import { GuidePage } from "../guide/guide-page";
 import { InventoryPage } from "../inventory/inventory-page";
 import { MaterialCreatePage } from "../inventory/material-setup";
 import { ProfilePage } from "../workspace/profile-page";
+import { subpageTitle } from "../workspace/subpage-title";
 import { useApiData } from "../../lib/api";
 import { formatDate } from "../../lib/format";
 import { CatalogPage } from "./catalog/catalog-page";
@@ -26,7 +26,6 @@ import { PlanningPage } from "./planning/planning-page";
 import { ProductionPage } from "./production/production-page";
 import { ReportsPage } from "./reports/reports-page";
 import { ProcessedStockPage } from "./processed-stock-page";
-import "./planning-theme.css";
 
 const menuSections = [
   { label: "Setup toko", links: [
@@ -61,7 +60,7 @@ export function PlanningWorkspace({ workspace, onSessionChange, onLogout }: {
   const { pathname } = useLocation();
 
   const menuItem = menuSections.flatMap(({ links }) => links).find(([path]) => path === pathname);
-  const title = menuItem?.[1] ?? getWorkspacePageTitle(pathname);
+  const title = menuItem?.[1] ?? subpageTitle(pathname);
 
   return (
     <WorkspaceShell title={title} theme="planning-theme"
@@ -89,7 +88,7 @@ export function PlanningWorkspace({ workspace, onSessionChange, onLogout }: {
         <Route path="/roti-kering" element={<ProcessedStockPage onSaved={reload} />} />
         <Route path="/laporan" element={<ReportsPage />} />
         <Route path="/panduan" element={<GuidePage mode={workspace.operationMode} />} />
-        <Route path="*" element={<div className="state-panel"><h1>Halaman tidak ditemukan</h1><Link to="/">Kembali ke dasbor</Link></div>} />
+        <Route path="*" element={<PageNotFound />} />
       </Routes>
     </WorkspaceShell>
   );

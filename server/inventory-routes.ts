@@ -5,7 +5,7 @@ import { catalogCodeProblem, materialNameProblem, stockNoteProblem } from "../sh
 import { buildStockAdjustment, isCostIdr, isStockGrams, MAX_COST_IDR } from "../shared/inventory";
 import { isOperationId, refuse, sendOperationResult, trimText } from "./http";
 import { adjustMaterialStock, readInventory, readMaterials, registerMaterial } from "./inventory";
-import { operationMode, workspaceId } from "./workspace";
+import { operationMode, workspaceId } from "./access/sessions";
 
 const invalidPrice = `Isi harga per kg dengan bilangan bulat 0 sampai ${MAX_COST_IDR.toLocaleString("id-ID")} rupiah.`;
 

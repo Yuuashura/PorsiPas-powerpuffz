@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises";
-import { saveSuperadmin } from "./accounts";
+import { saveSuperadmin } from "./access/superadmin";
 import { connectDatabase } from "./database";
 
 const pool = connectDatabase();

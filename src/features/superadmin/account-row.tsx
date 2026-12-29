@@ -23,7 +23,7 @@ function PasswordForm({ account, onSaved }: { account: BakeryAccount; onSaved: (
 }
 
 export function AccountRow({ account, onChanged }: { account: BakeryAccount; onChanged: () => void }) {
-  const { bakeryId, bakeryName, email, active } = account;
+  const { bakeryId, bakeryName, email, username, active } = account;
   const [editingPassword, setEditingPassword] = useState(false);
   const passwordButton = useRef<HTMLButtonElement>(null);
   const confirm = useConfirmAction();
@@ -45,7 +45,7 @@ export function AccountRow({ account, onChanged }: { account: BakeryAccount; onC
     <li>
       <div className="account-list__identity">
         <strong>{bakeryName}</strong>
-        <span className="muted">{email}</span>
+        <span className="muted">{username ? `${email}, username ${username}` : email}</span>
       </div>
       <span className={`stock-badge ${active ? "stock-badge--ready" : "stock-badge--empty"}`}>{active ? "Aktif" : "Nonaktif"}</span>
       <div className="account-list__actions">

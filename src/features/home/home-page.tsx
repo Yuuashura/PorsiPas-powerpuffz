@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { BreadTray } from "../../components/bread-tray";
+import { DoughText } from "../../components/dough-text";
 import { dailySteps } from "../planning-flow/daily-steps";
 import { adminContacts } from "./admin-contacts";
 import { productionExample } from "./production-example";
@@ -11,31 +12,39 @@ const contacts = adminContacts({
   whatsapp: import.meta.env.VITE_ADMIN_WHATSAPP, email: import.meta.env.VITE_ADMIN_EMAIL,
 });
 
+const sections = [
+  { id: "beranda", label: "Beranda" },
+  { id: "contoh", label: "Contoh" },
+  { id: "alur", label: "Alur" },
+  { id: "tentang", label: "Tentang" },
+  { id: "kontak", label: "Kontak" },
+];
+
 function HomeHeader() {
   return (
     <header className="home-header">
       <Link className="brand" to="/"><span className="brand-mark" aria-hidden="true" />PorsiPas</Link>
       <nav aria-label="Menu beranda">
-        <a href="#contoh">Contoh</a>
-        <a href="#alur">Alur</a>
-        <a href="#tentang">Tentang</a>
-        <a href="#kontak">Kontak</a>
+        {sections.map(({ id, label }) => <a href={`#${id}`} key={id}><DoughText>{label}</DoughText></a>)}
       </nav>
-      <Link className="button button--outline" to="/masuk">Masuk</Link>
+      <div className="home-header__access">
+        <Link className="button button--outline" to="/masuk">Masuk</Link>
+        <Link className="button button--primary" to="/daftar">Daftar</Link>
+      </div>
     </header>
   );
 }
 
 function HeroBanner() {
   return (
-    <section className="home-hero on-dark">
+    <section className="home-hero" id="beranda">
       <div className="home-hero__text">
         <h1>Berapa roti yang perlu dibuat hari ini?</h1>
         <p>PorsiPas membantu pemilik bakery menghitungnya dari catatan penjualan, stok pagi, kapasitas oven, dan bahan yang ada.
           Tujuannya mengurangi roti sisa tanpa membuat pembeli kehabisan.</p>
         <div className="home-actions">
-          <Link className="button button--primary" to="/masuk">Masuk ke ruang kerja</Link>
-          <a className="button button--outline" href="#kontak">Minta akun ke admin</a>
+          <Link className="button button--primary" to="/daftar">Daftarkan bakery</Link>
+          <a className="button button--outline" href="#contoh">Lihat contoh hitungan</a>
         </div>
       </div>
       <BreadTray />
@@ -94,7 +103,8 @@ function AboutAndContact() {
       </section>
       <section id="kontak">
         <h2>Kontak admin</h2>
-        <p>Akun bakery dibuat oleh admin. Kirim nama bakery dan email yang akan dipakai untuk masuk. Lupa kata sandi juga dibantu di sini.</p>
+        <p>Hubungi admin jika akunmu dinonaktifkan atau kode verifikasi tidak sampai. Untuk membuat akun,
+          cukup <Link to="/daftar">daftarkan bakery</Link> dengan emailmu.</p>
         {contacts.length ? (
           <ul>
             {contacts.map(({ label, value, href }) => <li key={label}><span>{label}</span><a href={href}>{value}</a></li>)}

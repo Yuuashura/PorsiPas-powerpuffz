@@ -1,23 +1,28 @@
-.home { --home-gutter: max(var(--gutter), (100% - 1180px) / 2); min-height: 100vh; overflow-wrap: anywhere; }
+.home { --home-gutter: max(var(--gutter), (100% - 1180px) / 2); --header-height: 72px; min-height: 100vh; overflow-wrap: anywhere; }
 .home :is(h1, h2, p, dl, ol, ul) { margin: 0; }
-.home h1 { font-size: clamp(2.1rem, 5vw, 3.9rem); font-weight: 750; line-height: 1.1; letter-spacing: -0.04em; text-wrap: balance; }
-.home h2 { font-size: clamp(1.3rem, 2.4vw, 1.85rem); font-weight: 700; line-height: 1.2; letter-spacing: -0.025em; }
-/* This page has no sticky bar, so a menu link can bring its heading right to the top. */
-.home section { scroll-margin-top: -56px; }
+.home h1 { font-size: clamp(2.4rem, 5.6vw, 4.6rem); font-weight: 800; line-height: 1; letter-spacing: -0.045em; text-wrap: balance; }
+.home h2 { font-size: clamp(1.6rem, 3vw, 2.4rem); font-weight: 750; line-height: 1.1; letter-spacing: -0.03em; }
+/* The bar has its own height here, so the workspace offset is switched off. */
+:root:has(.home) { scroll-padding-top: 0; }
+.home section { scroll-margin-top: calc(var(--header-height) - 2px); }
+.home-about section { scroll-margin-top: calc(var(--header-height) + 28px); }
 
 .home-header {
   display: flex;
-  flex-wrap: wrap;
+  position: sticky;
+  z-index: 2;
+  top: 0;
   align-items: center;
-  gap: 4px 20px;
-  padding: 12px var(--home-gutter);
-  border-bottom: 1px solid var(--line);
+  gap: 4px 28px;
+  min-height: var(--header-height);
+  padding: 8px var(--home-gutter);
+  border-bottom: 2px solid var(--line);
   background: var(--surface);
 }
 .home-header .brand { min-height: 44px; margin: 0 auto 0 0; }
-.home-header nav { display: flex; flex-wrap: wrap; gap: 0 20px; }
-.home-header nav a { display: inline-flex; align-items: center; min-height: 44px; font-size: 0.9rem; }
-.home-header nav a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.home-header nav { display: flex; gap: 0 26px; }
+.home-header nav a { display: inline-flex; min-height: 44px; font-size: 1.0625rem; font-weight: 600; }
+.home-header__access { display: flex; gap: 12px; }
 .home-notice { padding: 14px var(--home-gutter); }
 
 .home-hero {
@@ -25,74 +30,95 @@
   grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
   gap: clamp(28px, 5vw, 76px);
   align-items: center;
-  min-height: min(43rem, 84svh);
+  min-height: min(43rem, calc(92svh - var(--header-height)));
   padding: clamp(36px, 5vw, 72px) var(--home-gutter);
+  border-bottom: 2px solid var(--line);
   overflow: clip;
-  background: var(--ink);
+  background: var(--butter);
 }
-.home-hero__text > p { max-width: 54ch; margin-top: 22px; color: #efe5cc; }
+.home-hero__text > p { max-width: 52ch; margin-top: 22px; font-size: 1.125rem; }
 /* The tray runs past the page edge, like one that is still being pulled out of the oven. */
 .home-hero > .bread-tray { width: 116%; rotate: -4deg; }
-.home-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.home-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 30px; }
 
 .home-example {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: 24px clamp(28px, 5vw, 72px);
-  padding: clamp(36px, 5vw, 64px) var(--home-gutter);
-  border-bottom: 1px solid var(--line);
+  padding: clamp(40px, 6vw, 80px) var(--home-gutter);
+  border-bottom: 2px solid var(--line);
   background: var(--surface);
 }
-.home-example p { margin-top: 12px; color: var(--muted); font-size: 0.9rem; }
+.home-example p { margin-top: 12px; color: var(--muted); }
 .home-example dl > div {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 2px 24px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 13px 0;
+  border-bottom: 2px dashed color-mix(in srgb, var(--line) 35%, transparent);
 }
 .home-example dl > div:first-child { padding-top: 0; }
 .home-example dl > div:last-child { padding-bottom: 0; border-bottom: 0; }
-.home-example dt { flex: 1 1 14rem; font-size: 0.95rem; }
+.home-example dt { flex: 1 1 14rem; }
 .home-example dd { margin: 0; font-weight: 700; }
 .home-example__result { align-items: baseline; }
 .home-example__result dt { font-weight: 700; }
-.home-example__result dd { font-size: clamp(1.7rem, 4vw, 2.6rem); line-height: 1.1; }
+.home-example__result dd { font-family: var(--font-heading); font-size: clamp(2rem, 4.6vw, 3.2rem); line-height: 1; }
 
-.home-flow { padding: clamp(36px, 5vw, 64px) var(--home-gutter); }
+.home-flow { padding: clamp(40px, 6vw, 80px) var(--home-gutter); }
 .home-flow ol {
   columns: 2 20rem;
   column-gap: clamp(28px, 5vw, 72px);
-  margin: 20px 0;
+  margin: 24px 0;
   padding-left: 2rem;
   list-style: decimal;
 }
-.home-flow li { break-inside: avoid; padding: 8px 0 8px 6px; }
-.home-flow li::marker { font-weight: 700; }
-.home-flow li span { display: block; color: var(--muted); font-size: 0.9rem; }
+.home-flow li { break-inside: avoid; padding: 10px 0 10px 8px; }
+.home-flow li::marker { font-family: var(--font-heading); font-size: 1.25rem; font-weight: 750; }
+.home-flow li strong { font-size: 1.0625rem; }
+.home-flow li span { display: block; color: var(--muted); }
 .home-flow > p { max-width: 68ch; }
 
 .home-about {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
   gap: 36px clamp(28px, 5vw, 72px);
-  padding: clamp(36px, 5vw, 64px) var(--home-gutter);
+  padding: clamp(40px, 6vw, 80px) var(--home-gutter);
   background: var(--ink);
   color: var(--surface);
 }
-.home-about p { max-width: 56ch; margin-top: 12px; color: #efe5cc; }
+.home-about p { max-width: 56ch; margin-top: 14px; color: #efe5cc; }
 .home-about ul { display: grid; gap: 4px; margin-top: 16px; padding: 0; list-style: none; }
 .home-about li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; }
 .home-about li span { min-width: 5.5rem; color: #efe5cc; }
-.home-about a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.home-about a { font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.home-about li a { display: inline-flex; align-items: center; min-height: 44px; }
 .home-about a:hover { text-decoration-thickness: 3px; }
-.home-about a:focus-visible { outline-color: #d4b98a; }
+.home-about a:focus-visible { outline-color: var(--butter); }
 
-.home-footer { padding: 18px var(--home-gutter); color: var(--muted); font-size: 0.85rem; }
+/* A marker stroke behind the heading shows where the menu link has landed. Inline, so it follows the words onto a second line. */
+.home h2 { display: inline; background: linear-gradient(var(--butter) 0 0) no-repeat 0 78% / 0 0.42em; }
+.home-about h2 { background-image: linear-gradient(var(--crust) 0 0); }
+.home section:target h2 { background-size: 100% 0.42em; }
+
+.home-footer { padding: 18px var(--home-gutter); color: var(--muted); }
+
+@media (max-width: 860px) {
+  /* Two rows on a small screen, so every section stays one tap away without a menu to open first. */
+  .home { --header-height: 108px; }
+  .home-header { flex-wrap: wrap; gap: 0 12px; padding-block: 6px 2px; }
+  .home-header nav { order: 1; flex-basis: 100%; justify-content: space-between; gap: 0 8px; }
+  .home-header nav a { font-size: clamp(0.9375rem, 4.4vw, 1.0625rem); }
+  .home-header__access { gap: 8px; }
+  .home-header__access .button { padding-inline: 10px; }
+}
+
+@media (max-width: 360px) {
+  .home-header .brand { gap: 8px; font-size: 1.2rem; }
+}
 
 @media (max-width: 780px) {
-  .home-header nav { order: 1; flex-basis: 100%; justify-content: space-between; gap: 0 12px; }
   .home-hero { min-height: 0; }
   .home-hero, .home-example { grid-template-columns: minmax(0, 1fr); }
   .home-hero > .bread-tray { width: 108%; }
@@ -100,7 +126,10 @@
 
 /* Printing skips this block, because a section that was never scrolled into view would come out blank. */
 @media screen and (prefers-reduced-motion: no-preference) {
+  html:has(.home) { scroll-behavior: smooth; }
   .home-hero__text { animation: page-arrive 420ms cubic-bezier(0.2, 0.78, 0.3, 1); }
+  /* The stroke waits for most of the scroll, so it is drawn where the visitor can see it. */
+  .home h2 { transition: background-size 520ms cubic-bezier(0.3, 0.8, 0.3, 1) 380ms; }
 
   /* Everything waits for its section to scroll into view, then arrives in reading order. */
   .home-reveal:not([data-seen]) :is(dl > div, li, h2, p) { opacity: 0; }

@@ -59,7 +59,7 @@ export function SuperadminPage({ email, onLogout }: { email: string; onLogout: (
           <LogoutButton onLogout={onLogout} />
         </header>
         <main className="content workspace-page" id="main-content" tabIndex={-1}>
-          <PageHeading title="Akun bakery" description="Daftarkan bakery dan atur siapa yang bisa masuk." />
+          <PageHeading title="Akun bakery" description="Lihat bakery yang mendaftar dan atur siapa yang bisa masuk." />
           <div className="two-column-layout">
             <section className="panel">
               <h2>Akun terdaftar</h2>

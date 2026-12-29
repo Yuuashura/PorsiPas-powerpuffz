@@ -5,7 +5,7 @@ import {
 } from "../../shared/closing";
 import { dayError, withLockedDay } from "./day-transaction";
 import { readBreadLots, settleBreadLots } from "./bread-stock";
-import { queueProcessedBatches, readProcessedProducts } from "./olahan";
+import { queueProcessedBatches, readProcessedProducts } from "./processed-stock";
 import { carriedOver } from "./operations";
 
 export function parseClosingSelections(value: unknown): ClosingSelection[] | null {

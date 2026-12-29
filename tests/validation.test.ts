@@ -29,7 +29,7 @@ test("the API names the refused account field and saves nothing", () => withBake
   ];
   for (const [change, reason] of refusals) await expectReason(superadmin, "/accounts", 400, reason, { ...account, ...change });
   assert.equal((await pool.query("SELECT 1 FROM bakeries WHERE name LIKE 'Roti%'")).rowCount, 0);
-  await expectReason(apiClient(base, ""), "/session/login", 400, /email/, { email: "melati\u0000@example.test", password: "x" });
+  await expectReason(apiClient(base, ""), "/session/login", 400, /email/, { identifier: "melati\u0000@example.test", password: "x" });
 }));
 
 test("the API names the refused profile field and keeps the saved profile", () => withBakery(async ({ api }) => {

@@ -25,6 +25,26 @@ CREATE TABLE IF NOT EXISTS workspace_sessions (
 
 ALTER TABLE workspace_accounts ADD COLUMN IF NOT EXISTS disabled_at timestamptz;
 
+-- Accounts opened by the superadmin sign in with their email and have no username.
+ALTER TABLE workspace_accounts ADD COLUMN IF NOT EXISTS username text UNIQUE CHECK (username = lower(username));
+
+CREATE TABLE IF NOT EXISTS email_codes (
+  token_hash text PRIMARY KEY,
+  purpose text NOT NULL CHECK (purpose IN ('registration', 'password-reset')),
+  email text NOT NULL,
+  code_hash text NOT NULL,
+  attempts_left smallint NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS email_codes_by_address ON email_codes (email, purpose, created_at);
+
+CREATE TABLE IF NOT EXISTS pending_registrations (
+  token_hash text PRIMARY KEY REFERENCES email_codes(token_hash) ON DELETE CASCADE,
+  username text NOT NULL,
+  password_hash text NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS superadmins (
   email text PRIMARY KEY,
   password_hash text NOT NULL

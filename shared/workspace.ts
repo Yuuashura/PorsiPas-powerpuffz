@@ -1,6 +1,6 @@
 export type OperationMode = "shift" | "planning";
 export type Workspace = {
-  bakeryId: string; bakeryName: string; email: string; timezone: string; operationMode: OperationMode;
+  bakeryId: string; bakeryName: string; email: string; username: string | null; timezone: string; operationMode: OperationMode;
 };
 export type Session = { role: "bakery" } & Workspace | { role: "superadmin"; email: string };
 
