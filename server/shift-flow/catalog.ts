@@ -1,7 +1,7 @@
 import type { Router } from "express";
 import type { Pool } from "pg";
 import type { Product } from "../../shared/contracts";
-import { workspaceId } from "../access/sessions";
+import { workspaceId } from "../session-context";
 import { parseProductIdentity, productFields } from "../catalog";
 import { refuse } from "../http";
 

@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { isCatalogCode } from "../../shared/catalog";
 import { isRecordedUnitCount } from "../../shared/counts";
 import type { DryingBatch } from "../../shared/shifts";
-import { workspaceId } from "../access/sessions";
+import { workspaceId } from "../session-context";
 import { isBusinessDate, isOperationId, refuse, sendOperationResult } from "../http";
 import { sendPage } from "../paging";
 import { mountCatalog } from "./catalog";
@@ -13,8 +13,7 @@ import { endShift } from "./shift-closing";
 import { isShiftNumberParameter, parseShiftSubmission } from "./shift-input";
 import { readProductionDashboard, recordProduction, startProductionDay } from "./shifts";
 
-export function mountShiftFlow(api: Router, pool: Pool) {
-  mountCatalog(api, pool);
+function mountParameters(api: Router) {
   api.param("date", (_request, response, next, businessDate: string) => {
     if (!isBusinessDate(businessDate)) return refuse(response, "Tanggal operasional tidak valid.");
     next();
@@ -24,11 +23,9 @@ export function mountShiftFlow(api: Router, pool: Pool) {
     if (!isShiftNumberParameter(shiftNumber)) return refuse(response, "Nomor shift tidak valid.");
     next();
   });
+}
 
-  api.get("/dashboard", async (_request, response) => {
-    response.json(await readProductionDashboard(pool, workspaceId(response)));
-  });
-
+function mountShifts(api: Router, pool: Pool) {
   api.post("/shifts/start", async (_request, response) =>
     sendOperationResult(response, await startProductionDay(pool, workspaceId(response))));
 
@@ -49,7 +46,9 @@ export function mountShiftFlow(api: Router, pool: Pool) {
     const { date, shift } = request.params;
     return sendOperationResult(response, await endShift(pool, [workspaceId(response), date, Number(shift)], submission));
   });
+}
 
+function mountDrying(api: Router, pool: Pool) {
   api.get("/drying", async (request, response) => {
     await sendPage<DryingBatch>(request, response, pool, { text: dryingQuery, values: [workspaceId(response), null] });
   });
@@ -59,7 +58,16 @@ export function mountShiftFlow(api: Router, pool: Pool) {
     if (!isRecordedUnitCount(outputPackages)) return refuse(response, "Isi hasil roti kering dalam bungkus utuh.");
     return sendOperationResult(response, await confirmDrying(pool, workspaceId(response), request.params.id, outputPackages));
   });
+}
 
+export function mountShiftFlow(api: Router, pool: Pool) {
+  mountCatalog(api, pool);
+  mountParameters(api);
+  mountShifts(api, pool);
+  mountDrying(api, pool);
+  api.get("/dashboard", async (_request, response) => {
+    response.json(await readProductionDashboard(pool, workspaceId(response)));
+  });
   api.get("/reports", async (request, response) => {
     const { date } = request.query;
     if (date !== undefined && !isBusinessDate(date)) return refuse(response, "Tanggal laporan tidak valid.");

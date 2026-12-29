@@ -1,7 +1,7 @@
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useToast } from "../../components/action-toast";
 import { SubmitButton } from "../../components/submit-button";
-import { useJsonAction } from "../../lib/use-json-action";
+import { useJsonAction } from "../../components/use-json-action";
 import { AccessLayout } from "./access-layout";
 import { EmailField } from "./account-fields";
 import { CodeForm } from "./code-form";

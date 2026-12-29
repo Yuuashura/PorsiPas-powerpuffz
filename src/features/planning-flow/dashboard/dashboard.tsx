@@ -4,7 +4,7 @@ import { DashboardHeading } from "../../../components/dashboard-heading";
 import { ProductCard } from "../../../components/product-card";
 import { formatDate, formatNumber } from "../../../lib/format";
 import { DailyFlowGuide } from "../daily-flow-guide";
-import { bakerySetupSteps, nextDailyAction } from "../daily-steps";
+import { bakerySetupSteps, nextDailyAction } from "../next-action";
 
 function SetupGuide({ setup }: { setup: DashboardData["setup"] }) {
   const steps = bakerySetupSteps(setup);

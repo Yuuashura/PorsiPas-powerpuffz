@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { dailySteps } from "./daily-steps";
+import { dailySteps } from "../../lib/daily-steps";
 
 export function DailyFlowGuide({ nextPath, closed }: { nextPath: string; closed: boolean }) {
   // A closed day has no step left, although the page of the last step also starts the next day.

@@ -1,4 +1,4 @@
-import { dailySteps } from "./daily-steps";
+import { dailySteps } from "../../lib/daily-steps";
 import type { GuideContent } from "../guide/guide-content";
 
 const [morning, forecast, plan, production, sales, closing] = dailySteps;

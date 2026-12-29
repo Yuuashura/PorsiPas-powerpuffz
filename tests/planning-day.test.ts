@@ -9,7 +9,7 @@ import { dayAfter, type OperationDay } from "../shared/operations";
 import type { ProcessedBatch, ProcessedStock } from "../shared/processed-stock";
 import type { ProductionDay } from "../shared/production";
 import type { ReportData } from "../shared/reports";
-import { nextDailyAction } from "../src/features/planning-flow/daily-steps";
+import { nextDailyAction } from "../src/features/planning-flow/next-action";
 import {
   apiClient, bread, cheese, confirmMorning, expectStatus, planningBakery, readBatches, readMaterials, withBakery, type Api,
 } from "./harness";

@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
 import type { CatalogData } from "../../../../shared/catalog";
 import type { Product } from "../../../../shared/contracts";
 import { PageHeading } from "../../../components/page-heading";
 import { PageState } from "../../../components/page-state";
 import { useApiData } from "../../../lib/api";
+import { ProductNotFound } from "../../catalog/product-catalog";
 import { ProductEditor } from "../../catalog/product-editor";
 
 function ProductForm({ product }: { product?: Product }) {
@@ -19,7 +20,7 @@ function ProductDetails({ code }: { code?: string }) {
   const { data: catalog, error, reload } = useApiData<CatalogData>("/api/catalog");
   if (!catalog) return <PageState error={error} retry={reload} />;
   const product = catalog.products.find((item) => item.code === code);
-  if (code && !product) return <p className="state-panel">Produk tidak ditemukan. <Link to="/produk">Buka katalog</Link></p>;
+  if (code && !product) return <ProductNotFound />;
   return <ProductForm product={product} />;
 }
 

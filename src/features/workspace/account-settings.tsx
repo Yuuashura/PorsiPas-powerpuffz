@@ -6,7 +6,7 @@ import type { Workspace } from "../../../shared/workspace";
 import { useToast } from "../../components/action-toast";
 import { TextField } from "../../components/form-field";
 import { SubmitButton } from "../../components/submit-button";
-import { useJsonAction } from "../../lib/use-json-action";
+import { useJsonAction } from "../../components/use-json-action";
 import { CodeForm } from "../access/code-form";
 import { newCodeRequest, readCodeRequest, type CodeRequest } from "../access/code-request";
 import { PasswordField } from "../access/password-field";

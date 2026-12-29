@@ -3,7 +3,7 @@ import { FormDialog } from "../../components/form-dialog";
 import { QuantityField } from "../../components/quantity-field";
 import { SubmitButton } from "../../components/submit-button";
 import { formatMoney } from "../../lib/format";
-import { useJsonAction } from "../../lib/use-json-action";
+import { useJsonAction } from "../../components/use-json-action";
 
 export function MaterialPriceDialog({ material, onSaved, onClose }: {
   material: MaterialStock; onSaved: (message: string) => void; onClose: () => void;

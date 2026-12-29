@@ -81,6 +81,11 @@ export function bakingTarget(day: ProductionDay) {
   return target;
 }
 
+/** Without a capacity the oven sets no limit. Baking nothing more always fits, also after the capacity was lowered during the day. */
+export function exceedsOven(trayCapacity: number | null, usedTrays: number, moreTrays: number) {
+  return trayCapacity !== null && moreTrays > 0 && usedTrays + moreTrays > trayCapacity;
+}
+
 export function summarizePlan(day: ProductionDay, selection: TraySelection) {
   const materials = new Map<string, MaterialNeed>();
   const missingRecipe: string[] = [];
@@ -109,8 +114,7 @@ export function summarizePlan(day: ProductionDay, selection: TraySelection) {
     materials: requirements, shortages, hasShortage: shortages.length > 0 || missingRecipe.length > 0,
     missingRecipe,
     expectedDemand, fulfilled, surplus, usedTrays, pendingTrays,
-    // Baking nothing more always fits, also after the oven capacity was lowered during the day.
-    capacityExceeded: day.trayCapacity !== null && pendingTrays > 0 && usedTrays + pendingTrays > day.trayCapacity,
+    capacityExceeded: exceedsOven(day.trayCapacity, usedTrays, pendingTrays),
   };
 }
 
@@ -131,12 +135,63 @@ function alternativeProducts(day: ProductionDay) {
   });
 }
 
-function fitTrays(product: AlternativeProduct, stock: Map<string, number>, capacity: number) {
+type Supplies = { stock: Map<string, number>; capacity: number };
+
+function fitTrays(product: AlternativeProduct, { stock, capacity }: Supplies) {
   return product.materials.reduce((limit, material) =>
     Math.min(limit, Math.floor((stock.get(material.code) ?? 0) / material.gramsPerTray)),
   Math.min(product.maxTrays, capacity));
 }
 
+function takeSupplies({ stock, capacity }: Supplies, product: AlternativeProduct, trays: number): Supplies {
+  const left = new Map(stock);
+  for (const { code, gramsPerTray } of product.materials) left.set(code, (stock.get(code) ?? 0) - trays * gramsPerTray);
+  return { stock: left, capacity: capacity - trays };
+}
+
+type Combination = { selection: TraySelection; fulfilled: number; surplus: number };
+
+function addTrays({ selection, fulfilled, surplus }: Combination, { code, need, unitsPerTray }: AlternativeProduct, trays: number): Combination {
+  const produced = trays * unitsPerTray;
+  return {
+    selection: { ...selection, [code]: trays },
+    fulfilled: fulfilled + Math.min(produced, need), surplus: surplus + Math.max(0, produced - need),
+  };
+}
+
+/** Meeting more demand always wins. Only between equals does less surplus decide. */
+function isBetter(candidate: Combination, best: Combination) {
+  return candidate.fulfilled > best.fulfilled || (candidate.fulfilled === best.fulfilled && candidate.surplus < best.surplus);
+}
+
+// Bounds the work for large catalogs. Beyond it the result is the best one found, not a proven optimum.
+const maxSteps = 50_000;
+
+/** Tries every number of trays for every product, the largest first, and skips what cannot win any more. */
+function findBestCombination(products: AlternativeProduct[], supplies: Supplies, nothingMore: Combination) {
+  const demandFrom = products.map((_product, index) => products.slice(index).reduce((sum, { need }) => sum + need, 0));
+  let best = nothingMore;
+  let steps = 0;
+
+  function tryProduct(index: number, chosen: Combination, left: Supplies) {
+    steps += 1;
+    // Even if every product that is left met all its demand without any surplus, this branch could not beat the best one.
+    if (!isBetter({ ...chosen, fulfilled: chosen.fulfilled + (demandFrom[index] ?? 0) }, best)) return;
+    const product = products[index];
+    if (!product) {
+      best = chosen;
+      return;
+    }
+    for (let trays = fitTrays(product, left); trays >= 0 && steps < maxSteps; trays -= 1) {
+      tryProduct(index + 1, addTrays(chosen, product, trays), takeSupplies(left, product, trays));
+    }
+  }
+
+  tryProduct(0, nothingMore, supplies);
+  return { best, complete: steps < maxSteps };
+}
+
+/** The most demand that the oven and the materials of today can still meet, counted over all products together. */
 export function recommendAlternative(day: ProductionDay) {
   if (day.closed) return null;
   const adjustable = day.products.filter(canEditPlan);
@@ -145,40 +200,9 @@ export function recommendAlternative(day: ProductionDay) {
   const fixed = summarizePlan(day, selection);
   if (fixed.capacityExceeded || fixed.hasShortage) return null;
 
-  const products = alternativeProducts(day);
   const stock = new Map(day.products.flatMap(({ materials }) => materials.map(({ code, stockGrams }) => [code, stockGrams])));
   for (const { code, neededGrams } of fixed.materials) stock.set(code, (stock.get(code) ?? 0) - neededGrams);
   const capacity = day.trayCapacity === null ? Infinity : day.trayCapacity - fixed.usedTrays - fixed.pendingTrays;
-  const remainingDemand = [0];
-  for (const { need } of [...products].reverse()) remainingDemand.unshift(remainingDemand[0] + need);
-
-  let best = { selection: { ...selection }, fulfilled: 0, surplus: 0 };
-  let visited = 0;
-  // Bound work for large catalogs and distinguish the best feasible result from a proven optimum.
-  const visitLimit = 50_000;
-
-  function search(index: number, available: Map<string, number>, slots: number, fulfilled: number, surplus: number) {
-    visited += 1;
-    const upperBound = fulfilled + remainingDemand[index];
-    if (upperBound < best.fulfilled || (upperBound === best.fulfilled && surplus >= best.surplus)) return;
-    const product = products[index];
-    if (!product) {
-      best = { selection: { ...selection }, fulfilled, surplus };
-      return;
-    }
-
-    for (let trays = fitTrays(product, available, slots); trays >= 0 && visited < visitLimit; trays -= 1) {
-      selection[product.code] = trays;
-      const nextStock = new Map(available);
-      for (const material of product.materials) {
-        nextStock.set(material.code, (available.get(material.code) ?? 0) - trays * material.gramsPerTray);
-      }
-      const produced = trays * product.unitsPerTray;
-      search(index + 1, nextStock, slots - trays,
-        fulfilled + Math.min(produced, product.need), surplus + Math.max(0, produced - product.need));
-    }
-  }
-
-  search(0, stock, capacity, 0, 0);
-  return { selection: best.selection, complete: visited < visitLimit, summary: summarizePlan(day, best.selection) };
+  const { best, complete } = findBestCombination(alternativeProducts(day), { stock, capacity }, { selection, fulfilled: 0, surplus: 0 });
+  return { selection: best.selection, complete, summary: summarizePlan(day, best.selection) };
 }

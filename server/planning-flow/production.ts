@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from "pg";
 import { MAX_POSTGRES_INTEGER } from "../../shared/counts";
 import type { ForecastDay } from "../../shared/forecast";
 import type { OperationDay } from "../../shared/operations";
+import { exceedsOven } from "../../shared/planning";
 import {
   assessStageUsage, costPerBreadIdr, remainingPlanTrays,
   type ProductionStage, type ProductionDay, type ProductionPlan, type RecipeMaterial,
@@ -46,6 +47,11 @@ const recipeSelection = `SELECT m.code, m.name, m.stock_grams AS "stockGrams",
    FROM recipe_materials r JOIN materials m ON (r.bakery_id, r.material_code) = (m.bakery_id, m.code)
    WHERE r.bakery_id = $1`;
 
+async function readTrayCapacity(database: Pool | PoolClient, bakeryId: string) {
+  const { rows: [bakery] } = await database.query<{ capacity: number | null }>("SELECT daily_tray_capacity AS capacity FROM bakeries WHERE id = $1", [bakeryId]);
+  return bakery.capacity;
+}
+
 export async function readProduction(database: Pool | PoolClient, bakeryId: string, date?: string): Promise<ProductionDay | null> {
   const day = await readOperationDay(database, bakeryId, date);
   if (!day) return null;
@@ -60,12 +66,9 @@ export async function readProduction(database: Pool | PoolClient, bakeryId: stri
     [bakeryId, day.businessDate],
   );
   const forecasts = await readForecasts(database, bakeryId, day.businessDate);
-  const capacity = await database.query<{ daily_tray_capacity: number | null }>(
-    "SELECT daily_tray_capacity FROM bakeries WHERE id = $1", [bakeryId],
-  );
   return {
     ...day,
-    trayCapacity: capacity.rows[0]?.daily_tray_capacity ?? null,
+    trayCapacity: await readTrayCapacity(database, bakeryId),
     products: withPlans(day, plans, forecasts).map((product) => ({
       ...product, materials: recipes.rows.filter((recipe) => recipe.productCode === product.code),
     })),
@@ -152,11 +155,8 @@ async function validateStageCapacity(client: PoolClient, bakeryId: string, date:
   if (plan.closed || stage.trays > remainingTrays) {
     return dayError(409, "Loyang tahap ini melebihi sisa rencana atau rencana sudah ditutup.");
   }
-  const { rows: capacity } = await client.query<{ daily_tray_capacity: number | null }>(
-    "SELECT daily_tray_capacity FROM bakeries WHERE id = $1", [bakeryId],
-  );
   const usedTrays = plans.reduce((total, item) => total + item.usedTrays, 0);
-  if (capacity[0].daily_tray_capacity !== null && usedTrays + stage.trays > capacity[0].daily_tray_capacity) {
+  if (exceedsOven(await readTrayCapacity(client, bakeryId), usedTrays, stage.trays)) {
     return dayError(409, "Jumlah loyang melebihi kapasitas oven harian.");
   }
   if (stage.units > stage.trays * product.unitsPerTray) {

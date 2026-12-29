@@ -1,7 +1,7 @@
 import type { Request, Router } from "express";
 import type { Pool, PoolClient } from "pg";
 import { isActivityKind, type Activity, type ActivityChange, type ActivityKind } from "../../shared/activity";
-import { workspaceId } from "../access/sessions";
+import { workspaceId } from "../session-context";
 import { refuse } from "../http";
 import { sendPage } from "../paging";
 import { describeDevice } from "./device";

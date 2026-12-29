@@ -10,7 +10,7 @@ import { PageHeading } from "../../components/page-heading";
 import { PagedList } from "../../components/paged-list";
 import { SearchField, useSearchText } from "../../components/search-field";
 import { SubmitButton } from "../../components/submit-button";
-import { useJsonAction } from "../../lib/use-json-action";
+import { useJsonAction } from "../../components/use-json-action";
 import { usePages, type Pages } from "../../lib/use-pages";
 import { EmailField } from "../access/account-fields";
 import { AccountRow } from "./account-row";

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
-import { useToast } from "../components/action-toast";
-import { apiRequest, RequestRefused } from "./api";
+import { apiRequest, RequestRefused } from "../lib/api";
+import { useToast } from "./action-toast";
 
 type FieldRefusal = { field: string; message: string; retryAfter?: number };
 

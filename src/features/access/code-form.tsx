@@ -1,9 +1,10 @@
-import { useEffect, useEffectEvent, useState, type ReactNode } from "react";
-import { useJsonAction } from "../../lib/use-json-action";
+import { useState, type ReactNode } from "react";
+import { useJsonAction } from "../../components/use-json-action";
 import { CodeField } from "./code-field";
-import { newLock, type CodeRequest } from "./code-request";
+import type { CodeRequest } from "./code-request";
 import { CountdownButton } from "./countdown-button";
 import { ResendCode } from "./resend-code";
+import { useLockOnRefusal } from "./use-lock-on-refusal";
 
 /**
  * Every place that asks for an emailed code. `fields` sit between the boxes and the button, and are sent along with the code.
@@ -18,8 +19,7 @@ export function CodeForm({ url, resend, request, submitLabel, submitWhenFull, fi
   const { token, lock } = request;
   const lockKey = `${token} ${lock?.until}`;
 
-  const startLock = useEffectEvent((message: string, seconds: number) => onRequestChange({ ...request, lock: newLock(message, seconds) }));
-  useEffect(() => { if (refusal?.retryAfter) startLock(refusal.message, refusal.retryAfter); }, [refusal]);
+  useLockOnRefusal(refusal, (next) => onRequestChange({ ...request, lock: next }));
 
   return (
     <form className="operation-editor" onSubmit={async (event) => {

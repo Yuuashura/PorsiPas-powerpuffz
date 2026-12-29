@@ -7,7 +7,7 @@ import { PageHeading } from "../../components/page-heading";
 import { OutdatedNotice, PageState } from "../../components/page-state";
 import { useApiData } from "../../lib/api";
 import { notifyMaterialStockChange } from "../../lib/material-stock-change";
-import { useJsonAction } from "../../lib/use-json-action";
+import { useJsonAction } from "../../components/use-json-action";
 import { MaterialPriceDialog } from "./material-price-dialog";
 import { MaterialTable, type MaterialAction } from "./material-table";
 import { MovementHistory, useMovementHistory } from "./movement-history";

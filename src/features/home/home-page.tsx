@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { BrandMark } from "../../components/brand-mark";
 import { BreadTray } from "../../components/bread-tray";
 import { DoughText } from "../../components/dough-text";
-import { dailySteps } from "../planning-flow/daily-steps";
+import { dailySteps } from "../../lib/daily-steps";
 import { adminContacts } from "./admin-contacts";
 import { productionExample } from "./production-example";
 import { useSeen } from "./use-seen";

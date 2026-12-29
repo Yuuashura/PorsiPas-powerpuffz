@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 import type { Pool } from "pg";
-import { workspaceId } from "../access/sessions";
+import { workspaceId } from "../session-context";
 import { recordQuietly } from "./activity-log";
 import { planningChanges } from "./planning-changes";
 import { shiftChanges } from "./shift-changes";

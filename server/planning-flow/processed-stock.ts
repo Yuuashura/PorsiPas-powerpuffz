@@ -6,7 +6,7 @@ import { isRecordedUnitCount } from "../../shared/counts";
 import { withBakeryTransaction } from "../database";
 import { isBusinessDate, isOperationId, refuse, sendOperationResult } from "../http";
 import { sendPage } from "../paging";
-import { workspaceId } from "../access/sessions";
+import { workspaceId } from "../session-context";
 import { dayError } from "./day-transaction";
 
 export async function queueProcessedBatches(client: PoolClient, bakeryId: string, date: string, selections: ClosingSelection[]) {

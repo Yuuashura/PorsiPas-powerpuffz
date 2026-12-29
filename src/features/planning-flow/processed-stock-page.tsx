@@ -12,7 +12,7 @@ import { QuantityField } from "../../components/quantity-field";
 import { SubmitButton } from "../../components/submit-button";
 import { useApiData } from "../../lib/api";
 import { formatDate, formatNumber } from "../../lib/format";
-import { useJsonAction } from "../../lib/use-json-action";
+import { useJsonAction } from "../../components/use-json-action";
 import { usePages } from "../../lib/use-pages";
 
 function BatchCard({ batch, onSaved }: { batch: ProcessedBatch; onSaved: (message: string) => void }) {

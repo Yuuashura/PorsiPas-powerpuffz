@@ -1,13 +1,14 @@
-import { useEffect, useEffectEvent, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useToast } from "../../components/action-toast";
 import { TextField } from "../../components/form-field";
-import { useJsonAction } from "../../lib/use-json-action";
+import { useJsonAction } from "../../components/use-json-action";
 import { AccessLayout } from "./access-layout";
-import { newCodeRequest, newLock, type CodeRequest, type Lock } from "./code-request";
+import { newCodeRequest, type CodeRequest, type Lock } from "./code-request";
 import { CountdownButton } from "./countdown-button";
 import { PasswordField } from "./password-field";
-import { readSignInState, type SignInState } from "./sign-in-state";
+import { useSignInState } from "./sign-in-state";
+import { useLockOnRefusal } from "./use-lock-on-refusal";
 import { useLockMessage } from "./use-seconds-left";
 import { VerificationDialog } from "./verification-dialog";
 
@@ -21,17 +22,10 @@ function LockNotice({ lock }: { lock: Lock }) {
 export function SignInPage({ onSignedIn }: { onSignedIn: () => void }) {
   const { send, sending, refusal } = useJsonAction();
   const showToast = useToast();
-  const navigate = useNavigate();
-  const { pathname, search, state } = useLocation();
-  const { verification, lock } = readSignInState(state);
+  const { verification, lock, keep } = useSignInState();
   const [identifier, setIdentifier] = useState(lock?.identifier ?? "");
-
-  // The history entry keeps the open dialog and the countdown through a reload.
-  const keep = (next: SignInState | null) => navigate({ pathname, search }, { replace: true, state: next });
   const keepRequest = (request: CodeRequest) => keep({ verification: request });
-
-  const startLock = useEffectEvent((message: string, seconds: number) => keep({ lock: { ...newLock(message, seconds), identifier } }));
-  useEffect(() => { if (refusal?.retryAfter) startLock(refusal.message, refusal.retryAfter); }, [refusal]);
+  useLockOnRefusal(refusal, (next) => keep({ lock: { ...next, identifier } }));
 
   return (
     <AccessLayout title="Masuk" intro="Buka ruang kerja bakery dan lihat rencana hari ini."

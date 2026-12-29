@@ -1,6 +1,6 @@
 import type { Router } from "express";
 import type { Pool, PoolClient } from "pg";
-import { workspaceId } from "./access/sessions";
+import { workspaceId } from "./session-context";
 import { withBakeryTransaction } from "./database";
 import { sendOperationResult } from "./http";
 

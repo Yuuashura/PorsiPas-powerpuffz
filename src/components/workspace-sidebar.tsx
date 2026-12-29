@@ -62,10 +62,8 @@ function WorkspaceAccount({ workspace, onLogout, onLogoutConfirmed }: {
   );
 }
 
-/** The menu of a phone, opened from the bar at the top. */
-function WorkspaceDrawer({ workspace, sections, onLogout }: {
-  workspace: Workspace; sections: readonly WorkspaceMenuSection[]; onLogout: () => void;
-}) {
+/** Closes after a page change, and on a screen that is wide enough for the sidebar. */
+function useDrawer() {
   const drawer = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
   const { key: locationKey } = useLocation();
@@ -88,6 +86,14 @@ function WorkspaceDrawer({ workspace, sections, onLogout }: {
     setOpen(true);
   }
 
+  return { drawer, open, show, markClosed: () => setOpen(false) };
+}
+
+/** The menu of a phone, opened from the bar at the top. */
+function WorkspaceDrawer({ workspace, sections, onLogout }: {
+  workspace: Workspace; sections: readonly WorkspaceMenuSection[]; onLogout: () => void;
+}) {
+  const { drawer, open, show, markClosed } = useDrawer();
   return (
     <>
       <header className="workspace-menu-bar" aria-label="Bilah menu">
@@ -99,7 +105,7 @@ function WorkspaceDrawer({ workspace, sections, onLogout }: {
         </button>
       </header>
       <dialog ref={drawer} id="workspace-menu" className="workspace-menu-drawer" aria-labelledby="workspace-menu-title"
-        closedby="any" onClose={() => setOpen(false)}>
+        closedby="any" onClose={markClosed}>
         <div className="workspace-menu-heading">
           <div>
             <h2 id="workspace-menu-title">{workspace.bakeryName}</h2>

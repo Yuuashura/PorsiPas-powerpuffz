@@ -7,20 +7,46 @@
   background: var(--crust);
   box-shadow: 10px 10px 0 var(--line);
 }
-.bread-tray > .product-photo { aspect-ratio: 1; border: 2px solid var(--line); border-radius: 0; }
+
+.bread-tray > .product-photo {
+  aspect-ratio: 1;
+  border: 2px solid var(--line);
+  border-radius: 0;
+}
 
 @media (prefers-reduced-motion: no-preference) {
-  .bread-tray { animation: tray-arrive 480ms cubic-bezier(0.2, 0.8, 0.25, 1) backwards; }
+  .bread-tray {
+    animation: tray-arrive 480ms cubic-bezier(0.2, 0.8, 0.25, 1) backwards;
+  }
+
   .bread-tray > .product-photo {
     animation: photo-lands 360ms cubic-bezier(0.25, 0.9, 0.35, 1.1) calc(160ms + var(--bread, 0) * 55ms) backwards;
   }
-  .bread-tray > :nth-child(2) { --bread: 1; }
-  .bread-tray > :nth-child(3) { --bread: 2; }
-  .bread-tray > :nth-child(4) { --bread: 3; }
-  .bread-tray > :nth-child(5) { --bread: 4; }
-  .bread-tray > :nth-child(6) { --bread: 5; }
+
+  .bread-tray > :nth-child(2) {
+    --bread: 1;
+  }
+
+  .bread-tray > :nth-child(3) {
+    --bread: 2;
+  }
+
+  .bread-tray > :nth-child(4) {
+    --bread: 3;
+  }
+
+  .bread-tray > :nth-child(5) {
+    --bread: 4;
+  }
+
+  .bread-tray > :nth-child(6) {
+    --bread: 5;
+  }
 }
 
 @keyframes tray-arrive {
-  from { opacity: 0; translate: 14% 0; }
+  from {
+    opacity: 0;
+    translate: 14% 0;
+  }
 }

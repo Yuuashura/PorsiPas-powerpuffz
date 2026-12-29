@@ -11,7 +11,7 @@ import {
   accountsQuery, changePassword, describeDuplicate, emailTaken, findAccount, insertAccount, setAccountActive,
 } from "./account-store";
 import { hashPassword, isNewPassword, parseNewCredentials, type Credentials } from "./credentials";
-import { currentSession } from "./sessions";
+import { currentSession } from "../session-context";
 
 const requireSuperadmin: RequestHandler = (_request, response, next) => {
   if (currentSession(response).role === "superadmin") return next();

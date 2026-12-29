@@ -26,6 +26,10 @@ export default tseslint.config(
   { files: ["shared/**"], rules: keepOut("src", "server") },
   { files: ["src/**"], rules: keepOut("server") },
   { files: ["server/**"], rules: keepOut("src") },
+  // Shared helpers and components serve every feature, so they depend on none of them.
+  { files: ["src/lib/**"], rules: keepOut("server", "components", "features") },
+  { files: ["src/components/**"], rules: keepOut("server", "features") },
+  { files: ["server/activity/**"], rules: keepOut("src", "access") },
   { files: ["src/features/planning-flow/**"], rules: keepOut("server", "shift-flow") },
   { files: ["src/features/shift-flow/**"], rules: keepOut("server", "planning-flow") },
   { files: ["server/planning-flow/**"], rules: keepOut("src", "shift-flow") },

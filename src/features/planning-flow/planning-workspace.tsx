@@ -15,7 +15,7 @@ import { CatalogPage } from "./catalog/catalog-page";
 import { ProductPage } from "./catalog/product-page";
 import { ClosingPage } from "./closing/closing-page";
 import { DailyStepPosition } from "./daily-flow-guide";
-import { dailySteps } from "./daily-steps";
+import { dailySteps } from "../../lib/daily-steps";
 import { Dashboard } from "./dashboard/dashboard";
 import { ForecastPage } from "./forecast/forecast-page";
 import { MorningPage } from "./operations/morning-page";
@@ -26,6 +26,7 @@ import { planningGuide } from "./planning-guide";
 import { ProductionPage } from "./production/production-page";
 import { ReportsPage } from "./reports/reports-page";
 import { ProcessedStockPage } from "./processed-stock-page";
+import "./planning-flow.css";
 
 const menuSections = [
   { label: "Setup toko", links: [

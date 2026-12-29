@@ -3,7 +3,7 @@ import type { Pool } from "pg";
 import { isIntegerInRange } from "../shared/counts";
 import { bakeryNameProblem, openingHoursProblem } from "../shared/field-rules";
 import { bakeryTimezones, MAX_DAILY_TRAYS, type BakeryProfile } from "../shared/workspace";
-import { operationMode, workspaceId } from "./access/sessions";
+import { operationMode, workspaceId } from "./session-context";
 import { refuse } from "./http";
 
 export function bakeryName(value: unknown) {

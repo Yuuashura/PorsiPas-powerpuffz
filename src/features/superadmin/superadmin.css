@@ -1,4 +1,7 @@
-.superadmin-layout { min-height: 100vh; }
+.superadmin-layout {
+  min-height: 100vh;
+}
+
 .superadmin-bar {
   display: flex;
   flex-wrap: wrap;
@@ -8,10 +11,28 @@
   border-bottom: 1px solid var(--line);
   background: var(--surface);
 }
-.superadmin-bar .brand { margin: 0; }
-.superadmin-bar__email { margin-inline-start: auto; min-width: 0; overflow-wrap: anywhere; font-size: 0.875rem; }
-.superadmin-layout .panel:not(.operation-editor) > .stacked-field { margin-block: 12px; }
-.account-list { margin: 0; padding: 0; list-style: none; }
+
+.superadmin-bar .brand {
+  margin: 0;
+}
+
+.superadmin-bar__email {
+  margin-inline-start: auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+
+.superadmin-layout .panel:not(.operation-editor) > .stacked-field {
+  margin-block: 12px;
+}
+
+.account-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .account-list li {
   display: flex;
   flex-wrap: wrap;
@@ -20,6 +41,20 @@
   padding: 14px 0;
   border-top: 1px solid var(--line);
 }
-.account-list__identity { display: grid; flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
-.account-list__actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.account-list form { flex: 1 0 100%; }
+
+.account-list__identity {
+  display: grid;
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.account-list__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.account-list form {
+  flex: 1 0 100%;
+}

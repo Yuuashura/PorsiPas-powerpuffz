@@ -10,7 +10,7 @@ import { ProductIdentity } from "../../components/product-identity";
 import { QuantityField } from "../../components/quantity-field";
 import { SubmitButton } from "../../components/submit-button";
 import { formatNumber } from "../../lib/format";
-import { useJsonAction } from "../../lib/use-json-action";
+import { useJsonAction } from "../../components/use-json-action";
 
 function ProductionForm({ businessDate, shiftNumber, products, onSaved }: {
   businessDate: string; shiftNumber: number; products: ShiftProduct[]; onSaved: () => void;

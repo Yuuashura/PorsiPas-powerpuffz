@@ -6,7 +6,7 @@ import type { PlanningCatalogData } from "../shared/catalog";
 import type { DashboardData } from "../shared/contracts";
 import type { DemandRecord, ForecastDay } from "../shared/forecast";
 import type { OperationDay } from "../shared/operations";
-import { nextDailyAction } from "../src/features/planning-flow/daily-steps";
+import { nextDailyAction } from "../src/features/planning-flow/next-action";
 import {
   apiClient, bread, expectStatus, planningBakery, signIn, signInSuperadmin, withBakery, type Api,
 } from "./harness";
