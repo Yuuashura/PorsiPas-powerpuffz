@@ -1,6 +1,7 @@
 import { useLocation, useSearchParams } from "react-router-dom";
 import { parsePage, type Page } from "../../shared/paging";
 import { useApiData } from "./api";
+import { changeList } from "./list-change";
 
 const pageParameter = "halaman";
 
@@ -32,7 +33,7 @@ export function usePages<Row>(url: string, filters: Record<string, string | null
   const { page, openPage } = useListAddress();
   const query = new URLSearchParams({ page: String(page) });
   for (const [name, value] of Object.entries(filters)) if (value) query.set(name, value);
-  return { ...useApiData<Page<Row>>(`${url}?${query}`), openPage };
+  return { ...useApiData<Page<Row>>(`${url}?${query}`, changeList), openPage };
 }
 
 export type Pages<Row> = ReturnType<typeof usePages<Row>>;

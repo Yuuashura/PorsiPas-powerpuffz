@@ -2,17 +2,30 @@ import type { Router } from "express";
 import type { Pool } from "pg";
 import { isCatalogCode, normalizeCatalogCode } from "../shared/catalog";
 import { catalogCodeProblem, materialNameProblem, stockNoteProblem } from "../shared/field-rules";
-import { buildStockAdjustment, isCostIdr, isStockGrams, MAX_COST_IDR, type StockMovement } from "../shared/inventory";
+import { buildStockAdjustment, isCostIdr, isStockGrams, MAX_COST_IDR, movementKinds, type StockAdjustment, type StockMovement } from "../shared/inventory";
 import { isOperationId, refuse, sendOperationResult, trimText } from "./http";
-import { adjustMaterialStock, movementsQuery, readMaterials, registerMaterial } from "./inventory";
+import { adjustMaterialStock, movementsQuery, readMaterials, registerMaterial, removeMaterial } from "./inventory";
 import { sendPage } from "./paging";
 import { operationMode, workspaceId } from "./access/sessions";
 
 const invalidPrice = `Isi harga per kg dengan bilangan bulat 0 sampai ${MAX_COST_IDR.toLocaleString("id-ID")} rupiah.`;
 
+/** Returns a stock change that can be stored, or the reason it is refused. */
+function parseAdjustment(input: Record<string, unknown>, planning: boolean): StockAdjustment | string {
+  const { id, materialCode, kind, grams, expectedGrams, note, costPerKgIdr = null } = input;
+  if (!isOperationId(id) || !isCatalogCode(materialCode) || !isStockGrams(grams)) return "Pilih bahan dan isi jumlah stok dalam gram utuh.";
+  const noteProblem = stockNoteProblem(kind === "correction")(note);
+  if (noteProblem) return noteProblem;
+  if (costPerKgIdr !== null && !isCostIdr(costPerKgIdr)) return invalidPrice;
+  return buildStockAdjustment({ id, materialCode, grams, note: trimText(note), costPerKgIdr: planning ? costPerKgIdr : null }, kind, expectedGrams)
+    ?? "Isi jumlah masuk lebih dari 0, atau muat ulang stok sebelum mengoreksi.";
+}
+
 export function mountInventoryRoutes(api: Router, pool: Pool) {
   api.get("/inventory/movements", async (request, response) => {
-    await sendPage<StockMovement>(request, response, pool, movementsQuery, [workspaceId(response)]);
+    const { kind = null } = request.query;
+    if (kind !== null && !movementKinds.some((known) => known.kind === kind)) return refuse(response, "Pilih jenis mutasi yang tersedia.");
+    return sendPage<StockMovement>(request, response, pool, movementsQuery, [workspaceId(response), kind]);
   });
 
   api.get("/inventory/materials", async (_request, response) => {
@@ -34,6 +47,10 @@ export function mountInventoryRoutes(api: Router, pool: Pool) {
     return response.status(201).json({ code });
   });
 
+  api.delete("/inventory/materials/:code", async (request, response) => {
+    sendOperationResult(response, await removeMaterial(pool, workspaceId(response), request.params.code));
+  });
+
   api.put("/inventory/materials/:code/price", async (request, response) => {
     if (operationMode(response) !== "planning") return response.status(404).json({ message: "Halaman API tidak ditemukan." });
     const costPerKgIdr: unknown = request.body?.costPerKgIdr;
@@ -47,14 +64,8 @@ export function mountInventoryRoutes(api: Router, pool: Pool) {
   });
 
   api.post("/inventory/adjustments", async (request, response) => {
-    const { id, materialCode, kind, grams, expectedGrams, note } = request.body ?? {};
-    if (!isOperationId(id) || !isCatalogCode(materialCode) || !isStockGrams(grams)) {
-      return refuse(response, "Pilih bahan dan isi jumlah stok dalam gram utuh.");
-    }
-    const noteProblem = stockNoteProblem(kind === "correction")(note);
-    if (noteProblem) return refuse(response, noteProblem);
-    const adjustment = buildStockAdjustment({ id, materialCode, grams, note: trimText(note) }, kind, expectedGrams);
-    if (!adjustment) return refuse(response, "Isi jumlah masuk lebih dari 0, atau muat ulang stok sebelum mengoreksi.");
+    const adjustment = parseAdjustment(request.body ?? {}, operationMode(response) === "planning");
+    if (typeof adjustment === "string") return refuse(response, adjustment);
     return sendOperationResult(response, await adjustMaterialStock(pool, workspaceId(response), adjustment));
   });
 }

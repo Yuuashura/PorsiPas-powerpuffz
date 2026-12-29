@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import type { BakeryAccount } from "../../../shared/accounts";
 import { bakeryNameProblem, emailProblem } from "../../../shared/field-rules";
 import { ActionConfirmationProvider } from "../../components/action-confirmation";
@@ -8,8 +8,9 @@ import { TextField } from "../../components/form-field";
 import { LogoutButton } from "../../components/logout-button";
 import { PageHeading } from "../../components/page-heading";
 import { PagedList } from "../../components/paged-list";
+import { SearchField, useSearchText } from "../../components/search-field";
 import { useJsonAction } from "../../lib/use-json-action";
-import { useListAddress, usePages, type Pages } from "../../lib/use-pages";
+import { usePages, type Pages } from "../../lib/use-pages";
 import { AccountRow } from "./account-row";
 import { NewPasswordField } from "./new-password-field";
 import "./superadmin.css";
@@ -38,20 +39,6 @@ function RegisterBakeryForm({ onRegistered }: { onRegistered: () => void }) {
   );
 }
 
-const searchParameter = "cari";
-
-function AccountSearch() {
-  const { search, setFilter } = useListAddress();
-  const [text, setText] = useState(search.get(searchParameter) ?? "");
-  return (
-    <TextField label="Cari akun" type="search" placeholder="Nama, email, atau username" maxLength={254} value={text}
-      onChange={(event) => {
-        setText(event.target.value);
-        setFilter(searchParameter, event.target.value.trim());
-      }} />
-  );
-}
-
 function AccountList({ list, searching }: { list: Pages<BakeryAccount>; searching: boolean }) {
   return (
     <PagedList list={list} label="akun bakery" empty={
@@ -65,7 +52,7 @@ function AccountList({ list, searching }: { list: Pages<BakeryAccount>; searchin
 }
 
 export function SuperadminPage({ email, onLogout }: { email: string; onLogout: () => void }) {
-  const searchText = useListAddress().search.get(searchParameter);
+  const searchText = useSearchText();
   const list = usePages<BakeryAccount>("/api/accounts", { search: searchText });
   useEffect(() => { document.title = "Akun bakery · PorsiPas"; }, []);
   return (
@@ -82,7 +69,7 @@ export function SuperadminPage({ email, onLogout }: { email: string; onLogout: (
           <div className="two-column-layout">
             <section className="panel">
               <h2>Akun terdaftar</h2>
-              <AccountSearch />
+              <SearchField label="Cari akun" placeholder="Nama, email, atau username" />
               <AccountList list={list} searching={Boolean(searchText)} />
             </section>
             <RegisterBakeryForm onRegistered={list.reload} />

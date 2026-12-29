@@ -26,6 +26,10 @@ export function describeNew(snapshot: Snapshot): ActivityChange[] {
   return Object.entries(snapshot).flatMap(([label, after]) => after === null ? [] : [{ label, after }]);
 }
 
+export function describeRemoved(snapshot: Snapshot): ActivityChange[] {
+  return describeNew(snapshot).map(({ label, after }) => ({ label, before: after, after: "dihapus" }));
+}
+
 export async function readNames({ pool, bakeryId }: WriteContext, table: "products" | "materials") {
   const { rows } = await pool.query<{ code: string; name: string }>(`SELECT code, name FROM ${table} WHERE bakery_id = $1`, [bakeryId]);
   const names = new Map(rows.map(({ code, name }) => [code, name]));

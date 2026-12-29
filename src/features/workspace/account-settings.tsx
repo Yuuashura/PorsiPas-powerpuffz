@@ -21,7 +21,7 @@ function AccountSetting({ label, value, open, children }: {
     details.current.querySelector("summary")?.focus();
   }
   return (
-    <details className="account-setting" name="account-setting" ref={details} open={open}>
+    <details className="account-setting animated-details" name="account-setting" ref={details} open={open}>
       <summary><span>{label}</span><strong>{value}</strong><span className="account-setting__action">Ganti</span></summary>
       {children(close)}
     </details>

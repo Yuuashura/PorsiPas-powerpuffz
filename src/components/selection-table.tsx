@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { Product } from "../../shared/contracts";
 import { ProductIdentity } from "./product-identity";
+import "./card-table.css";
 import "./selection-table.css";
 
 type SelectionRow = { code: string; name: string; identity: ReactNode; cells: ReactNode[] };
@@ -17,7 +18,7 @@ export function SelectionTable({ titleId, nameColumn, columns, rows, selected, o
   titleId: string; nameColumn: string; columns: string[]; rows: SelectionRow[]; selected: string; onSelect: (code: string) => void;
 }) {
   return (
-    <table className="operation-table selection-table" role="table" aria-labelledby={titleId}
+    <table className="operation-table card-table selection-table" role="table" aria-labelledby={titleId}
       style={{ "--cells": columns.length } as CSSProperties}>
       <thead><tr><th scope="col">{nameColumn}</th>{columns.map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead>
       <tbody role="rowgroup">
@@ -28,7 +29,7 @@ export function SelectionTable({ titleId, nameColumn, columns, rows, selected, o
             </th>
             {columns.map((column, index) => (
               <td role="cell" key={column}>
-                <span className="selection-table__label" aria-hidden="true">{column}</span>
+                <span className="card-table__label" aria-hidden="true">{column}</span>
                 {cells[index]}
               </td>
             ))}

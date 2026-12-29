@@ -16,7 +16,7 @@ const changesOf = (api: Api) => activityOf(api, "?kind=change");
 
 test("every route that changes shop data has a description", async () => {
   const folders = ["server/planning-flow", "server/shift-flow"];
-  const files = ["server/bakery-profile.ts", "server/inventory-routes.ts"];
+  const files = ["server/bakery-profile.ts", "server/inventory-routes.ts", "server/product-removal.ts"];
   for (const folder of folders) files.push(...(await readdir(folder)).map((file) => `${folder}/${file}`));
   const routes = (await Promise.all(files.map((file) => readFile(file, "utf8"))))
     .flatMap((source) => [...source.matchAll(/api\.(post|put|delete)\("([^"]+)"/g)].map(([, method, path]) => [method.toUpperCase(), path]));

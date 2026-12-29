@@ -86,7 +86,7 @@ function ProductDetails({ code, onSaved }: { code?: string; onSaved: () => void 
   const product = data?.products.find((item) => item.code === code);
   return (
     <>
-      <PageHeading title={code ? "Detail produk dan resep" : "Tambah produk"}
+      <PageHeading title={code ? "Detail produk dan resep" : "Tambah produk"} back={{ to: "/produk", label: "Kembali ke katalog" }}
         description="Atur identitas roti, foto, hasil per loyang, dan komposisi bahan." />
       {!data ? <PageState error={error} retry={reload} /> : <>
         <OutdatedNotice error={error} retry={reload} />

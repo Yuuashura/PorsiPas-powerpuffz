@@ -1,90 +1,61 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import type { MaterialStock, StockMovement } from "../../../shared/inventory";
+import type { MaterialStock } from "../../../shared/inventory";
+import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
 import { PageHeading } from "../../components/page-heading";
-import { PagedList } from "../../components/paged-list";
 import { PageState } from "../../components/page-state";
-import { SelectionTable } from "../../components/selection-table";
 import { useApiData } from "../../lib/api";
-import { formatLocalTime, formatMoney, formatNumber } from "../../lib/format";
 import { notifyMaterialStockChange } from "../../lib/material-stock-change";
-import { usePages, type Pages } from "../../lib/use-pages";
-import { StockAdjustmentForm } from "./stock-adjustment-form";
-import { MaterialPriceForm } from "./material-setup";
+import { useJsonAction } from "../../lib/use-json-action";
+import { MaterialPriceDialog } from "./material-price-dialog";
+import { MaterialTable, type MaterialAction } from "./material-table";
+import { MovementHistory, useMovementHistory } from "./movement-history";
+import { StockAdjustmentDialog } from "./stock-adjustment-dialog";
 
-function MaterialList({ materials, selected, choose, planning }: {
-  materials: MaterialStock[]; selected: string; choose: (code: string) => void; planning: boolean;
-}) {
-  return (
-    <section className="panel" aria-labelledby="material-stock-title">
-      <h2 id="material-stock-title">Stok bahan baku</h2>
-      <SelectionTable titleId="material-stock-title" nameColumn="Bahan" columns={planning ? ["Stok", "Harga / kg"] : ["Stok"]}
-        selected={selected} onSelect={choose}
-        rows={materials.map(({ code, name, stockGrams, costPerKgIdr }) => ({
-          code, name, identity: name,
-          cells: [
-            stockGrams ? `${formatNumber(stockGrams)} g` : <span key="stock" className="stock-badge stock-badge--empty">Habis</span>,
-            costPerKgIdr == null ? "Belum diisi" : formatMoney(costPerKgIdr),
-          ],
-        }))} />
-      <p className="muted section-note">Pilih bahan untuk mencatat penerimaan atau mencocokkan stok fisik.</p>
-    </section>
-  );
-}
-
-const movementLabels: Record<StockMovement["kind"], string> = {
-  receipt: "Bahan masuk",
-  correction: "Koreksi stok",
-  usage: "Pemakaian harian",
-};
-
-function AdjustmentHistory({ list, timezone }: { list: Pages<StockMovement>; timezone: string }) {
-  return (
-    <section className="panel" aria-labelledby="stock-history-title">
-      <h2 id="stock-history-title">Riwayat mutasi bahan</h2>
-      <PagedList list={list} label="riwayat mutasi bahan" empty={<p className="muted section-note">Belum ada mutasi bahan.</p>}>
-        {(movements) => <ul className="stock-history">
-          {movements.map((movement) => (
-            <li key={movement.id}>
-              <div>
-                <strong>{movement.materialName}</strong>
-                <p>{movementLabels[movement.kind]} · <time dateTime={movement.recordedAt}>
-                  {formatLocalTime(movement.recordedAt, timezone, true)}
-                </time></p>
-                {movement.note && <p>{movement.note}</p>}
-              </div>
-              <span>{formatNumber(movement.beforeGrams)} → {formatNumber(movement.afterGrams)} g</span>
-            </li>
-          ))}
-        </ul>}
-      </PagedList>
-    </section>
-  );
+function useMaterialRemoval(onRemoved: (message: string) => void) {
+  const confirm = useConfirmAction();
+  const { send } = useJsonAction();
+  return async ({ code, name }: MaterialStock) => {
+    if (!await confirm({
+      title: `Hapus ${name}?`,
+      description: "Riwayat bahan masuk dan koreksinya ikut terhapus. Bahan yang sudah dihapus tidak bisa dikembalikan.",
+      confirmLabel: "Hapus bahan", destructive: true,
+    })) return;
+    if (await send(`/api/inventory/materials/${encodeURIComponent(code)}`, {}, "DELETE")) onRemoved(`${name} dihapus dari persediaan.`);
+  };
 }
 
 function InventoryWorkspace({ materials, reload, timezone, planning }: {
   materials: MaterialStock[]; reload: () => void; timezone: string; planning: boolean;
 }) {
-  const [selected, setSelected] = useState(materials[0]?.code ?? "");
+  const [action, setAction] = useState<MaterialAction | null>(null);
   const showToast = useToast();
-  const history = usePages<StockMovement>("/api/inventory/movements");
-  const material = materials.find(({ code }) => code === selected) ?? materials[0];
+  const history = useMovementHistory();
+  const material = materials.find(({ code }) => code === action?.code);
+  const close = () => setAction(null);
   function saved(status: string) {
+    close();
     notifyMaterialStockChange();
     showToast("success", status);
     reload();
-    history.reload();
+    history.list.reload();
+  }
+  const remove = useMaterialRemoval(saved);
+  function open(next: MaterialAction) {
+    const chosen = materials.find(({ code }) => code === next.code);
+    if (next.kind === "delete" && chosen) void remove(chosen);
+    else setAction(next);
   }
   return (
     <div className="operation-flow">
-      <div className="two-column-layout">
-        {material ? <MaterialList materials={materials} selected={material.code} choose={setSelected} planning={planning} />
+      <div className="inventory-layout">
+        {materials.length ? <MaterialTable materials={materials} planning={planning} open={open} />
           : <p className="state-panel">Belum ada bahan baku di persediaan.</p>}
-        {material && <StockAdjustmentForm key={material.code} material={material} reload={reload} onSaved={saved} />}
+        <MovementHistory history={history} timezone={timezone} />
       </div>
-      {planning && material && <MaterialPriceForm key={material.code} material={material} onSaved={saved} />}
-      <AdjustmentHistory list={history} timezone={timezone} />
+      {material && (action?.kind === "price" ? <MaterialPriceDialog material={material} onSaved={saved} onClose={close} />
+        : <StockAdjustmentDialog material={material} planning={planning} reload={reload} onSaved={saved} onClose={close} />)}
       <div className="closing-footer operation-footer">
         <Link className="button button--outline" to="/produk">Lihat katalog</Link>
         <Link className="button button--primary" to={planning ? "/rencana-produksi" : "/laporan"}>

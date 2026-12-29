@@ -1,19 +1,13 @@
-import { activityKinds, isActivityKind, type Activity, type ActivityChange, type ActivityKind } from "../../../shared/activity";
+import { activityKinds, type Activity, type ActivityChange } from "../../../shared/activity";
+import { ListFilter, useListFilter } from "../../components/list-filter";
+import { ListMotion } from "../../components/list-motion";
 import { PagedList } from "../../components/paged-list";
 import { formatLocalTime } from "../../lib/format";
-import { useListAddress, usePages, type Pages } from "../../lib/use-pages";
-
-const kindParameter = "riwayat";
-const filters: { kind?: ActivityKind; label: string }[] = [{ label: "Semua" }, ...activityKinds];
-
-function useShownKind() {
-  const { search, setFilter } = useListAddress();
-  const kind = search.get(kindParameter);
-  return { shown: isActivityKind(kind) ? kind : undefined, show: (next?: ActivityKind) => setFilter(kindParameter, next) };
-}
+import { usePages } from "../../lib/use-pages";
 
 export function useActivityLog() {
-  return usePages<Activity>("/api/activity", { kind: useShownKind().shown });
+  const filter = useListFilter("riwayat", activityKinds);
+  return { filter, ...usePages<Activity>("/api/activity", { kind: filter.shown }) };
 }
 
 function ChangeText({ before, after }: ActivityChange) {
@@ -36,18 +30,13 @@ function ActivityEntry({ activity, timezone }: { activity: Activity; timezone: s
   );
 }
 
-export function ActivityHistory({ log, timezone }: { log: Pages<Activity>; timezone: string }) {
-  const { shown, show } = useShownKind();
+export function ActivityHistory({ log, timezone }: { log: ReturnType<typeof useActivityLog>; timezone: string }) {
   return (
     <section className="panel activity-history">
       <h2>Riwayat akun</h2>
-      <div className="catalog-filters" role="group" aria-label="Jenis riwayat">
-        {filters.map(({ kind, label }) => (
-          <button className="button button--outline" type="button" key={label} aria-pressed={kind === shown} onClick={() => show(kind)}>{label}</button>
-        ))}
-      </div>
+      <ListFilter label="Jenis riwayat" filter={log.filter} />
       <PagedList list={log} label="riwayat akun" empty={<p className="muted">Belum ada catatan untuk pilihan ini.</p>}>
-        {(activities) => <ol>{activities.map((activity) => <ActivityEntry key={activity.id} activity={activity} timezone={timezone} />)}</ol>}
+        {(activities) => <ol>{activities.map((activity) => <ListMotion key={activity.id}><ActivityEntry activity={activity} timezone={timezone} /></ListMotion>)}</ol>}
       </PagedList>
     </section>
   );

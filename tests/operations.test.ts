@@ -180,6 +180,17 @@ test("a second bakery has independent production, catalog, materials, batches an
   assert.equal((await api.dashboard()).products.find(({ product: item }) => item.code === bread)?.producedUnits, 0);
 }));
 
+test("a shift bakery without dried bread gets that product with its first batch", () => withBakery(async ({ api, pool }) => {
+  await pool.query("DELETE FROM products WHERE code = 'OLH-KRG'");
+  const first = await start(api);
+  await expectStatus(api, `${shiftPath(first)}/end`, 200, submission(first, "handover", 4, 0));
+  assert.equal((await pool.query("SELECT 1 FROM products WHERE code = 'OLH-KRG'")).rowCount, 0);
+  const second = await api.dashboard();
+  await expectStatus(api, `${shiftPath(second)}/end`, 200, submission(second, "handover", 4, 4));
+  assert.deepEqual((await pool.query("SELECT name, kind FROM products WHERE code = 'OLH-KRG'")).rows, [{ name: "Roti Kering", kind: "Olahan" }]);
+  assert.equal((await readBatches(api)).length, 1);
+}));
+
 test("raw material receipt retries and stock corrections preserve the audit trail", () => withBakery(async ({ api }) => {
   const original = (await readMaterials(api)).find(({ code }) => code === "ADONAN");
   assert.ok(original);

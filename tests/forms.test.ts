@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { MAX_STOCK_GRAMS } from "../shared/inventory";
 import { assessAdjustment, newAdjustment } from "../src/features/inventory/adjustment-draft";
+import { matchesSearch } from "../src/lib/search";
 import type { ProductInput } from "../shared/catalog";
 import { assessRecipe, planningProductInput } from "../src/features/planning-flow/catalog/product-draft";
 
@@ -47,9 +48,9 @@ test("an inventory receipt adds grams while a correction needs a reason and the 
   const correction = { ...newAdjustment("correction"), quantity: "0", note: "  Habis " };
   const added = assessAdjustment(material, receipt);
   assert.equal(added.afterGrams, 430);
-  assert.deepEqual(added.adjustment, { id: receipt.id, materialCode: "B", kind: "receipt", grams: 30, note: "" });
+  assert.deepEqual(added.adjustment, { id: receipt.id, materialCode: "B", kind: "receipt", grams: 30, note: "", costPerKgIdr: null });
   assert.deepEqual(assessAdjustment(material, correction), {
-    afterGrams: 0,
+    afterGrams: 0, totalIdr: null,
     adjustment: { id: correction.id, materialCode: "B", kind: "correction", grams: 0, expectedGrams: 400, note: "Habis" },
   });
   for (const quantity of ["", "400", "-1", "2.5"]) {
@@ -58,4 +59,19 @@ test("an inventory receipt adds grams while a correction needs a reason and the 
   assert.equal(assessAdjustment(material, { ...correction, note: " " }).adjustment, null);
   assert.equal(assessAdjustment(material, { ...receipt, quantity: "0" }).adjustment, null);
   assert.equal(assessAdjustment({ ...material, stockGrams: MAX_STOCK_GRAMS }, receipt).adjustment, null);
+});
+
+test("a purchase shows its total and waits until its price is filled in", () => {
+  const material = { code: "B", name: "Bahan", stockGrams: 400, costPerKgIdr: 14_000 };
+  const purchase = { ...newAdjustment("receipt", "15000"), quantity: "10000" };
+  const { totalIdr, afterGrams, adjustment } = assessAdjustment(material, purchase);
+  assert.deepEqual([totalIdr, afterGrams, adjustment?.kind === "receipt" && adjustment.costPerKgIdr], [150_000, 10_400, 15_000]);
+  assert.deepEqual(assessAdjustment(material, { ...purchase, price: "" }), { afterGrams: 10_400, totalIdr: null, adjustment: null });
+  assert.equal(assessAdjustment(material, { ...purchase, price: "0" }).totalIdr, 0);
+});
+
+test("a search finds words in any order and ignores capitals and extra spaces", () => {
+  const found = (query: string) => matchesSearch(query, "Roti Pisang Cokelat", "MNS-PISANG-COKELAT");
+  for (const query of ["", "  ", "pisang", "COKELAT  roti", "mns-pis", "sang cok"]) assert.equal(found(query), true, query);
+  for (const query of ["keju", "pisang keju"]) assert.equal(found(query), false, query);
 });

@@ -25,10 +25,11 @@ export const planningGuide: GuideContent = {
       when: "Daftarkan bahan sebelum membuat resep. Perbarui saldo saat bahan diterima atau saat hitungan fisik berbeda.",
       steps: [
         "Pilih Tambah bahan baku. Isi nama, kode bahan yang unik, Stok awal (gram), dan Harga per kilogram (Rp). Pilih Simpan bahan.",
-        "Pilih bahan dan Catat bahan masuk. Masukkan tambahan berat dalam gram, misalnya 5.000 g untuk 5 kg tepung. Tulis asalnya di Catatan jika perlu, misalnya Pasar Pagi, lalu pilih Simpan bahan masuk.",
-        "Jika saldo berbeda dari hitungan fisik, pilih Koreksi stok. Isi berat fisik yang benar dan alasannya, lalu pilih Simpan koreksi. Harga dapat diperbarui lewat Simpan harga.",
+        "Di baris bahannya, pilih Ubah stok lalu Catat bahan masuk. Masukkan tambahan berat dalam gram, misalnya 5.000 g untuk 5 kg tepung, dan Harga beli per kg di toko itu. Tulis asalnya di Catatan jika perlu, misalnya Pasar Pagi, lalu pilih Simpan bahan masuk.",
+        "Jika saldo berbeda dari hitungan fisik, pilih Ubah stok lalu Koreksi stok. Isi berat fisik yang benar dan alasannya, lalu pilih Simpan koreksi. Harga dapat diperbarui lewat Ubah harga di baris yang sama.",
+        "Lihat Riwayat mutasi bahan dan pilih Bahan masuk, Koreksi stok, atau Pemakaian produksi. Bahan yang salah dibuat bisa dihapus selama tidak ada di resep dan belum pernah dipakai produksi.",
       ],
-      result: "Persediaan menampilkan saldo terbaru. Rencana memakai saldo itu untuk memeriksa kecukupan bahan.",
+      result: "Persediaan menampilkan saldo terbaru. Rencana memakai saldo itu untuk memeriksa kecukupan bahan. Harga beli terakhir menjadi harga bahan untuk perhitungan biaya berikutnya, sedangkan harga setiap pembelian tetap ada di riwayat.",
     },
     {
       path: "/produk",
@@ -39,6 +40,7 @@ export const planningGuide: GuideContent = {
         "Untuk roti yang dipanggang, isi Jumlah roti yang dihasilkan per loyang. Di Resep per loyang, pilih bahan dan tulis gram yang diperlukan untuk satu loyang. Gunakan Tambah baris bahan untuk bahan lain.",
         "Jika sudah punya stok roti, isi Jumlah roti yang sudah ada. Biaya bahan per roti stok awal bersifat opsional dan dipakai untuk menghitung biaya bahan jika roti itu dibuang.",
         "Untuk produk seperti Roti Kering, pilih jenis Olahan dan tentukan Satuan stok olahan, misalnya bungkus. Pilih Simpan produk.",
+        "Jika produk salah dibuat, buka detailnya lalu pilih Hapus produk. Produk yang sudah tercatat di produksi, penjualan, olahan, atau laporan tidak bisa dihapus.",
       ],
       result: "Resep membantu aplikasi menghitung bahan dan memperkirakan biayanya. Produk berjenis Olahan tersedia sebagai tujuan pengolahan sisa.",
     },

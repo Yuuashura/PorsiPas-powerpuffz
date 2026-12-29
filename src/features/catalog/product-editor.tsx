@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { normalizeCatalogCode, productKinds, type PlanningProductInput, type ProductInput } from "../../../shared/catalog";
 import type { Product } from "../../../shared/contracts";
 import { productCodeProblem, productNameProblem, varietyProblem } from "../../../shared/field-rules";
@@ -9,6 +9,7 @@ import { FieldFrame, SelectField, TextField } from "../../components/form-field"
 import { ProductPhoto } from "../../components/product-photo";
 import { preparePhoto } from "../../lib/prepare-photo";
 import { useJsonAction } from "../../lib/use-json-action";
+import { DeleteProductButton } from "./delete-product-button";
 
 type PhotoDraft = { data?: string; processing: boolean };
 
@@ -145,7 +146,7 @@ export function ProductEditor({ onSaved, description, configure, children, ...id
         {children}
       </div>
       <div className="closing-footer operation-footer">
-        <Link className="button button--outline" to="/produk">Kembali ke katalog</Link>
+        {product && <DeleteProductButton product={product} onDeleted={onSaved} />}
         <button className="button button--primary" type="submit" disabled={blocked}>
           {sending ? "Menyimpan…" : "Simpan produk"}
         </button>
