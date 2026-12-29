@@ -34,6 +34,9 @@ export const handleApiError: ErrorRequestHandler = (error, _request, response, n
   response.status(status).json({ message });
 };
 
-export function sendOperationResult(response: Response, { status, ...body }: { status: number; message?: string }) {
+/** `field` lets the form answer beside one field, and `retryAfter` starts its countdown. */
+type OperationResult = { status: number; message?: string; field?: string; retryAfter?: number };
+
+export function sendOperationResult(response: Response, { status, ...body }: OperationResult) {
   return response.status(status).json(body);
 }

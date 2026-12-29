@@ -69,7 +69,7 @@ export const planningGuide: GuideContent = {
       when: "Buka setelah stok pagi dikonfirmasi dan perkiraan tersedia. Pastikan kapasitas oven, resep, dan bahan sudah dicatat.",
       steps: [
         "Pilih produk. Aplikasi memperhitungkan stok pagi dan hasil per loyang. Jika kebutuhan tidak pas dengan satuan loyang, bandingkan dua pilihan dan lihat perkiraan kekurangan atau kelebihannya.",
-        "Jika kedua pilihan tidak cocok, isi sendiri Loyang yang akan dibuat. Isi 0 jika produk tidak dibuat hari ini. Angka ini belum termasuk loyang yang sudah dicatat di Catat hasil produksi.",
+        "Jika kedua pilihan tidak cocok, isi sendiri Loyang yang akan dibuat. Isi 0 jika produk tidak dibuat hari ini. Angka ini belum termasuk loyang yang sudah dicatat di Produksi hari ini.",
         "Periksa total loyang dan kebutuhan bahan untuk semua produk. Jika bahan dipakai bersama dan saldonya kurang, tinjau alternatif yang mengutamakan pemenuhan permintaan. Pilih Pakai alternatif jika sesuai.",
         "Pilih Simpan draf. Jika bahan kurang atau resep belum lengkap, baca peringatan dan centang persetujuan untuk menyimpan draf dalam kondisi tersebut.",
       ],
@@ -77,7 +77,7 @@ export const planningGuide: GuideContent = {
     },
     {
       ...production,
-      when: "Catat saat satu tahap selesai dipanggang. Siapkan jumlah loyang, roti yang benar-benar jadi, dan pemakaian bahan tahap tersebut.",
+      when: "Buka untuk melihat target koki. Bagian Target hari ini menampilkan loyang yang belum dibuat, dan tabelnya merinci sisa loyang tiap produk. Catat hasil saat satu tahap selesai dipanggang. Siapkan jumlah loyang, roti yang benar-benar jadi, dan pemakaian bahan tahap tersebut.",
       steps: [
         "Pilih produk yang punya draf. Isi Loyang tahap ini dan Tambahan roti jadi. Isi hanya hasil baru dari tahap yang selesai.",
         "Cocokkan pemakaian bahan dalam gram. Perbaiki takaran jika pemakaian aktual berbeda dari resep.",

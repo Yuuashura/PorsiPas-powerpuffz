@@ -36,6 +36,11 @@ function describeProblem(control: FieldControl) {
   return (validity.badInput ? malformedValue[type] : rangeProblem(control)) || "Periksa kembali isian ini.";
 }
 
+/** The browser reports every invalid field. Only the first one takes the focus. */
+export function focusFirstInvalid(field: FieldControl) {
+  if (field.form?.querySelector("input:invalid, select:invalid") === field) field.focus();
+}
+
 /** The browser decides what is valid. This shows the reason beside the field, in Indonesian, instead of in a browser bubble. */
 export function useFieldProblem<Control extends FieldControl>(rule?: Rule) {
   const control = useRef<Control>(null);
@@ -67,8 +72,7 @@ export function useFieldProblem<Control extends FieldControl>(rule?: Rule) {
     refuse(event: FormEvent<Control>) {
       event.preventDefault();
       setProblem(assess());
-      const field = event.currentTarget;
-      if (field.form?.querySelector("input:invalid, select:invalid") === field) field.focus();
+      focusFirstInvalid(event.currentTarget);
     },
   };
 }
@@ -94,12 +98,14 @@ export function FieldFrame({ id, label, hint, problem = "", children }: FieldTex
   );
 }
 
-function useField<Control extends FieldControl>({ hint, rule, onChange, onBlur }: {
-  hint?: ReactNode; rule?: Rule;
+function useField<Control extends FieldControl>({ hint, rule, refusal = "", onChange, onBlur }: {
+  hint?: ReactNode; rule?: Rule; refusal?: string;
   onChange?: (event: ChangeEvent<Control>) => void; onBlur?: (event: FocusEvent<Control>) => void;
 }) {
   const id = useId();
-  const { control, problem, recheck, review, refuse } = useFieldProblem<Control>(rule);
+  const { control, problem: ownProblem, recheck, review, refuse } = useFieldProblem<Control>(rule);
+  const problem = ownProblem || refusal;
+  useEffect(() => { if (refusal) control.current?.focus(); }, [refusal, control]);
   return {
     id, problem,
     attributes: {
@@ -112,10 +118,10 @@ function useField<Control extends FieldControl>({ hint, rule, onChange, onBlur }
   };
 }
 
-/** An action such as showing a password sits inside the right edge of the input. */
-export function TextField({ label, hint, rule, action, onChange, onBlur, ...input }:
-FieldText & { rule?: Rule; action?: ReactNode } & ComponentPropsWithoutRef<"input">) {
-  const { id, problem, attributes } = useField<HTMLInputElement>({ hint, rule, onChange, onBlur });
+/** `refusal` is the reason the server gave. An action such as showing a password sits inside the right edge of the input. */
+export function TextField({ label, hint, rule, refusal, action, onChange, onBlur, ...input }:
+FieldText & { rule?: Rule; refusal?: string; action?: ReactNode } & ComponentPropsWithoutRef<"input">) {
+  const { id, problem, attributes } = useField<HTMLInputElement>({ hint, rule, refusal, onChange, onBlur });
   return (
     <FieldFrame id={id} label={label} hint={hint} problem={problem}>
       {action ? <div className="field-with-action"><input {...input} {...attributes} />{action}</div> : <input {...input} {...attributes} />}

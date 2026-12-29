@@ -1,0 +1,41 @@
+.selection-row { cursor: pointer; }
+.selection-row[data-selected="true"] { background: var(--tint); }
+.selection-button { width: 100%; min-height: 44px; text-align: left; }
+.selection-table td { white-space: nowrap; }
+.selection-table__label { display: none; }
+
+@media (hover: hover) and (pointer: fine) {
+  .selection-row[data-selected="false"]:hover { background: var(--soft); }
+}
+
+/* One shared highlight slides to the chosen row. Browsers without anchor positioning color the row itself. */
+@supports (anchor-name: --selected-row) and (top: anchor(top)) {
+  .selection-table { position: relative; isolation: isolate; }
+  .selection-row[data-selected="true"] { anchor-name: --selected-row; background: transparent; }
+  .selection-table::before {
+    position: absolute;
+    z-index: -1;
+    position-anchor: --selected-row;
+    inset: anchor(top, 0px) anchor(right, 100%) anchor(bottom, 100%) anchor(left, 0px);
+    background: var(--tint);
+    content: "";
+  }
+}
+
+/* On a phone every row becomes a card, so the name gets the full width and each number keeps its label. */
+@container page (width < 445px) {
+  .selection-table, .selection-table tbody { display: block; }
+  .selection-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .selection-table .selection-row {
+    display: grid;
+    grid-template-columns: repeat(var(--cells), minmax(0, 1fr));
+    gap: 8px 12px;
+    align-items: end;
+    padding: 12px 10px;
+    border-top: 1px solid var(--line);
+  }
+  .selection-table .selection-row > :is(th, td) { padding: 0; border: 0; }
+  .selection-table .selection-row > th { grid-column: 1 / -1; }
+  .selection-table td { white-space: normal; }
+  .selection-table__label { display: block; color: var(--muted); font-size: 0.875rem; }
+}

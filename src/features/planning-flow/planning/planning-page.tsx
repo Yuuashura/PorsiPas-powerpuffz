@@ -6,7 +6,7 @@ import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
 import { FieldProblem, useFieldProblem } from "../../../components/form-field";
 import { OutdatedNotice, PageState } from "../../../components/page-state";
-import { ProductPicker } from "../../../components/product-picker";
+import { productRow, SelectionTable } from "../../../components/selection-table";
 import { ProgressBar } from "../../../components/progress-bar";
 import { formatNumber } from "../../../lib/format";
 import { useOperationWrite } from "../operations/use-operation-day";
@@ -21,19 +21,12 @@ function PlanProducts({ day, selection, activeCode, choose }: {
   return (
     <section className="panel" aria-labelledby="plan-products-title">
       <h2 id="plan-products-title">Produk yang direncanakan</h2>
-      <table className="operation-table plan-product-table" aria-labelledby="plan-products-title">
-        <thead><tr><th scope="col">Produk</th><th scope="col">Perkiraan</th><th scope="col">Stok</th><th scope="col">Loyang akan dibuat</th></tr></thead>
-        <tbody>
-          {day.products.map((product) => (
-            <tr key={product.code}>
-              <th scope="row"><ProductPicker product={product} selected={activeCode === product.code} onSelect={choose} /></th>
-              <td>{product.forecastUnits === null ? "—" : formatNumber(product.forecastUnits)}</td>
-              <td>{formatNumber(product.availableUnits)}</td>
-              <td>{product.plan?.closed ? "Ditutup" : formatNumber(selection[product.code] ?? draftTrays(product))}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <SelectionTable titleId="plan-products-title" nameColumn="Produk" columns={["Perkiraan", "Stok", "Loyang"]} selected={activeCode} onSelect={choose}
+        rows={day.products.map((product) => productRow(product, [
+          product.forecastUnits === null ? "Belum ada" : formatNumber(product.forecastUnits),
+          formatNumber(product.availableUnits),
+          product.plan?.closed ? "Ditutup" : formatNumber(selection[product.code] ?? draftTrays(product)),
+        ]))} />
     </section>
   );
 }

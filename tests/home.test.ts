@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readCodeRequest } from "../src/features/access/code-request";
+import { readSignInState } from "../src/features/access/sign-in-state";
+import { formatCountdown } from "../src/lib/format";
 import { adminContacts } from "../src/features/home/admin-contacts";
 import { productionExample } from "../src/features/home/production-example";
 
@@ -22,7 +24,17 @@ test("the home page example matches the planning rules", () => {
 });
 
 test("the code page only opens from a complete request", () => {
-  const request = { token: "abc", email: "toko@example.test" };
+  const request = { token: "abc", email: "toko@example.test", resendAt: 1_800_000_000_000, lock: { message: "Tunggu", until: 1_800_000_000_000 } };
   assert.deepEqual(readCodeRequest({ ...request, lain: 1 }), request);
+  assert.deepEqual(readCodeRequest({ token: "abc", email: "toko@example.test", lock: { until: "besok" } }), { token: "abc", email: "toko@example.test", resendAt: 0, lock: null });
   for (const state of [null, undefined, "abc", {}, { token: "abc" }, { ...request, email: 1 }]) assert.equal(readCodeRequest(state), null);
+});
+
+test("a reload keeps the sign-in countdown and the open verification", () => {
+  const lock = { identifier: "rotihangat", message: "Tunggu", until: 1_800_000_000_000 };
+  const verification = { token: "abc", email: "toko@example.test", resendAt: 1_800_000_000_000, lock: null };
+  assert.deepEqual(readSignInState({ lock }), { lock, verification: null });
+  assert.deepEqual(readSignInState({ verification }), { lock: null, verification });
+  for (const state of [null, undefined, "abc", { lock: { until: "besok" } }]) assert.ok(!readSignInState(state).lock);
+  assert.deepEqual([7200, 3661, 872, 60, 9, 0].map(formatCountdown), ["2:00:00", "1:01:01", "14:32", "1:00", "0:09", "0:00"]);
 });

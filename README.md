@@ -20,8 +20,17 @@ Pengunjung yang belum masuk melihat beranda di `/` berisi penjelasan aplikasi, c
 
 1. **Daftar** (`/daftar`) meminta email, username, dan kata sandi, lalu mengirim kode 6 angka ke email itu. Akun baru dibuat setelah kodenya benar. Username menjadi nama awal toko dan bisa dipakai untuk masuk.
 2. **Lupa kata sandi** (`/lupa-kata-sandi`) mengirim kode ke email akun. Kata sandi baru mengeluarkan bakery dari semua perangkat.
-3. Kode berlaku 10 menit dan 5 kali percobaan. Satu email bisa meminta kode sekali per menit dan 5 kali per jam. Halaman daftar dan reset tidak memberi tahu apakah sebuah email punya akun.
-4. Superadmin masuk dari halaman yang sama. Superadmin melihat daftar akun, bisa mendaftarkan bakery tanpa kode, mengganti kata sandinya, dan menonaktifkan akun tanpa menghapus data toko. Superadmin tidak bisa membuka data operasional bakery. Kata sandi superadmin hanya diganti lewat `.env`.
+3. Kode berlaku 10 menit. Satu email bisa meminta kode sekali per menit dan 5 kali per jam. Sepuluh kode salah dalam 1 menit menghentikan isian sampai menit itu selesai. Tiga puluh kode salah dalam sehari memblokir email itu selama 2 jam, baik untuk meminta kode maupun memasukkannya. Login ikut diblokir hanya dari jaringan yang memasukkan kode salah, supaya orang lain tidak bisa mengunci pemilik akun. Halaman daftar dan reset tidak memberi tahu apakah sebuah email punya akun.
+4. Jika pendaftaran belum selesai, masuk dengan email atau username dan kata sandi yang sama membuka pop-up **Akun belum diverifikasi** dan mengirim kode baru. Pendaftaran yang belum diverifikasi disimpan 7 hari.
+5. Lima kata sandi salah mengunci akun itu selama 15 menit untuk pengunjung tersebut. Pengunjung lain dan akun lain tidak ikut terkunci. Mengganti kata sandi lewat email membuka kuncinya.
+6. Superadmin masuk dari halaman yang sama. Superadmin melihat daftar akun, bisa mendaftarkan bakery tanpa kode, mengganti kata sandinya, dan menonaktifkan akun tanpa menghapus data toko. Superadmin tidak bisa membuka data operasional bakery. Kata sandi superadmin hanya diganti lewat `.env`.
+
+### Mengelola akun dan melihat riwayat
+
+Buka **Profil bakery** (`/pengaturan`) di kedua mode.
+
+- **Akun dan keamanan** mengganti email, username, atau kata sandi. Setiap perubahan meminta kata sandi sekarang. Username harus belum dipakai. Email baru harus dibuktikan dengan kode, lalu email lama mendapat pemberitahuan. Mengganti kata sandi mengeluarkan perangkat lain.
+- **Riwayat akun** mencatat login, percobaan masuk yang gagal, perubahan akun, dan setiap perubahan data toko beserta nilai sebelum dan sesudahnya. Setiap catatan menyimpan waktu, perangkat, dan alamat IP. Hanya bakery itu yang bisa melihatnya. Halaman menampilkan paling banyak 200 catatan terbaru. Perubahan sebelum fitur ini ada tidak tercatat.
 
 ### Mengirim kode lewat Gmail
 
@@ -40,10 +49,11 @@ Jalankan aplikasi di belakang HTTPS. Isi `TRUSTED_PROXIES` dengan jumlah proxy d
 | Folder | Isi |
 |---|---|
 | `shared/` | Aturan bisnis dan validasi yang dipakai browser serta server |
-| `server/access/` | Akun, sesi, kode email, pendaftaran, dan reset kata sandi |
+| `server/access/` | Akun, sesi, kode email, pendaftaran, reset kata sandi, dan pengaturan akun |
+| `server/activity/` | Riwayat akun. Setiap rute tulis harus punya penjelasan di sini, dan tes menolak rute yang terlewat |
 | `server/planning-flow/`, `src/features/planning-flow/` | Mode perencanaan |
 | `server/shift-flow/`, `src/features/shift-flow/` | Mode shift |
-| `src/features/access/`, `home/`, `superadmin/` | Halaman masuk, beranda, dan pengelolaan akun |
+| `src/features/access/`, `home/`, `superadmin/`, `workspace/` | Halaman masuk, beranda, pengelolaan akun, dan profil bakery |
 | `src/components/`, `src/lib/` | Komponen dan fungsi bersama |
 
 `npm run lint` menolak impor yang melanggar batas ini, misalnya mode perencanaan yang mengambil kode mode shift.
@@ -56,7 +66,7 @@ Alasan penolakan tampil di bawah kolomnya dalam bahasa Indonesia, dan kursor pin
 
 1. Isi kapasitas oven di **Pengaturan & oven**. Daftarkan bahan, stok dalam gram, dan harga per kg di **Persediaan bahan**. Gunakan **Catat bahan masuk** untuk menambah stok, misalnya 5.000 g tepung yang dibeli di pasar. Tulis asal pembelian jika perlu. Tambahkan roti, foto, hasil per loyang, dan resep di **Produk & resep**.
 2. Konfirmasi roti layak jual di **Periksa stok pagi**. Sisa simpanan yang tidak layak jual tercatat sebagai limbah hari itu dengan biaya lot tertuanya. Di **Perkiraan**, masukkan riwayat awal atau isi perkiraan manual jika belum ada tujuh hari operasional. Contoh Unyil Cokelat memakai penjualan 71, 74, 77, 80, 83, 86, dan 89. WMA menghasilkan 83 roti dan SMA 80 roti.
-3. Di **Rencana produksi**, bandingkan dua pilihan batch jika jumlah kebutuhan berada di antara ukuran loyang, atau isi sendiri jumlah loyangnya. Isi 0 jika produk tidak dibuat, dan tambah loyang jika pembeli melebihi perkiraan. Saat bahan kurang, tinjau alternatif atau simpan draf dengan peringatan. Di **Produksi**, konfirmasi hasil dan gram aktual per tahap. Stok bahan, roti siap jual, dan biaya bahan diperbarui bersama.
+3. Di **Rencana produksi**, bandingkan dua pilihan batch jika jumlah kebutuhan berada di antara ukuran loyang, atau isi sendiri jumlah loyangnya. Isi 0 jika produk tidak dibuat, dan tambah loyang jika pembeli melebihi perkiraan. Saat bahan kurang, tinjau alternatif atau simpan draf dengan peringatan. **Produksi hari ini** menampilkan sisa loyang untuk koki. Konfirmasi hasil dan gram aktual per tahap di halaman yang sama. Stok bahan, roti siap jual, dan biaya bahan diperbarui bersama.
 4. Catat penjualan dan permintaan yang tidak terpenuhi jika diketahui. Staf dapat mengoreksi asal lot atau menghapus penjualan yang salah catat sebelum tutup hari. Di **Tutup hari**, cocokkan alokasi simpan, olah, alihkan, dan buang dengan sisa tiap produk. Biaya limbah mengikuti biaya bahan yang tercatat untuk lot yang dibuang.
 5. Jika akan mengolah sisa, buat produk berjenis **Olahan** dan pilih satuannya di **Produk & resep**. Saat tutup hari, pilih produk tujuan untuk sisa yang masuk **Olah**. Konfirmasi hasil di **Olahan sisa** setelah pengolahan selesai dan catat penjualan atau pengeluaran lain. Di **Laporan harian**, periksa produksi, pemakaian bahan, pemilahan, hasil olahan, dan stok keluar.
 

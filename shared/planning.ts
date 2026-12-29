@@ -59,6 +59,23 @@ function additionalTrays(day: ProductionDay, product: ProductionProduct, selecti
   return selection[product.code] ?? draftTrays(product);
 }
 
+/** Planned trays the kitchen has not recorded yet. A closed plan or day asks for nothing more. */
+export function traysLeft(day: ProductionDay, product: ProductionProduct) {
+  return additionalTrays(day, product, {});
+}
+
+export function bakingTarget(day: ProductionDay) {
+  const target = { plannedUnits: 0, producedUnits: 0, traysLeft: 0, unitsLeft: 0 };
+  for (const product of day.products) {
+    const trays = traysLeft(day, product);
+    target.plannedUnits += (product.plan?.plannedTrays ?? 0) * product.unitsPerTray;
+    target.producedUnits += product.producedUnits;
+    target.traysLeft += trays;
+    target.unitsLeft += trays * product.unitsPerTray;
+  }
+  return target;
+}
+
 export function summarizePlan(day: ProductionDay, selection: TraySelection) {
   const materials = new Map<string, MaterialNeed>();
   const missingRecipe: string[] = [];

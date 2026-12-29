@@ -3,6 +3,7 @@ import type { BakeryAccount } from "../../../shared/accounts";
 import { bakeryNameProblem, emailProblem } from "../../../shared/field-rules";
 import { ActionConfirmationProvider } from "../../components/action-confirmation";
 import { ToastViewport, useToast } from "../../components/action-toast";
+import { BrandMark } from "../../components/brand-mark";
 import { TextField } from "../../components/form-field";
 import { LogoutButton } from "../../components/logout-button";
 import { PageHeading } from "../../components/page-heading";
@@ -54,7 +55,7 @@ export function SuperadminPage({ email, onLogout }: { email: string; onLogout: (
       <ActionConfirmationProvider>
         <a className="skip-link" href="#main-content">Lewati ke konten</a>
         <header className="superadmin-bar">
-          <span className="brand"><span className="brand-mark" aria-hidden="true" />PorsiPas</span>
+          <span className="brand"><BrandMark />PorsiPas</span>
           <span className="superadmin-bar__email">{email}</span>
           <LogoutButton onLogout={onLogout} />
         </header>

@@ -25,7 +25,8 @@ export function Dashboard({ data: dashboard }: { data: ProductionDashboard }) {
   const { label, nextAction } = shiftStatus(shift);
   return (
     <>
-      <DashboardHeading description={formatDate(businessDate)} nextAction={nextAction} products={products.map(({ product }) => product)} />
+      <DashboardHeading title="Produksi hari ini" description={formatDate(businessDate)} nextAction={nextAction}
+        products={products.map(({ product }) => product)} />
       <dl className="production-summary" aria-label="Ringkasan produksi">
         <div><dt>Produksi aktual</dt><dd>{formatNumber(totalProducedUnits)} roti</dd></div>
         <div><dt>Operasional</dt><dd>{label}</dd></div>

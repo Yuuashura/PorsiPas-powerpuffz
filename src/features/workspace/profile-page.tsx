@@ -11,6 +11,9 @@ import { PageState } from "../../components/page-state";
 import { QuantityField } from "../../components/quantity-field";
 import { useApiData } from "../../lib/api";
 import { useJsonAction } from "../../lib/use-json-action";
+import { AccountSettings } from "./account-settings";
+import { ActivityHistory, useActivityLog } from "./activity-history";
+import "./profile.css";
 
 function OpeningHours({ profile }: { profile: BakeryProfile }) {
   const [openingTime, setOpeningTime] = useState(profile.openingTime);
@@ -61,31 +64,43 @@ function ProfileForm({ profile, onSaved, planning }: { profile: BakeryProfile; o
   );
 }
 
+function WorkspaceLinks({ planning, onLogout }: { planning: boolean; onLogout: () => void }) {
+  return (
+    <section className="panel operation-editor">
+      <h2>Ruang kerja</h2>
+      <Link className="button button--outline" to="/produk">Atur produk</Link>
+      <Link className="button button--outline" to="/persediaan">Cek persediaan bahan</Link>
+      <Link className="button button--outline" to={planning ? "/stok-pagi" : "/produksi"}>
+        {planning ? "Periksa stok pagi" : "Buka produksi"}
+      </Link>
+      <LogoutButton onLogout={onLogout} />
+    </section>
+  );
+}
+
 export function ProfilePage({ workspace, onChanged, onLogout }: {
   workspace: Workspace; onChanged: () => void; onLogout: () => void;
 }) {
   const { data: profile, error, reload } = useApiData<BakeryProfile>("/api/profile");
+  const log = useActivityLog();
   const planning = workspace.operationMode === "planning";
+  function refresh() {
+    onChanged();
+    log.reload();
+  }
   return (
     <>
-      <PageHeading title="Profil bakery" description="Atur identitas toko dan jam operasional." />
+      <PageHeading title="Profil bakery" description="Atur identitas toko, akun, dan lihat riwayatnya." />
       {error || !profile ? <PageState error={error} retry={reload} /> : (
         <div className="two-column-layout">
-          <ProfileForm profile={profile} onSaved={onChanged} planning={planning} />
-          <section className="panel operation-editor">
-            <h2>Ruang kerja</h2>
-            <p>{workspace.email}</p>
-            {workspace.username && <p>Username {workspace.username}</p>}
-            <h3>Langkah penyiapan</h3>
-            <Link className="button button--outline" to="/produk">Atur produk</Link>
-            <Link className="button button--outline" to="/persediaan">Cek persediaan bahan</Link>
-            <Link className="button button--outline" to={planning ? "/stok-pagi" : "/produksi"}>
-              {planning ? "Periksa stok pagi" : "Buka produksi"}
-            </Link>
-            <LogoutButton onLogout={onLogout} />
-          </section>
+          <ProfileForm profile={profile} onSaved={refresh} planning={planning} />
+          <div className="profile-side">
+            <AccountSettings workspace={workspace} onChanged={refresh} />
+            <WorkspaceLinks planning={planning} onLogout={onLogout} />
+          </div>
         </div>
       )}
+      <ActivityHistory log={log} timezone={workspace.timezone} />
     </>
   );
 }

@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import type { Workspace } from "../../shared/workspace";
 import { LogoutButton } from "./logout-button";
 import { WorkspaceAvatar } from "./workspace-avatar";
+import { BrandMark } from "./brand-mark";
 
 type WorkspaceMenuItem = { path: string; label: string; icon?: string; completed?: boolean };
 
@@ -11,7 +12,7 @@ export type WorkspaceMenuSection = { label?: string; links: readonly WorkspaceMe
 function WorkspaceBrand() {
   return (
     <Link to="/" className="brand" aria-label="PorsiPas, dasbor">
-      <span className="brand-mark" aria-hidden="true" />
+      <BrandMark />
       PorsiPas
     </Link>
   );

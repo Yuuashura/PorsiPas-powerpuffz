@@ -5,7 +5,8 @@ import { ProductPhoto } from "./product-photo";
 const shownBreads = 3;
 
 /** Opens the day: what is scheduled, how it looks and which step comes next. */
-export function DashboardHeading({ description, nextAction, products }: {
+export function DashboardHeading({ title, description, nextAction, products }: {
+  title: string;
   description: string;
   nextAction: { path: string; label: string };
   products: Product[];
@@ -14,7 +15,7 @@ export function DashboardHeading({ description, nextAction, products }: {
   return (
     <header className="dashboard-banner">
       <div>
-        <h1>Produksi hari ini</h1>
+        <h1>{title}</h1>
         <p>{description}</p>
         <div className="dashboard-heading-actions">
           <Link className="button button--primary" to={nextAction.path}>{nextAction.label}</Link>

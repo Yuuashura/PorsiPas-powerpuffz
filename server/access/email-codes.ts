@@ -1,17 +1,20 @@
 import { randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import type { PoolClient } from "pg";
-import { EMAIL_CODE_LENGTH, EMAIL_CODE_MINUTES, RESEND_SECONDS } from "../../shared/accounts";
+import { EMAIL_CODE_LENGTH, EMAIL_CODE_MINUTES, formatWait, RESEND_SECONDS } from "../../shared/accounts";
 import { emailCodeProblem } from "../../shared/field-rules";
+import {
+  bannedSeconds, codeEntryLimit, countFailure, describeBan, forgetCodeFailures, lockAddress, readCodeFailures, saveCodeFailures, type CodeRefusal,
+} from "./code-failures";
 import { sha256 } from "./credentials";
 
-const maxAttempts = 5;
 const maxCodesPerHour = 5;
 
-export type CodePurpose = "registration" | "password-reset";
+export type CodePurpose = "registration" | "password-reset" | "email-change";
 export type IssuedCode = { token: string; code: string };
 export type CodeAnswer = { token: string; code: string };
 
-export const wrongCode = { status: 400, message: "Kode salah atau sudah tidak berlaku. Periksa email terbaru atau kirim kode baru." };
+/** Names the refused field, so the form can answer in the code boxes instead of in a distant message. */
+export const wrongCode: CodeRefusal = { status: 400, field: "code", message: "Kode salah atau sudah tidak berlaku. Periksa email terbaru atau kirim kode baru." };
 
 // The browser keeps the token and the owner of the address reads the code, so a leaked table reveals neither.
 const hashCode = ({ token, code }: IssuedCode) => sha256(`${token}:${code}`);
@@ -28,45 +31,75 @@ export function parseCodeAnswer(input: { token?: unknown; code?: unknown }): Cod
   return token ? { token, code: String(input.code).trim() } : wrongCode.message;
 }
 
-async function sendingLimit(client: PoolClient, purpose: CodePurpose, email: string) {
-  // Requests for one address wait for each other, so parallel requests cannot pass the limit together.
-  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [email]);
-  const { rows: [recent] } = await client.query<{ sent: number; justSent: boolean }>(
-    `SELECT count(*)::int AS sent,
-            COALESCE(bool_or(created_at > now() - $3 * interval '1 second'), false) AS "justSent"
+async function sendingLimit(
+  client: PoolClient, purpose: CodePurpose, email: string, pauseSeconds: number,
+): Promise<CodeRefusal | undefined> {
+  await lockAddress(client, email);
+  const ban = await bannedSeconds(client, email);
+  if (ban) return { status: 429, retryAfter: ban, message: `${describeBan(ban).message} Coba lagi dalam ${formatWait(ban)}.` };
+  const { rows: [recent] } = await client.query<{ sent: number; waitSeconds: number | null }>(
+    `SELECT count(*)::int AS sent, ceil($3::int - extract(epoch FROM now() - max(created_at)))::int AS "waitSeconds"
      FROM email_codes WHERE email = $1 AND purpose = $2 AND created_at > now() - interval '1 hour'`,
-    [email, purpose, RESEND_SECONDS],
+    [email, purpose, pauseSeconds],
   );
-  if (recent.justSent) return { status: 429, message: `Kode baru saja dikirim. Tunggu ${RESEND_SECONDS} detik sebelum meminta lagi.` };
+  if (recent.waitSeconds !== null && recent.waitSeconds > 0) {
+    return { status: 429, message: `Kode baru saja dikirim. Tunggu ${recent.waitSeconds} detik sebelum meminta lagi.` };
+  }
   if (recent.sent >= maxCodesPerHour) return { status: 429, message: "Terlalu banyak kode diminta untuk email ini. Coba lagi satu jam lagi." };
 }
 
-export async function issueCode(client: PoolClient, purpose: CodePurpose, email: string) {
-  const limit = await sendingLimit(client, purpose, email);
+export async function issueCode(
+  client: PoolClient, purpose: CodePurpose, email: string, pauseSeconds = RESEND_SECONDS,
+): Promise<IssuedCode | CodeRefusal> {
+  const limit = await sendingLimit(client, purpose, email, pauseSeconds);
   if (limit) return limit;
   const issued: IssuedCode = {
     token: randomBytes(32).toString("hex"),
     code: String(randomInt(10 ** EMAIL_CODE_LENGTH)).padStart(EMAIL_CODE_LENGTH, "0"),
   };
-  await client.query("DELETE FROM email_codes WHERE created_at < now() - interval '1 day'");
+  // Unverified accounts live as long as their code row, so a visitor can still finish registering a few days later.
+  await client.query("DELETE FROM email_codes WHERE created_at < now() - interval '7 days'");
   await client.query(
-    `INSERT INTO email_codes (token_hash, purpose, email, code_hash, attempts_left, expires_at)
-     VALUES ($1, $2, $3, $4, $5, now() + $6 * interval '1 minute')`,
-    [sha256(issued.token), purpose, email, hashCode(issued), maxAttempts, EMAIL_CODE_MINUTES],
+    `INSERT INTO email_codes (token_hash, purpose, email, code_hash, expires_at)
+     VALUES ($1, $2, $3, $4, now() + $5 * interval '1 minute')`,
+    [sha256(issued.token), purpose, email, hashCode(issued), EMAIL_CODE_MINUTES],
   );
   return issued;
 }
 
-/** Spends one attempt and returns the proven address, or null. Commit after a wrong code too, or the attempt is not counted. */
-export async function redeemCode(client: PoolClient, purpose: CodePurpose, answer: CodeAnswer) {
-  const { rows: [issued] } = await client.query<{ email: string; codeHash: string }>(
-    `UPDATE email_codes SET attempts_left = attempts_left - 1
-     WHERE token_hash = $1 AND purpose = $2 AND attempts_left > 0 AND expires_at > now()
-     RETURNING email, code_hash AS "codeHash"`,
-    [sha256(answer.token), purpose],
+type StoredCode = { email: string; codeHash: string; live: boolean };
+
+async function readCode(client: PoolClient, purpose: CodePurpose, token: string) {
+  const { rows } = await client.query<StoredCode>(
+    `SELECT email, code_hash AS "codeHash", expires_at > now() AS live FROM email_codes WHERE token_hash = $1 AND purpose = $2`,
+    [sha256(token), purpose],
   );
-  const proven = issued && timingSafeEqual(Buffer.from(issued.codeHash, "hex"), Buffer.from(hashCode(answer), "hex"));
-  return proven ? issued.email : null;
+  return rows[0] as StoredCode | undefined;
+}
+
+/** Returns the proven address, or why the code is refused. Commit after a refusal too, or the wrong try is not counted. */
+export async function redeemCode(
+  client: PoolClient, purpose: CodePurpose, answer: CodeAnswer, visitor: string,
+): Promise<{ email: string } | CodeRefusal> {
+  const submitted = await readCode(client, purpose, answer.token);
+  if (!submitted) return wrongCode;
+  const { email } = submitted;
+  await lockAddress(client, email);
+  const failures = await readCodeFailures(client, email);
+  const limit = codeEntryLimit(failures, new Date());
+  if (limit) return limit;
+
+  // Another request may have used the code while this one waited for the lock.
+  const issued = await readCode(client, purpose, answer.token);
+  if (!issued?.live) return wrongCode;
+  if (timingSafeEqual(Buffer.from(issued.codeHash, "hex"), Buffer.from(hashCode(answer), "hex"))) {
+    await forgetCodeFailures(client, email);
+    return { email };
+  }
+  const now = new Date();
+  const counted = countFailure(failures, visitor, now);
+  await saveCodeFailures(client, email, counted);
+  return codeEntryLimit(counted, now) ?? wrongCode;
 }
 
 export async function discardCodes(client: PoolClient, purpose: CodePurpose, email: string) {

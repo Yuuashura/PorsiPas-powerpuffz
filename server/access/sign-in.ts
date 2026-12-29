@@ -1,32 +1,69 @@
-import type { Router } from "express";
+import type { Request, Response, Router } from "express";
 import type { Pool } from "pg";
 import { PASSWORD_MAX_LENGTH } from "../../shared/accounts";
-import { refuse } from "../http";
-import { limitRequests } from "../request-limit";
-import { findAccount } from "./account-store";
+import { recordQuietly } from "../activity/activity-log";
+import { refuse, sendOperationResult } from "../http";
+import type { SendMail } from "../mailer";
+import { addressGroup, limitRequests, refuseUntil } from "../request-limit";
+import { findAccount, type Account } from "./account-store";
+import { describeBan, signInBan } from "./code-failures";
 import { normalizeAccountEmail, normalizeUsername, verifyPassword } from "./credentials";
+import { findUnverified, resumeRegistration, type PendingAccount } from "./registration";
 import { beginSession, endSession, readSession } from "./sessions";
+import type { SignInFailures } from "./sign-in-failures";
+
+/** The sign-in form shows a refusal of this field as a notice with a countdown. */
+const attempts = "attempts";
 
 function parseSignIn({ identifier, password }: { identifier?: unknown; password?: unknown }) {
   const name = normalizeAccountEmail(identifier) ?? normalizeUsername(identifier);
   return name && typeof password === "string" && password.length <= PASSWORD_MAX_LENGTH ? { name, password } : null;
 }
 
-async function findSignedInAccount(pool: Pool, { name, password }: { name: string; password: string }) {
-  const account = await findAccount(pool, name);
-  return await verifyPassword(password, account?.passwordHash) ? account : undefined;
+async function openSession(pool: Pool, request: Request, response: Response, { active, bakeryId, email }: Account) {
+  if (!active) return response.status(403).json({ message: "Akun ini dinonaktifkan. Hubungi admin PorsiPas." });
+  if (!bakeryId) return beginSession(pool, request, response, { superadminEmail: email });
+  const ban = await signInBan(pool, email, addressGroup(request.ip));
+  if (ban) return sendOperationResult(response, { ...describeBan(ban), field: attempts });
+  await recordQuietly(pool, request, bakeryId, { kind: "sign-in", summary: "Masuk" });
+  return beginSession(pool, request, response, { bakeryId });
 }
 
-export function mountSignIn(api: Router, pool: Pool) {
+async function answerUnverified(pool: Pool, sendMail: SendMail, response: Response, pending: PendingAccount) {
+  const result = await resumeRegistration(pool, sendMail, pending);
+  return sendOperationResult(response, "retryAfter" in result && result.retryAfter ? { ...describeBan(result.retryAfter), field: attempts } : result);
+}
+
+export function mountSignIn(api: Router, pool: Pool, sendMail: SendMail, failures: SignInFailures) {
+  function refusePassword(request: Request, response: Response, name: string) {
+    const wait = failures.waitSeconds(request, name);
+    if (wait) return refuseUntil(response, wait, attempts);
+    return response.status(401)
+      .json({ message: `Email, username, atau kata sandi tidak sesuai. Sisa ${failures.left(request, name)} percobaan.` });
+  }
+
   api.get("/session", async (request, response) => { response.json(await readSession(pool, request)); });
-  api.post("/session/login", limitRequests(30), async (request, response) => {
+  api.post("/session/login", limitRequests(30, attempts), async (request, response) => {
     const submitted = parseSignIn(request.body ?? {});
     if (!submitted) return refuse(response, "Isi email atau username dan kata sandi yang valid.");
-    const account = await findSignedInAccount(pool, submitted);
-    if (!account) return response.status(401).json({ message: "Email, username, atau kata sandi tidak sesuai." });
-    const { active, bakeryId, email } = account;
-    if (!active) return response.status(403).json({ message: "Akun ini dinonaktifkan. Hubungi admin PorsiPas." });
-    return beginSession(pool, request, response, bakeryId ? { bakeryId } : { superadminEmail: email });
+    const { name, password } = submitted;
+    const locked = failures.waitSeconds(request, name);
+    if (locked) return refuseUntil(response, locked, attempts);
+    // Count before the slow password check, so parallel guesses cannot pass the limit together.
+    failures.add(request, name);
+
+    const account = await findAccount(pool, name);
+    if (await verifyPassword(password, account?.passwordHash) && account) {
+      failures.clear(request, name);
+      return openSession(pool, request, response, account);
+    }
+    const unverified = await findUnverified(pool, name, password);
+    if (unverified) {
+      failures.clear(request, name);
+      return answerUnverified(pool, sendMail, response, unverified);
+    }
+    if (account?.bakeryId) void recordQuietly(pool, request, account.bakeryId, { kind: "sign-in", summary: "Percobaan masuk gagal, kata sandi salah" });
+    return refusePassword(request, response, name);
   });
   api.post("/session/logout", (request, response) => endSession(pool, request, response));
 }

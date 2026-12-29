@@ -1,0 +1,69 @@
+.code-boxes {
+  --box-done: #2e7d46;
+  display: grid;
+  position: relative;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(6px, 2vw, 12px);
+}
+/* The real input covers every box, so a press on any of them starts typing. */
+.stacked-field .code-boxes > input { position: absolute; z-index: 1; inset: 0; height: 100%; opacity: 0; cursor: text; }
+.code-boxes__box {
+  display: grid;
+  aspect-ratio: 5 / 6;
+  max-height: 4.5rem;
+  width: 100%;
+  place-items: center;
+  border: 2px solid color-mix(in srgb, var(--line) 62%, transparent);
+  background: linear-gradient(var(--box-done) 0 0) no-repeat 0 0 / 0 100% var(--surface);
+  font-family: var(--font-heading);
+  font-size: clamp(1.4rem, 6vw, 2rem);
+  font-weight: 750;
+  line-height: 1;
+}
+.code-boxes__box[data-filled="true"] { border-color: var(--crust); }
+.code-boxes > input:focus ~ .code-boxes__box[data-active="true"] { border-color: var(--ink); box-shadow: 0 0 0 3px var(--butter); }
+.code-boxes > input[aria-invalid="true"] ~ .code-boxes__box { border-color: var(--red); background-color: var(--red-bg); color: var(--red); }
+.code-boxes[data-confirmed="true"] > .code-boxes__box {
+  border-color: var(--box-done);
+  background-size: 100% 100%;
+  box-shadow: none;
+  color: white;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .code-boxes__box { transition: border-color 140ms ease-out, box-shadow 140ms ease-out, background-color 140ms ease-out; }
+  .code-boxes__box[data-filled="true"] { animation: digit-lands 160ms ease-out; }
+
+  .code-boxes:has(> input[aria-invalid="true"]) { animation: code-refused 420ms ease-out; }
+
+  /* Each box fills exactly when the one before it is full, so green runs through the row as one stroke. Then the row settles. */
+  .code-boxes[data-confirmed="true"] { animation: code-accepted 300ms ease-out 720ms; }
+  .code-boxes[data-confirmed="true"] > .code-boxes__box { animation: box-fills 110ms linear calc(var(--box, 0) * 110ms) backwards; }
+  .code-boxes__box:nth-of-type(2) { --box: 1; }
+  .code-boxes__box:nth-of-type(3) { --box: 2; }
+  .code-boxes__box:nth-of-type(4) { --box: 3; }
+  .code-boxes__box:nth-of-type(5) { --box: 4; }
+  .code-boxes__box:nth-of-type(6) { --box: 5; }
+}
+
+@keyframes digit-lands {
+  from { translate: 0 -3px; }
+}
+
+@keyframes box-fills {
+  from { border-color: var(--crust); background-size: 0 100%; color: var(--ink); }
+}
+
+@keyframes code-accepted {
+  25% { translate: -3px 0; }
+  50% { translate: 3px 0; }
+  75% { translate: -1px 0; }
+}
+
+@keyframes code-refused {
+  15% { translate: -9px 0; }
+  32% { translate: 8px 0; }
+  50% { translate: -6px 0; }
+  68% { translate: 4px 0; }
+  85% { translate: -2px 0; }
+}

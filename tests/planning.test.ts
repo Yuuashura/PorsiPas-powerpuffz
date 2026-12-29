@@ -6,7 +6,9 @@ import { assessStage, newStage } from "../src/features/planning-flow/production/
 import { assessPlan, currentSelection, planBasis, startPlan } from "../src/features/planning-flow/planning/plan-draft";
 import { forecastDemand } from "../shared/forecast";
 import { MAX_OPERATION_UNITS, unfitUnits } from "../shared/operations";
-import { batchChoices, batchOutcome, productionNeed, recommendAlternative, summarizePlan } from "../shared/planning";
+import {
+  bakingTarget, batchChoices, batchOutcome, productionNeed, recommendAlternative, summarizePlan, traysLeft,
+} from "../shared/planning";
 import type { ProductionDay, ProductionProduct } from "../shared/production";
 
 test("recipe estimates only use valid grams per tray", () => {
@@ -135,6 +137,19 @@ test("baking nothing more fits an oven whose capacity was lowered during the day
   assert.equal(summarizePlan(day, { A: 0 }).capacityExceeded, false);
   assert.equal(summarizePlan(day, { A: 1 }).capacityExceeded, true);
   assert.deepEqual(recommendAlternative(day)?.selection, { A: 0 });
+});
+
+test("the kitchen target counts only trays that can still be baked", () => {
+  const planned = (code: string, unitsPerTray: number, plannedTrays: number, usedTrays: number, producedUnits: number, closed = false) => ({
+    ...product(code, unitsPerTray, 100, 1), producedUnits, plan: { productCode: code, plannedTrays, usedTrays, closed },
+  });
+  const day = {
+    businessDate: "2026-12-12", closed: false, trayCapacity: 40, stages: [],
+    products: [planned("A", 12, 7, 4, 47), planned("B", 10, 5, 2, 20, true), planned("C", 12, 0, 0, 0), product("D", 12, 50, 1)],
+  };
+  assert.deepEqual(day.products.map((bread) => traysLeft(day, bread)), [3, 0, 0, 0]);
+  assert.deepEqual(bakingTarget(day), { plannedUnits: 134, producedUnits: 67, traysLeft: 3, unitsLeft: 36 });
+  assert.deepEqual(bakingTarget({ ...day, closed: true }), { plannedUnits: 134, producedUnits: 67, traysLeft: 0, unitsLeft: 0 });
 });
 
 test("only stored bread that fails the morning check is waste", () => {

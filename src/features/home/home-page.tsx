@@ -1,5 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { BrandMark } from "../../components/brand-mark";
 import { BreadTray } from "../../components/bread-tray";
 import { DoughText } from "../../components/dough-text";
 import { dailySteps } from "../planning-flow/daily-steps";
@@ -23,7 +24,7 @@ const sections = [
 function HomeHeader() {
   return (
     <header className="home-header">
-      <Link className="brand" to="/"><span className="brand-mark" aria-hidden="true" />PorsiPas</Link>
+      <Link className="brand" to="/"><BrandMark />PorsiPas</Link>
       <nav aria-label="Menu beranda">
         {sections.map(({ id, label }) => <a href={`#${id}`} key={id}><DoughText>{label}</DoughText></a>)}
       </nav>

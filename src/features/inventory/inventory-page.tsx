@@ -4,7 +4,7 @@ import type { InventoryData, MaterialStock, StockMovement } from "../../../share
 import { useToast } from "../../components/action-toast";
 import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
-import { SelectionButton } from "../../components/selection-button";
+import { SelectionTable } from "../../components/selection-table";
 import { useApiData } from "../../lib/api";
 import { formatLocalTime, formatMoney, formatNumber } from "../../lib/format";
 import { notifyMaterialStockChange } from "../../lib/material-stock-change";
@@ -17,22 +17,15 @@ function MaterialList({ materials, selected, choose, planning }: {
   return (
     <section className="panel" aria-labelledby="material-stock-title">
       <h2 id="material-stock-title">Stok bahan baku</h2>
-      <table className="operation-table inventory-table" aria-labelledby="material-stock-title">
-        <thead><tr><th scope="col">Bahan</th><th scope="col">Stok</th>{planning && <th scope="col">Harga / kg</th>}</tr></thead>
-        <tbody>
-          {materials.map((material) => (
-            <tr key={material.code}>
-              <th scope="row">
-                <SelectionButton selected={selected === material.code} onSelect={() => choose(material.code)}>
-                  {material.name}
-                </SelectionButton>
-              </th>
-              <td>{material.stockGrams ? `${formatNumber(material.stockGrams)} g` : <span className="stock-badge stock-badge--empty">Habis</span>}</td>
-              {planning && <td>{material.costPerKgIdr == null ? "Belum diisi" : formatMoney(material.costPerKgIdr)}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <SelectionTable titleId="material-stock-title" nameColumn="Bahan" columns={planning ? ["Stok", "Harga / kg"] : ["Stok"]}
+        selected={selected} onSelect={choose}
+        rows={materials.map(({ code, name, stockGrams, costPerKgIdr }) => ({
+          code, name, identity: name,
+          cells: [
+            stockGrams ? `${formatNumber(stockGrams)} g` : <span key="stock" className="stock-badge stock-badge--empty">Habis</span>,
+            costPerKgIdr == null ? "Belum diisi" : formatMoney(costPerKgIdr),
+          ],
+        }))} />
       <p className="muted section-note">Pilih bahan untuk mencatat penerimaan atau mencocokkan stok fisik.</p>
     </section>
   );
