@@ -1,10 +1,9 @@
 import type { Pool, PoolClient } from "pg";
 import type { MaterialUse, ShiftStock, ShiftSubmission } from "../../shared/shifts";
 import { prepareDrying } from "./drying";
+import type { DayKey, ShiftKey } from "./shifts";
 import { withBakeryTransaction } from "../database";
 
-type DayKey = [bakeryId: string, date: string];
-type ShiftKey = [...DayKey, shiftNumber: number];
 type LockedMaterial = { code: string; name: string; stockGrams: number };
 
 async function lockMaterials(client: PoolClient, bakeryId: string) {
@@ -36,7 +35,7 @@ async function confirmCounts(client: PoolClient, key: ShiftKey, counts: ShiftSto
      FROM jsonb_to_recordset($4::jsonb) AS c("productCode" text, "physicalUnits" integer, "dryingUnits" integer)`,
     [...key, JSON.stringify(counts)],
   );
-  await prepareDrying(client, ...key, counts);
+  await prepareDrying(client, key, counts);
 }
 
 async function checkProducts(client: PoolClient, bakeryId: string, counts: ShiftStock[]) {
@@ -57,9 +56,9 @@ function validateUsage(materials: LockedMaterial[], lines: MaterialUse[]) {
   return { usage };
 }
 
-export function endShift(pool: Pool, bakeryId: string, date: string, shiftNumber: number, submission: ShiftSubmission) {
+export function endShift(pool: Pool, key: ShiftKey, submission: ShiftSubmission) {
+  const [bakeryId, date, shiftNumber] = key;
   return withBakeryTransaction(pool, bakeryId, async (client) => {
-    const key: ShiftKey = [bakeryId, date, shiftNumber];
     const payload = JSON.stringify(submission);
     const { rows: [shift] } = await client.query<{ ended: boolean; revision: number; same: boolean }>(
       `SELECT ended_at IS NOT NULL AS ended, revision, end_request_id = $4 AND end_payload = $5::jsonb AS same

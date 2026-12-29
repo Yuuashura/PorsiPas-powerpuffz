@@ -6,10 +6,8 @@ import type { Activity } from "../shared/activity";
 import type { Page } from "../shared/paging";
 import { findDescription } from "../server/activity/change-log";
 import { describeDevice } from "../server/activity/device";
-import type { OperationDay } from "../shared/operations";
-import { expectStatus, signIn, signInSuperadmin, withBakery, type Api } from "./harness";
-
-const cokelat = "UNY-CKT";
+import { dayAfter, type OperationDay } from "../shared/operations";
+import { bread, cheese, confirmMorning, expectStatus, signIn, signInSuperadmin, withBakery, type Api } from "./harness";
 
 const activityOf = async (api: Api, query = "") => (await api.get<Page<Activity>>(`/activity${query}`)).rows;
 const changesOf = (api: Api) => activityOf(api, "?kind=change");
@@ -26,9 +24,9 @@ test("every route that changes shop data has a description", async () => {
 
 test("editing a product notes what it was and what it became", () => withBakery(async ({ api }) => {
   const edit = { name: "Unyil Cokelat Lumer", kind: "Manis", variety: "Isi cokelat", unitsPerTray: 10, openingUnits: 0, recipe: [{ materialCode: "ADONAN", gramsPerTray: 650 }] };
-  await expectStatus(api, `/catalog/${cokelat}`, 400, { ...edit, name: " " }, "PUT");
-  await expectStatus(api, `/catalog/${cokelat}`, 200, edit, "PUT");
-  await expectStatus(api, `/catalog/${cokelat}`, 200, edit, "PUT");
+  await expectStatus(api, `/catalog/${bread}`, 400, { ...edit, name: " " }, "PUT");
+  await expectStatus(api, `/catalog/${bread}`, 200, edit, "PUT");
+  await expectStatus(api, `/catalog/${bread}`, 200, edit, "PUT");
   await expectStatus(api, `/inventory/materials/KEJU/price`, 200, { costPerKgIdr: 120_000 }, "PUT");
   const [price, product, ...rest] = await changesOf(api);
   assert.deepEqual(rest, []);
@@ -44,8 +42,8 @@ test("editing a product notes what it was and what it became", () => withBakery(
 test("a working day leaves a readable trail and a repeated request leaves one entry", () => withBakery(async ({ api, base, pool }) => {
   const { businessDate } = await api.get<OperationDay>("/operation-days/current");
   const day = `/operation-days/${businessDate}`;
-  await expectStatus(api, `${day}/morning`, 200, { counts: [{ productCode: cokelat, units: 4 }, { productCode: "UNY-KJU", units: 8 }] });
-  const sale = { id: randomUUID(), productCode: cokelat, units: 3 };
+  await expectStatus(api, `${day}/morning`, 200, { counts: [{ productCode: bread, units: 4 }, { productCode: "UNY-KJU", units: 8 }] });
+  const sale = { id: randomUUID(), productCode: bread, units: 3 };
   await expectStatus(api, `${day}/sales`, 200, sale);
   await expectStatus(api, `${day}/sales`, 200, sale);
   await expectStatus(api, `${day}/sales/${sale.id}`, 200, {}, "DELETE");
@@ -56,6 +54,28 @@ test("a working day leaves a readable trail and a repeated request leaves one en
   const other = { name: "Toko Lain", email: "lain@example.test", password: "kata-sandi-lain" };
   await expectStatus(await signInSuperadmin(pool, base), "/accounts", 201, other);
   assert.deepEqual((await activityOf(await signIn(base, other))).map(({ summary }) => summary), ["Masuk"]);
+}, true));
+
+test("no other spelling of an address changes stock behind the back of the history", () => withBakery(async ({ api }) => {
+  const receipt = { id: randomUUID(), materialCode: "ADONAN", kind: "receipt", grams: 100, note: "" };
+  for (const path of ["/inventory/adjustments/", "/Inventory/Adjustments"]) await expectStatus(api, path, 404, receipt);
+  assert.deepEqual(await changesOf(api), []);
+}, true));
+
+test("every write has its own entry, and a day is closed and followed once", () => withBakery(async ({ api }) => {
+  const { businessDate, dayPath } = await confirmMorning(api);
+  const id = randomUUID();
+  await expectStatus(api, `${dayPath}/sales`, 200, { id, productCode: bread, units: 1 });
+  await expectStatus(api, "/inventory/adjustments", 200, { id, materialCode: "ADONAN", kind: "receipt", grams: 100, note: "" });
+  const selections = [[bread, 3], [cheese, 8]].map(([productCode, stored]) =>
+    ({ productCode, targetCode: null, allocation: { stored, processed: 0, redirected: 0, discarded: 0 } }));
+  const nextDate = dayAfter(businessDate);
+  for (const [path, body] of [[`/closing/${businessDate}`, { selections }], [`${dayPath}/next`, { nextDate }]] as const) {
+    await Promise.all([expectStatus(api, path, 200, body), expectStatus(api, path, 200, body)]);
+  }
+  assert.deepEqual((await changesOf(api)).map(({ summary }) => summary).sort(), [
+    "Memeriksa stok pagi", "Memulai hari berikutnya", "Mencatat bahan masuk Adonan dasar", "Mencatat penjualan Unyil Cokelat", "Menutup hari",
+  ]);
 }, true));
 
 test("sign-ins, failed attempts and admin changes appear with their device", () => withBakery(async ({ api, base, pool }) => {

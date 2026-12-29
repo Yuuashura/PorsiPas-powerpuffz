@@ -5,6 +5,9 @@ import { readFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import express from "express";
 import { Pool } from "pg";
+import type { MaterialStock, StockMovement } from "../shared/inventory";
+import type { OperationDay } from "../shared/operations";
+import type { Page } from "../shared/paging";
 import type { ProductionDashboard } from "../shared/shifts";
 import { hashPassword } from "../server/access/credentials";
 import { saveSuperadmin } from "../server/access/superadmin";
@@ -14,6 +17,10 @@ import type { Mail, SendMail } from "../server/mailer";
 
 const shiftBakery = "dapur-unyil";
 export const planningBakery = "demo-perencanaan-porsipas";
+
+/** Codes of the two breads both fixture bakeries sell. */
+export const bread = "UNY-CKT";
+export const cheese = "UNY-KJU";
 
 export function apiClient(apiBaseUrl: string, sessionCookie: string) {
   async function request(path: string, body?: object, method = "POST") {
@@ -49,6 +56,20 @@ export async function signInSuperadmin(pool: Pool, base: string) {
   const credentials = { email: "superadmin@example.test", password: randomUUID() };
   await saveSuperadmin(pool, credentials);
   return signIn(base, credentials);
+}
+
+export const readMaterials = (api: Api) => api.get<MaterialStock[]>("/inventory/materials");
+export const readMovements = async (api: Api) => (await api.get<Page<StockMovement>>("/inventory/movements")).rows;
+export const readBatches = async <Batch>(api: Api) => (await api.get<Page<Batch>>("/drying")).rows;
+
+/** Counts the morning stock of the planning bakery, four chocolate and eight cheese breads. */
+export async function confirmMorning(api: Api) {
+  const { businessDate } = await api.get<OperationDay>("/operation-days/current");
+  const dayPath = `/operation-days/${businessDate}`;
+  await expectStatus(api, `${dayPath}/morning`, 200, {
+    counts: [{ productCode: bread, units: 4 }, { productCode: cheese, units: 8 }],
+  });
+  return { businessDate, dayPath };
 }
 
 const readSql = (path: string) => readFile(new URL(path, import.meta.url), "utf8");

@@ -38,8 +38,13 @@ export function maxDraftTrays(product: ProductionProduct) {
   return Math.max(0, MAX_PLANNED_TRAYS - (product.plan?.usedTrays ?? 0));
 }
 
-export function draftTrays({ plan }: ProductionProduct) {
+export function draftTrays({ plan }: Pick<ProductionProduct, "plan">) {
   return plan && !plan.closed ? remainingPlanTrays(plan) : 0;
+}
+
+/** 0 trays against a real need is a decision to keep. Without a need there is nothing to decide yet. */
+export function isPlanDecision(product: ProductionProduct, trays: number) {
+  return product.plan !== null || trays > 0 || (productionNeed(product) ?? 0) > 0;
 }
 
 type MaterialNeed = { code: string; name: string; neededGrams: number; stockGrams: number; shortageGrams: number };

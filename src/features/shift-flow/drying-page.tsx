@@ -1,13 +1,16 @@
 import { Link } from "react-router-dom";
-import { MAX_RECORDED_UNIT_COUNT, type DryingBatch } from "../../../shared/shifts";
+import { MAX_RECORDED_UNIT_COUNT } from "../../../shared/counts";
+import type { DryingBatch } from "../../../shared/shifts";
 import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
 import { PageHeading } from "../../components/page-heading";
 import { PagedList } from "../../components/paged-list";
 import { QuantityField } from "../../components/quantity-field";
-import { formatDate, formatDryingResult, formatNumber } from "../../lib/format";
+import { SubmitButton } from "../../components/submit-button";
+import { formatDate, formatNumber } from "../../lib/format";
 import { useJsonAction } from "../../lib/use-json-action";
 import { usePages } from "../../lib/use-pages";
+import { formatDryingResult } from "./drying-result";
 
 function DryingForm({ batchId, onSaved }: { batchId: string; onSaved: () => void }) {
   const confirm = useConfirmAction();
@@ -29,9 +32,7 @@ function DryingForm({ batchId, onSaved }: { batchId: string; onSaved: () => void
       }
     }}>
       <QuantityField label="Hasil roti kering (bungkus)" name="packages" max={MAX_RECORDED_UNIT_COUNT} />
-      <button className="button button--primary" type="submit" disabled={sending}>
-        {sending ? "Menyimpan…" : "Simpan hasil bungkus"}
-      </button>
+      <SubmitButton sending={sending}>Simpan hasil bungkus</SubmitButton>
     </form>
   );
 }
@@ -52,19 +53,15 @@ function BatchCard({ batch, onSaved }: { batch: DryingBatch; onSaved: () => void
   );
 }
 
-export function DryingPage({ onSaved }: { onSaved: () => void }) {
+export function DryingPage() {
   const list = usePages<DryingBatch>("/api/drying");
-  function saved() {
-    list.reload();
-    onSaved();
-  }
   return (
     <>
       <PageHeading title="Roti kering" description="Catat jumlah bungkus dari setiap pengolahan sisa roti." />
       <PagedList list={list} label="roti kering" empty={
         <p className="state-panel">Belum ada antrean. Pilih sisa roti saat <Link to="/ganti-shift">ganti shift</Link> atau <Link to="/tutup-hari">tutup hari</Link>.</p>
       }>
-        {(batches) => <div className="operation-flow">{batches.map((batch) => <BatchCard key={batch.id} batch={batch} onSaved={saved} />)}</div>}
+        {(batches) => <div className="operation-flow">{batches.map((batch) => <BatchCard key={batch.id} batch={batch} onSaved={list.reload} />)}</div>}
       </PagedList>
     </>
   );

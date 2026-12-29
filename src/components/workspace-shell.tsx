@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { formatDate } from "../lib/format";
 import { ActionConfirmationProvider } from "./action-confirmation";
 import { ToastViewport } from "./action-toast";
+import { PageErrorBoundary } from "./page-error-boundary";
 
 const guidePath = "/panduan";
 
@@ -37,7 +38,7 @@ export function WorkspaceShell({ title, theme, businessDate, renderNavigation, t
         <a className="skip-link" href="#main-content">Lewati ke konten</a>
         {renderNavigation(sidebarOpen)}
         <div className="app-main">
-          <header className="topbar">
+          <header className="topbar" aria-label="Bilah atas">
             <button className="button button--outline desktop-sidebar-button" type="button" aria-controls="workspace-sidebar"
               aria-expanded={sidebarOpen} onClick={() => setSidebarOpen((open) => !open)}>
               <span className="desktop-sidebar-icon" aria-hidden="true" />
@@ -50,7 +51,7 @@ export function WorkspaceShell({ title, theme, businessDate, renderNavigation, t
             </div>
           </header>
           <main className="content" id="main-content" tabIndex={-1}>
-            <div className="workspace-page" key={pathname}>{children}</div>
+            <div className="workspace-page" key={pathname}><PageErrorBoundary>{children}</PageErrorBoundary></div>
           </main>
         </div>
         <ToastViewport />

@@ -1,5 +1,5 @@
 import {
-  batchChoices, canEditPlan, draftTrays, maxDraftTrays, productionNeed, summarizePlan, type DraftSelection, type TraySelection,
+  batchChoices, canEditPlan, draftTrays, isPlanDecision, maxDraftTrays, productionNeed, summarizePlan, type DraftSelection, type TraySelection,
 } from "../../../../shared/planning";
 import type { ProductionDay, ProductionProduct } from "../../../../shared/production";
 import { formatNumber } from "../../../lib/format";
@@ -65,19 +65,19 @@ export function assessPlan(day: ProductionDay, selection: TraySelection, acknowl
   const summary = summarizePlan(day, selection);
   const warning = summary.hasShortage ? JSON.stringify([summary.missingRecipe, summary.shortages]) : null;
   const acknowledgeShortage = warning !== null && warning === acknowledgedWarning;
-  // 0 trays without a shown need is not a choice. Another device may raise the forecast before this page is saved.
-  const decided = day.products.filter(product =>
-    canEditPlan(product) && (product.plan || selection[product.code] || productionNeed(product)));
+  // Judged by the need on this page. Another device may raise the forecast before the plan is saved.
+  const decided = day.products.filter(product => canEditPlan(product) && isPlanDecision(product, selection[product.code] ?? 0));
   const selections: DraftSelection[] = decided.map(product => ({
     productCode: product.code, trays: selection[product.code] ?? draftTrays(product),
     previousTrays: product.plan?.plannedTrays ?? null, usedTrays: product.plan?.usedTrays ?? 0,
   }));
-  const ready = !day.closed && selections.length > 0 && !summary.capacityExceeded && (!warning || acknowledgeShortage);
+  const canSave = !day.closed && selections.length > 0 && !summary.capacityExceeded;
   // An alternative serves the forecast, so it has nothing to offer once only extra trays are planned.
   const needsAlternative = (summary.hasShortage || summary.capacityExceeded)
     && day.products.some(product => canEditPlan(product) && productionNeed(product));
   return {
-    summary, warning, ready, needsAlternative, changes: describeChanges(day.products, selections),
+    summary, warning, canSave, ready: canSave && (!warning || acknowledgeShortage), needsAlternative,
+    changes: describeChanges(day.products, selections),
     payload: { selections, acknowledgeShortage },
   };
 }

@@ -5,12 +5,11 @@ import {
   type PlanningCatalogData, type CatalogProduct, type PlanningProductInput, type RecipeLine,
 } from "../../shared/catalog";
 import { processedStockUnit } from "../../shared/processed-stock";
-import { isIntegerInRange } from "../../shared/counts";
+import { isIntegerInRange, isRecordedUnitCount } from "../../shared/counts";
 import { isCostIdr, type PricedMaterial } from "../../shared/inventory";
-import { isOperationCount } from "../../shared/operations";
 import { withBakeryTransaction } from "../database";
 import { parseProductIdentity, productFields } from "../catalog";
-import { refuse } from "../http";
+import { refuse, sendOperationResult } from "../http";
 import { dayError } from "./day-transaction";
 import { workspaceId } from "../access/sessions";
 
@@ -48,7 +47,7 @@ function parseRecipe(input: unknown): RecipeLine[] | null {
 }
 
 function parseOpeningStock({ openingUnits, openingCostIdr = null }: Partial<PlanningProductInput>) {
-  if (!isOperationCount(openingUnits)) return null;
+  if (!isRecordedUnitCount(openingUnits)) return null;
   if (openingCostIdr !== null && !isCostIdr(openingCostIdr)) return null;
   return { openingUnits, openingCostIdr };
 }
@@ -74,35 +73,35 @@ function parseProduct(input: Partial<PlanningProductInput>, routeCode?: string):
 
 type CatalogDay = { date: string; closed: boolean };
 
-async function writeCatalogEntry(
-  client: PoolClient, bakeryId: string, product: PlanningProductInput, creating: boolean, currentDay?: CatalogDay,
-) {
-  const { code, name, variety, kind, unitsPerTray, photoData, stockUnit, openingUnits, openingCostIdr } = product;
-  const productValues = [bakeryId, code, name, kind, variety, unitsPerTray, photoData ?? null, stockUnit];
-  if (creating) {
-    const saved = await client.query(
-      `INSERT INTO products (bakery_id, code, name, kind, variety, units_per_tray, photo_data, stock_unit)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING`,
-      productValues,
+function productValues(bakeryId: string, product: PlanningProductInput) {
+  const { code, name, variety, kind, unitsPerTray, photoData, stockUnit } = product;
+  return [bakeryId, code, name, kind, variety, unitsPerTray, photoData ?? null, stockUnit];
+}
+
+async function insertProduct(client: PoolClient, bakeryId: string, product: PlanningProductInput, currentDay?: CatalogDay) {
+  const { code, kind, openingUnits, openingCostIdr } = product;
+  const saved = await client.query(
+    `INSERT INTO products (bakery_id, code, name, kind, variety, units_per_tray, photo_data, stock_unit)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING`, productValues(bakeryId, product),
+  );
+  if (!saved.rowCount) return dayError(409, "Kode produk sudah dipakai.");
+  if (kind !== "Olahan" && currentDay && !currentDay.closed) {
+    await client.query(
+      `INSERT INTO daily_product_results (bakery_id, business_date, product_code, opening_units, morning_units, produced_units, sold_units, unit_cost_idr)
+       VALUES ($1, $2, $3, $4, 0, 0, 0, $5)`, [bakeryId, currentDay.date, code, openingUnits, openingUnits ? openingCostIdr : null],
     );
-    if (!saved.rowCount) return dayError(409, "Kode produk sudah dipakai.");
-    if (kind !== "Olahan" && currentDay && !currentDay.closed) {
-      await client.query(
-        `INSERT INTO daily_product_results (bakery_id, business_date, product_code, opening_units, morning_units, produced_units, sold_units, unit_cost_idr)
-         VALUES ($1, $2, $3, $4, 0, 0, 0, $5)`, [bakeryId, currentDay.date, code, openingUnits, openingUnits ? openingCostIdr : null],
-      );
-    }
-  } else {
-    const saved = await client.query(
-      `UPDATE products SET name = $3, kind = $4, variety = $5, units_per_tray = $6, photo_data = COALESCE($7, photo_data), stock_unit = $8
-       WHERE bakery_id = $1 AND code = $2 AND (kind = 'Olahan') = ($4 = 'Olahan')
-         AND (stock_unit IS NOT DISTINCT FROM $8 OR NOT EXISTS (
-           SELECT 1 FROM drying_batches WHERE bakery_id = $1 AND product_code = $2 AND output_unit IS NOT NULL
-         ))`,
-      productValues,
-    );
-    if (!saved.rowCount) return dayError(409, "Produk tidak ditemukan atau kategori atau satuan yang sudah dipakai tidak dapat diubah.");
   }
+}
+
+async function updateProduct(client: PoolClient, bakeryId: string, product: PlanningProductInput) {
+  const saved = await client.query(
+    `UPDATE products SET name = $3, kind = $4, variety = $5, units_per_tray = $6, photo_data = COALESCE($7, photo_data), stock_unit = $8
+     WHERE bakery_id = $1 AND code = $2 AND (kind = 'Olahan') = ($4 = 'Olahan')
+       AND (stock_unit IS NOT DISTINCT FROM $8 OR NOT EXISTS (
+         SELECT 1 FROM drying_batches WHERE bakery_id = $1 AND product_code = $2 AND output_unit IS NOT NULL
+       ))`, productValues(bakeryId, product),
+  );
+  if (!saved.rowCount) return dayError(409, "Produk tidak ditemukan atau kategori atau satuan yang sudah dipakai tidak dapat diubah.");
 }
 
 function saveProduct(pool: Pool, bakeryId: string, product: PlanningProductInput, creating: boolean) {
@@ -120,7 +119,7 @@ function saveProduct(pool: Pool, bakeryId: string, product: PlanningProductInput
       [bakeryId, recipe.map(({ materialCode }) => materialCode)],
     );
     if (known.rowCount !== recipe.length) return dayError(400, "Pilih bahan dari persediaan bakery ini.");
-    const failure = await writeCatalogEntry(client, bakeryId, product, creating, currentDay);
+    const failure = creating ? await insertProduct(client, bakeryId, product, currentDay) : await updateProduct(client, bakeryId, product);
     if (failure) return failure;
     await client.query("DELETE FROM recipe_materials WHERE bakery_id = $1 AND product_code = $2", [bakeryId, code]);
     await client.query(
@@ -138,13 +137,11 @@ export function mountCatalog(api: Router, pool: Pool) {
   api.post("/catalog", async (request, response) => {
     const product = parseProduct(request.body ?? {});
     if (typeof product === "string") return refuse(response, product);
-    const { status, ...result } = await saveProduct(pool, workspaceId(response), product, true);
-    return response.status(status).json(result);
+    return sendOperationResult(response, await saveProduct(pool, workspaceId(response), product, true));
   });
   api.put("/catalog/:code", async (request, response) => {
     const product = parseProduct(request.body ?? {}, request.params.code);
     if (typeof product === "string") return refuse(response, product);
-    const { status, ...result } = await saveProduct(pool, workspaceId(response), product, false);
-    return response.status(status).json(result);
+    return sendOperationResult(response, await saveProduct(pool, workspaceId(response), product, false));
   });
 }

@@ -1,0 +1,97 @@
+/* What a page is made of: headings, notices, panels, lists and tables. */
+
+.page-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 25px;
+}
+.page-heading h1 { margin: 0 0 6px; font-size: 38px; line-height: 1.16; font-weight: 750; letter-spacing: -0.032em; }
+.page-heading p { margin: 0; color: var(--muted); font-size: 16px; }
+.page-heading__back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 4px; font-size: 15px; font-weight: 650; text-decoration: none; }
+.page-heading__back > :last-child { text-decoration: underline; text-underline-offset: 3px; }
+.page-heading > .button { flex: none; margin-top: 9px; }
+.dashboard-heading-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 9px; }
+
+.outdated-notice { margin-bottom: 14px; }
+.outdated-notice .button { margin-top: 10px; }
+.notice { padding: 15px 17px; border-radius: 10px; color: var(--blue-dark); background: var(--tint); overflow-wrap: anywhere; }
+.notice--success { color: var(--green); background: var(--green-bg); }
+.notice--error { color: var(--red); background: var(--red-bg); }
+.notice h2, .notice h3 { margin: 0 0 3px; font-size: 16px; font-weight: 700; }
+.notice p { margin: 0; font-size: 14px; }
+.notice a, .text-action { display: inline-block; margin-top: 3px; padding-block: 2px; color: inherit; text-decoration: underline; text-underline-offset: 3px; font-size: 14px; font-weight: 650; }
+.state-panel, .panel {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: white;
+}
+.state-panel > * + * { margin-top: 12px; }
+/* A link inside a sentence shows that it is one, also to people who cannot tell the colours apart. */
+:is(.state-panel, .operation-flow, .panel p) a:not(.button) { text-decoration: underline; text-underline-offset: 3px; }
+
+.closing-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--line); }
+.operation-flow { display: grid; gap: 17px; }
+.operation-footer { margin-top: 20px; }
+/* Far from the save button, so nobody deletes a product while saving it. */
+.closing-footer > .delete-product { margin-inline-end: auto; color: var(--red); }
+.operation-table { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: 15px; }
+.operation-table :is(th, td) { padding: 12px 9px; border-bottom: 1px solid var(--line); text-align: left; }
+.operation-table thead { color: var(--muted); font-size: 14px; }
+.operation-table tbody tr:last-child :is(th, td) { border-bottom: 0; }
+.operation-table input { width: 76px; min-height: 44px; padding: 6px 9px; border: 1px solid var(--field-line); border-radius: 6px; background: var(--soft); }
+.stock-badge { display: inline-block; padding: 4px 9px; border-radius: 999px; background: var(--soft); color: var(--muted); font-size: 14px; }
+.stock-badge--empty { color: #754318; background: #fff0da; }
+.two-column-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+@container page (width >= 832px) {
+  .two-column-layout { grid-template-columns: minmax(0, 1.6fr) minmax(285px, 1fr); }
+  .product-setup-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.two-column-layout .panel > p { margin: 10px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.operation-editor { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.operation-editor label { margin-top: 6px; font-size: 15px; font-weight: 650; }
+.operation-editor > .muted { margin: 0; font-size: 14px; }
+.operation-editor .button { margin-top: 5px; }
+.stage-counts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.stage-counts label { min-width: 0; }
+.section-note { margin-top: 10px; font-size: 14px; }
+.material-setup summary { cursor: pointer; color: var(--blue-dark); font-weight: 650; }
+.material-setup > form { margin-top: 9px; }
+
+/* The list measures itself, because it can stand in a narrow column of a wide page. */
+.paged-list { display: grid; container: list / inline-size; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.pagination { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px 12px; }
+.pagination p { margin: 0; font-size: 15px; font-weight: 650; text-align: center; }
+.pagination > :first-child { justify-self: start; }
+.pagination > :last-child { justify-self: end; }
+@container list (width < 400px) {
+  .pagination { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pagination p { grid-row: 1; grid-column: 1 / -1; }
+  .pagination > .button { justify-self: stretch; }
+}
+.stock-history { margin-top: 10px; }
+.stock-history li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 5px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.stock-history li div { min-width: 0; overflow-wrap: anywhere; }
+.stock-history li p { color: var(--muted); font-size: 14px; }
+.stock-history li > span { color: var(--blue-dark); font-weight: 650; }
+
+@media (max-width: 780px) {
+  .page-heading { flex-wrap: wrap; gap: 12px; margin-bottom: 17px; }
+  .page-heading h1 { font-size: 30px; }
+  .page-heading p { font-size: 14px; }
+  .page-heading > .button { margin-top: 0; }
+  .dashboard-heading-actions { margin-top: 0; }
+  .closing-footer { margin-top: 0; }
+  .two-column-layout { gap: 14px; }
+  .operation-footer { margin-top: 18px; }
+}
+
+@media (max-width: 500px) {
+  .closing-footer > .button { flex: 1 0 100%; }
+  .closing-footer > .delete-product { order: 1; }
+  .operation-flow .panel, .two-column-layout .panel { padding: 15px; }
+}

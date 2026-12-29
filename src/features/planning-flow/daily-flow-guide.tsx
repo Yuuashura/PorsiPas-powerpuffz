@@ -2,18 +2,20 @@ import { Link } from "react-router-dom";
 import { dailySteps } from "./daily-steps";
 
 export function DailyFlowGuide({ nextPath, closed }: { nextPath: string; closed: boolean }) {
+  // A closed day has no step left, although the page of the last step also starts the next day.
+  const currentPath = closed ? null : nextPath;
   return (
     <nav className="panel daily-flow-guide" aria-labelledby="daily-flow-title">
       <h2 id="daily-flow-title">Alur hari ini</h2>
-      {closed && <p className="muted">Hari sudah ditutup. Buka laporan atau catat hasil olahan saat selesai.</p>}
+      {closed && <p className="muted">Hari sudah ditutup. Mulai hari berikutnya saat toko buka lagi. Hasil olahan masih bisa dicatat.</p>}
       <ol className="daily-flow-guide__steps">
         {dailySteps.map(({ path, label, detail }, index) => (
           <li key={path}>
-            <Link to={path} aria-current={path === nextPath ? "step" : undefined}>
+            <Link to={path} aria-current={path === currentPath ? "step" : undefined}>
               <span className="daily-flow-guide__number" aria-hidden="true">{index + 1}</span>
               <span>
                 <strong>{label}</strong><small>{detail}</small>
-                {path === nextPath && <small className="daily-flow-guide__next">Langkah berikutnya</small>}
+                {path === currentPath && <small className="daily-flow-guide__next">Langkah berikutnya</small>}
               </span>
             </Link>
           </li>

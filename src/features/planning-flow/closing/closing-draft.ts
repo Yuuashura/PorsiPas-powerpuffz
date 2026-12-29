@@ -23,7 +23,7 @@ export function deriveClosingDraft(day: ClosingData, edits: ClosingEdits) {
     selections,
     units: totalAllocations(rows),
     remainingUnits: rows.reduce((total, row) => total + row.remainingUnits, 0),
-    wasteCostIdr: day.closed ? day.wasteCostIdr ?? null : estimateWasteCostIdr(rows),
+    wasteCostIdr: day.closed ? day.wasteCostIdr : estimateWasteCostIdr(rows),
     incompleteCount,
     ready: !day.closed && incompleteCount === 0,
   };

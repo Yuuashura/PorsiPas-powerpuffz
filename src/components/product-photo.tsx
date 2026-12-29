@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Product } from "../../shared/contracts";
-import breadAtlas from "../../design/assets/roti-unyil-atlas.webp";
+import breadAtlas from "../assets/roti-unyil-atlas.webp";
 
 /** One of the six breads on the shared photo sheet, which has three columns and two rows. */
 export function AtlasPhoto({ index, alt, priority }: { index: number; alt: string; priority?: boolean }) {
@@ -14,10 +14,15 @@ export function AtlasPhoto({ index, alt, priority }: { index: number; alt: strin
   );
 }
 
-export function ProductPhoto({ product }: { product: Product }) {
-  if (product.photoData) return <span className="product-photo">
-    <img className="uploaded-photo" src={product.photoData} alt={product.name} />
-  </span>;
-  if (product.photoIndex === null) return <span className="product-photo photo-placeholder">Foto belum tersedia</span>;
-  return <AtlasPhoto index={product.photoIndex} alt={`Foto ${product.name}`} />;
+/** The name of the bread always stands beside its photo, so the photo stays silent for screen readers. */
+export function ProductPhoto({ product: { photoUrl, photoIndex } }: { product: Pick<Product, "photoUrl" | "photoIndex"> }) {
+  if (photoUrl) return <span className="product-photo"><img className="uploaded-photo" src={photoUrl} alt="" /></span>;
+  if (photoIndex !== null) return <AtlasPhoto index={photoIndex} alt="" />;
+  return (
+    <span className="product-photo photo-placeholder" aria-hidden="true">
+      <svg viewBox="0 0 24 24">
+        <path d="M5 11.5C3 10.5 3 6 7.5 6h9C21 6 21 10.5 19 11.5V18a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM9.5 6.5 8.5 9M14 6.5 13 9" />
+      </svg>
+    </span>
+  );
 }

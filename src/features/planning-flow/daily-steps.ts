@@ -19,7 +19,7 @@ export function bakerySetupSteps(setup: DashboardData["setup"]) {
 
 export function nextDailyAction(data: DashboardData): { path: string; label: string } {
   const [morning, forecast, plan, production, sales, closing] = dailySteps;
-  if (data.closed) return { path: "/laporan", label: "Lihat laporan hari ini" };
+  if (data.closed) return { path: closing.path, label: "Mulai hari berikutnya" };
   if (!data.morningConfirmed) return bakerySetupSteps(data.setup).find(({ done }) => !done) ?? morning;
   if (data.workflow.remainingTrays > 0) return production;
   if (!data.workflow.hasForecast) return forecast;

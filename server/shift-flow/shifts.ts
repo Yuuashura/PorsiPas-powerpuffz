@@ -1,12 +1,15 @@
 import type { Pool, PoolClient } from "pg";
 import {
-  withLatestStock, type ProductionDashboard, type ProductionProduct, type ProductWithRawStockCount, type ShiftInfo,
+  withLatestStock, type ProductionDashboard, type ShiftProduct, type ProductWithRawStockCount, type ShiftInfo,
 } from "../../shared/shifts";
 import { productFields } from "../catalog";
 import { withBakeryTransaction } from "../database";
 
-const shiftFields = `shift_number AS "shiftNumber", revision, opened_at AS "openedAt",
-  ended_at AS "endedAt", ending`;
+/** The first values of every query about one day, and about one shift of it. */
+export type DayKey = [bakeryId: string, date: string];
+export type ShiftKey = [...DayKey, shiftNumber: number];
+
+const shiftFields = `shift_number AS "shiftNumber", revision, ended_at AS "endedAt", ending`;
 
 export async function readProductionDayStatus(database: Pool | PoolClient, bakeryId: string) {
   const { rows: [productionDay] } = await database.query<{ businessDate: string; shift: ShiftInfo | null }>(
@@ -27,7 +30,7 @@ export async function readProductionDashboard(pool: Pool, bakeryId: string): Pro
   const productionDay = await readProductionDayStatus(pool, bakeryId);
   const shiftNumber = productionDay.shift?.shiftNumber ?? 0;
   const [productRows, { rows: [dryingQueue] }] = await Promise.all([
-    pool.query<ProductWithRawStockCount<ProductionProduct>>(
+    pool.query<ProductWithRawStockCount<ShiftProduct>>(
       `WITH produced AS (
          SELECT product_code, sum(produced_units)::float8 AS total,
                 COALESCE(sum(produced_units) FILTER (WHERE shift_number = $3), 0)::float8 AS current
@@ -73,9 +76,9 @@ export function startProductionDay(pool: Pool, bakeryId: string) {
   });
 }
 
-export function recordProduction(pool: Pool, bakeryId: string, businessDate: string, shiftNumber: number, entry: {
-  id: string; productCode: string; producedUnits: number;
-}) {
+type ProductionEntry = { id: string; productCode: string; producedUnits: number };
+
+export function recordProduction(pool: Pool, [bakeryId, businessDate, shiftNumber]: ShiftKey, entry: ProductionEntry) {
   return withBakeryTransaction(pool, bakeryId, async (client) => {
     const { id: productionEntryId, productCode, producedUnits } = entry;
     const { rows: [previousEntry] } = await client.query<{ same: boolean }>(

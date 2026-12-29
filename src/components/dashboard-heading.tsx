@@ -11,7 +11,7 @@ export function DashboardHeading({ title, description, nextAction, products }: {
   nextAction: { path: string; label: string };
   products: Product[];
 }) {
-  const pictured = products.filter(({ photoData, photoIndex }) => photoData || photoIndex !== null).slice(0, shownBreads);
+  const pictured = products.filter(({ photoUrl, photoIndex }) => photoUrl || photoIndex !== null).slice(0, shownBreads);
   return (
     <header className="dashboard-banner">
       <div>

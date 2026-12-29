@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { MAX_UNITS_PER_TRAY, type PlanningCatalogData, type CatalogProduct } from "../../../../shared/catalog";
 import type { Product } from "../../../../shared/contracts";
 import { MAX_COST_IDR } from "../../../../shared/inventory";
-import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
+import { MAX_RECORDED_UNIT_COUNT } from "../../../../shared/counts";
 import { processedStockUnits } from "../../../../shared/processed-stock";
 import { SelectField } from "../../../components/form-field";
 import { OutdatedNotice, PageState } from "../../../components/page-state";
@@ -13,7 +13,7 @@ import { useApiData } from "../../../lib/api";
 import { useMaterialStockRefresh } from "../../../lib/material-stock-change";
 import { ProductEditor } from "../../catalog/product-editor";
 import { assessRecipe, initialRecipe, planningProductInput } from "./product-draft";
-import { RecipeFields } from "./recipe-fields";
+import { RecipeCost, RecipeFields } from "./recipe-fields";
 
 function ProcessedStockFields({ product }: { product?: CatalogProduct }) {
   return (
@@ -37,7 +37,7 @@ function OpeningStockFields({ stock, change, costPerBreadIdr }: {
   return (
     <section className="panel operation-editor">
       <h2>Stok awal</h2>
-      <QuantityField label="Jumlah roti yang sudah ada" name="openingUnits" max={MAX_OPERATION_UNITS}
+      <QuantityField label="Jumlah roti yang sudah ada" name="openingUnits" max={MAX_RECORDED_UNIT_COUNT}
         value={stock.units} onChange={(event) => change({ ...stock, units: event.target.value })} />
       {Number(stock.units) > 0 && <QuantityField label="Biaya bahan per roti stok awal (Rp, opsional)" name="openingCost"
         max={MAX_COST_IDR} required={false} value={stock.costIdr ?? costPerBreadIdr ?? ""}
@@ -47,16 +47,14 @@ function OpeningStockFields({ stock, change, costPerBreadIdr }: {
   );
 }
 
-function ProductForm({ product, materials, onSaved }: {
-  product?: CatalogProduct; materials: PlanningCatalogData["materials"]; onSaved: () => void;
-}) {
+function ProductForm({ product, materials }: { product?: CatalogProduct; materials: PlanningCatalogData["materials"] }) {
   const [kind, setKind] = useState<Product["kind"]>(product?.kind ?? "Manis");
   const [draft, setDraft] = useState(() => initialRecipe(product));
   const [openingStock, setOpeningStock] = useState<OpeningStock>({ units: "0", costIdr: null });
   const baked = kind !== "Olahan";
   const { costPerTrayIdr, costPerBreadIdr, missingIngredient } = assessRecipe(draft, materials);
   return (
-    <ProductEditor planning product={product} kind={kind} setKind={setKind} onSaved={onSaved}
+    <ProductEditor planning product={product} kind={kind} setKind={setKind}
       description={baked ? "Identitas produk dan resep akan mengikuti isian terbaru." : "Detail produk olahan akan mengikuti isian terbaru."}
       configure={(identity, fields) => planningProductInput(identity, draft, fields, !product)}>
       <div className="operation-flow">
@@ -65,8 +63,9 @@ function ProductForm({ product, materials, onSaved }: {
             <h2>Resep per loyang</h2>
             <QuantityField label="Jumlah roti yang dihasilkan per loyang" min={1} max={MAX_UNITS_PER_TRAY}
               value={draft.trayYield} onChange={(event) => setDraft({ ...draft, trayYield: event.target.value })} />
-            <RecipeFields recipe={draft.recipe} materials={materials} missingIngredient={missingIngredient} costPerTrayIdr={costPerTrayIdr}
-              costPerBreadIdr={costPerBreadIdr} change={recipe => setDraft({ ...draft, recipe })} />
+            <RecipeFields recipe={draft.recipe} materials={materials} missingIngredient={missingIngredient}
+              change={(recipe) => setDraft({ ...draft, recipe })} />
+            <RecipeCost perTrayIdr={costPerTrayIdr} perBreadIdr={costPerBreadIdr} />
           </section>
         ) : <ProcessedStockFields product={product} />}
         {!product && baked && <OpeningStockFields stock={openingStock} change={setOpeningStock} costPerBreadIdr={costPerBreadIdr} />}
@@ -75,24 +74,27 @@ function ProductForm({ product, materials, onSaved }: {
   );
 }
 
-export function ProductPage({ onSaved }: { onSaved: () => void }) {
-  const { code } = useParams();
-  return <ProductDetails key={code ?? "new"} code={code} onSaved={onSaved} />;
+function ProductDetails({ code }: { code?: string }) {
+  const { data: catalog, error, reload } = useApiData<PlanningCatalogData>("/api/catalog");
+  useMaterialStockRefresh(reload);
+  if (!catalog) return <PageState error={error} retry={reload} />;
+  const product = catalog.products.find((item) => item.code === code);
+  if (code && !product) return <p className="state-panel">Produk tidak ditemukan. <Link to="/produk">Buka katalog</Link></p>;
+  return (
+    <>
+      <OutdatedNotice error={error} retry={reload} />
+      <ProductForm product={product} materials={catalog.materials} />
+    </>
+  );
 }
 
-function ProductDetails({ code, onSaved }: { code?: string; onSaved: () => void }) {
-  const { data, error, reload } = useApiData<PlanningCatalogData>("/api/catalog");
-  useMaterialStockRefresh(reload);
-  const product = data?.products.find((item) => item.code === code);
+export function ProductPage() {
+  const { code } = useParams();
   return (
     <>
       <PageHeading title={code ? "Detail produk dan resep" : "Tambah produk"} back={{ to: "/produk", label: "Kembali ke katalog" }}
         description="Atur identitas roti, foto, hasil per loyang, dan komposisi bahan." />
-      {!data ? <PageState error={error} retry={reload} /> : <>
-        <OutdatedNotice error={error} retry={reload} />
-        {code && !product ? <p className="state-panel">Produk tidak ditemukan. <Link to="/produk">Buka katalog</Link></p>
-          : <ProductForm product={product} materials={data.materials} onSaved={onSaved} />}
-      </>}
+      <ProductDetails code={code} />
     </>
   );
 }

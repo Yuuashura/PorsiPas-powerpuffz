@@ -1,13 +1,8 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import type { OperationMode } from "../../../shared/workspace";
 import { PageHeading } from "../../components/page-heading";
 import type { GuideContent, GuideTopic } from "./guide-content";
-import { planningGuide } from "./planning-guide";
-import { shiftGuide } from "./shift-guide";
 import "./guide.css";
-
-const guideByMode: Record<OperationMode, GuideContent> = { planning: planningGuide, shift: shiftGuide };
 
 const sections = {
   start: { id: "mulai", title: "Mulai dari sini" },
@@ -50,8 +45,7 @@ function GuideTopics({ topics }: { topics: readonly GuideTopic[] }) {
   );
 }
 
-export function GuidePage({ mode }: { mode: OperationMode }) {
-  const guide = guideByMode[mode];
+export function GuidePage({ guide }: { guide: GuideContent }) {
   return (
     <>
       <PageHeading title="Panduan PorsiPas" description={guide.description} />

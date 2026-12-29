@@ -14,7 +14,7 @@ function bread(code: string, remainingUnits: number): ClosingItem {
 
 const chocolate = bread("COKELAT", 4);
 const day: ClosingData = {
-  businessDate: "2026-12-25", closed: false, items: [chocolate], materialUsage: [],
+  businessDate: "2026-12-25", closed: false, wasteCostIdr: null, items: [chocolate], materialUsage: [],
   targets: [{ code: "KERING", name: "Roti kering", unit: "bungkus", availableUnits: 0 }],
 };
 const edits = {

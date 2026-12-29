@@ -3,10 +3,16 @@ import type { PricedMaterial } from "../../../../shared/inventory";
 import { processedStockUnit } from "../../../../shared/processed-stock";
 import { costPerBreadIdr } from "../../../../shared/production";
 
-type RecipeDraft = { trayYield: string; recipe: RecipeLine[] };
+/** `id` keeps a line apart from its neighbours while its material is still empty or changes. */
+export type RecipeDraftLine = RecipeLine & { id: string };
+type RecipeDraft = { trayYield: string; recipe: RecipeDraftLine[] };
+
+export function newRecipeLine(line: RecipeLine = { materialCode: "", gramsPerTray: 0 }): RecipeDraftLine {
+  return { id: crypto.randomUUID(), ...line };
+}
 
 export function initialRecipe(product?: CatalogProduct): RecipeDraft {
-  return { trayYield: String(product?.unitsPerTray ?? 12), recipe: product?.recipe ?? [] };
+  return { trayYield: String(product?.unitsPerTray ?? 12), recipe: product?.recipe.map(newRecipeLine) ?? [] };
 }
 
 export function assessRecipe({ trayYield, recipe }: RecipeDraft, materials: PricedMaterial[]) {
@@ -29,7 +35,8 @@ export function planningProductInput(
   const cost = fields.get("openingCost");
   const hasCost = openingUnits > 0 && typeof cost === "string" && cost !== "";
   return {
-    ...identity, recipe: draft.recipe, unitsPerTray: Number(draft.trayYield), stockUnit: null,
+    ...identity, recipe: draft.recipe.map(({ materialCode, gramsPerTray }) => ({ materialCode, gramsPerTray })),
+    unitsPerTray: Number(draft.trayYield), stockUnit: null,
     openingUnits, openingCostIdr: hasCost ? Number(cost) : null,
   };
 }

@@ -14,7 +14,7 @@ export type ProcessedBatch = {
   productName: string;
   unit: ProcessedStockUnit;
   outputUnits: number | null;
-  inputs: { name: string; units: number }[];
+  inputs: { productCode: string; name: string; units: number }[];
 };
 
 export type ProcessedExitKind = "sale" | "other";

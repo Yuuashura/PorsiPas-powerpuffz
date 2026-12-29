@@ -6,10 +6,11 @@ import { useToast } from "../../components/action-toast";
 import { TextField } from "../../components/form-field";
 import { PageHeading } from "../../components/page-heading";
 import { QuantityField } from "../../components/quantity-field";
+import { SubmitButton } from "../../components/submit-button";
 import { notifyMaterialStockChange } from "../../lib/material-stock-change";
 import { useJsonAction } from "../../lib/use-json-action";
 
-export function MaterialCreatePage({ onSaved, planning = false }: { onSaved: () => void; planning?: boolean }) {
+export function MaterialCreatePage({ planning = false }: { planning?: boolean }) {
   const navigate = useNavigate();
   const { send, sending } = useJsonAction();
   const showToast = useToast();
@@ -29,7 +30,6 @@ export function MaterialCreatePage({ onSaved, planning = false }: { onSaved: () 
         });
         if (saved) {
           notifyMaterialStockChange();
-          onSaved();
           showToast("success", `${name} ditambahkan ke persediaan.`);
           navigate("/persediaan");
         }
@@ -42,9 +42,7 @@ export function MaterialCreatePage({ onSaved, planning = false }: { onSaved: () 
           {planning && <QuantityField label="Harga per kilogram (Rp)" name="price" max={MAX_COST_IDR} />}
         </div>
         <div className="closing-footer operation-footer">
-          <button type="submit" className="button button--primary" disabled={sending}>
-            {sending ? "Menyimpan…" : "Simpan bahan"}
-          </button>
+          <SubmitButton sending={sending}>Simpan bahan</SubmitButton>
         </div>
       </form>
     </>

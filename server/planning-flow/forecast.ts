@@ -1,9 +1,10 @@
 import type { Pool, PoolClient } from "pg";
 import type { Product } from "../../shared/contracts";
 import { EARLIEST_HISTORY_DATE, FORECAST_HISTORY_DAYS, forecastDemand, type DemandRecord, type ForecastDay } from "../../shared/forecast";
-import { isRecordedUnitCount } from "../../shared/shifts";
+import { isRecordedUnitCount } from "../../shared/counts";
+import { productFields } from "../catalog";
 import { isBusinessDate } from "../http";
-import { dayError, withLockedDay } from "./day-transaction";
+import { dayError, requestedDay, withOpenDay, type ProductDay } from "./day-transaction";
 
 const longDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "UTC" });
 
@@ -19,14 +20,12 @@ export async function readForecasts(
 ): Promise<ForecastDay | null> {
   const { rows } = await database.query<ForecastRow>(
     `SELECT d.business_date::text AS "businessDate", d.closed_at IS NOT NULL AS closed,
-            p.code, p.name, p.kind, p.variety, p.photo_index AS "photoIndex", p.photo_data AS "photoData",
-            COALESCE(r.manual_forecast_units, plan.forecast_units) AS "manualUnits",
+            ${productFields},
+            r.manual_forecast_units AS "manualUnits",
             COALESCE(history.records, '[]'::jsonb) AS history
      FROM daily_product_results r
      JOIN production_days d USING (bakery_id, business_date)
      JOIN products p ON (p.bakery_id, p.code) = (r.bakery_id, r.product_code)
-     LEFT JOIN production_plan plan ON (plan.bakery_id, plan.business_date, plan.product_code)
-       = (r.bakery_id, r.business_date, r.product_code)
      LEFT JOIN LATERAL (
        SELECT jsonb_agg(jsonb_build_object('businessDate', entry.business_date::text,
                 'soldUnits', entry.sold_units, 'stockout', entry.stockout,
@@ -49,16 +48,14 @@ export async function readForecasts(
          ORDER BY business_date DESC, priority LIMIT $4
        ) AS entry
      ) history ON true
-     WHERE r.bakery_id = $1 AND r.business_date = COALESCE(
-       $2::date, (SELECT max(business_date) FROM production_days WHERE bakery_id = $1)
-     ) AND ($3::text IS NULL OR r.product_code = $3)
+     WHERE r.bakery_id = $1 AND r.business_date = ${requestedDay} AND ($3::text IS NULL OR r.product_code = $3)
      ORDER BY p.photo_index, p.code`,
     [bakeryId, date ?? null, productCode ?? null, FORECAST_HISTORY_DAYS],
   );
   if (!rows.length) return null;
   const { businessDate, closed } = rows[0];
-  const products = rows.map(({ code, name, kind, variety, photoIndex, photoData, manualUnits, history }) => ({
-    code, name, kind, variety, photoIndex, photoData, manualUnits, ...forecastDemand(history, manualUnits),
+  const products = rows.map(({ code, name, kind, variety, photoIndex, photoUrl, manualUnits, history }) => ({
+    code, name, kind, variety, photoIndex, photoUrl, manualUnits, ...forecastDemand(history, manualUnits),
   }));
   return { businessDate, closed, products };
 }
@@ -89,11 +86,10 @@ export function parseImportedHistory(input: unknown): DemandRecord[] | string {
   return history;
 }
 
-export function saveImportedHistory(pool: Pool, bakeryId: string, businessDate: string, code: string, history: DemandRecord[]) {
-  return withLockedDay(pool, bakeryId, businessDate, async (client, closed) => {
-    if (closed) return dayError(409, "Hari sudah ditutup.");
-    if (history.some((entry) => entry.businessDate >= businessDate)) return dayError(400, "Isi tanggal sebelum hari operasional ini.");
-    const product = await readForecasts(client, bakeryId, businessDate, code);
+export function saveImportedHistory(pool: Pool, { bakeryId, date, code }: ProductDay, history: DemandRecord[]) {
+  return withOpenDay(pool, bakeryId, date, async (client) => {
+    if (history.some(({ businessDate }) => businessDate >= date)) return dayError(400, "Isi tanggal sebelum hari operasional ini.");
+    const product = await readForecasts(client, bakeryId, date, code);
     if (!product?.products.length) return dayError(404, "Produk tidak ditemukan pada hari ini.");
     const { rows: usedDates } = await client.query<{ businessDate: string }>(
       `SELECT business_date::text AS "businessDate" FROM daily_product_results
@@ -116,9 +112,8 @@ export function saveImportedHistory(pool: Pool, bakeryId: string, businessDate: 
   });
 }
 
-export function saveManualForecast(pool: Pool, bakeryId: string, date: string, code: string, units: number) {
-  return withLockedDay(pool, bakeryId, date, async (client, closed) => {
-    if (closed) return dayError(409, "Hari sudah ditutup.");
+export function saveManualForecast(pool: Pool, { bakeryId, date, code }: ProductDay, units: number) {
+  return withOpenDay(pool, bakeryId, date, async (client) => {
     const day = await readForecasts(client, bakeryId, date, code);
     const product = day?.products[0];
     if (!product) return dayError(404, "Produk tidak ditemukan pada hari ini.");

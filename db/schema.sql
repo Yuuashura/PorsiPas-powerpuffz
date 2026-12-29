@@ -105,7 +105,6 @@ ALTER TABLE products ALTER COLUMN photo_index DROP NOT NULL;
 CREATE TABLE IF NOT EXISTS production_days (
   bakery_id text REFERENCES bakeries(id),
   business_date date NOT NULL,
-  discarded_units integer NOT NULL DEFAULT 0 CHECK (discarded_units >= 0),
   waste_cost_idr integer CHECK (waste_cost_idr >= 0),
   PRIMARY KEY (bakery_id, business_date)
 );
@@ -118,7 +117,8 @@ CREATE TABLE IF NOT EXISTS production_plan (
   bakery_id text,
   business_date date NOT NULL,
   product_code text NOT NULL,
-  forecast_units integer NOT NULL CHECK (forecast_units >= 0),
+  -- Only the first version filled this in. A plan now follows the forecast of its day.
+  forecast_units integer CHECK (forecast_units >= 0),
   morning_units integer NOT NULL CHECK (morning_units >= 0),
   planned_trays integer NOT NULL CHECK (planned_trays >= 0),
   PRIMARY KEY (bakery_id, business_date, product_code),

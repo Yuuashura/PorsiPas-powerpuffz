@@ -1,6 +1,65 @@
-# Alur produksi PorsiPas
+# Alur pengguna
 
-Staf bakery mencatat jumlah roti yang selesai dibuat, menghitung stok fisik saat serah terima dan closing, serta mengolah sisa menjadi roti kering.
+PorsiPas punya dua mode. Setiap toko memakai satu mode, dan server memilihnya dari data toko (`bakeries.operation_mode`).
+
+- **Mode perencanaan** adalah alur utama. Semua toko baru memakainya.
+- **Mode shift** dipertahankan untuk toko lama yang mencatat produksi per shift. Mode ini tidak bisa dipilih dari aplikasi.
+
+Rumus di balik setiap langkah ada di [cara menghitung](./perhitungan.md).
+
+## Mode perencanaan
+
+```mermaid
+flowchart TD
+  A[Atur kapasitas oven, bahan, produk, dan resep] --> B[Periksa stok pagi]
+  B --> C[Lihat atau isi perkiraan permintaan]
+  C --> D[Pilih jumlah loyang]
+  D --> E{Bahan dan oven cukup?}
+  E -->|Ya| F[Simpan draf]
+  E -->|Oven tidak cukup| D
+  E -->|Bahan kurang| G[Tambah bahan, pakai alternatif, atau simpan dengan peringatan]
+  G --> F
+  F --> H[Konfirmasi hasil tiap tahap]
+  H --> I[Catat penjualan dan stok habis]
+  I -->|Perlu tambah roti| D
+  I --> J[Tutup hari: simpan, olah, alihkan, buang]
+  J --> K[Laporan harian]
+  J --> L[Catat hasil olahan saat selesai]
+  K --> M[Mulai hari berikutnya]
+  M --> B
+```
+
+### Menyiapkan toko
+
+Dasbor menunjukkan langkah yang belum selesai: kapasitas oven, bahan beserta harga, lalu produk dan resep. Resep ditulis dalam gram per loyang. Foto produk dan asal bahan boleh dikosongkan.
+
+### Setiap hari
+
+1. **Periksa stok pagi.** Hitung roti simpanan yang masih layak jual. Yang tidak layak keluar dari stok dan tercatat sebagai limbah hari itu. Penjualan baru bisa dicatat sesudah langkah ini.
+2. **Perkiraan permintaan.** Muncul sendiri setelah ada tujuh hari operasional. Sebelum itu, isi riwayat lama atau tulis perkiraan sendiri.
+3. **Rencana produksi.** Pilih salah satu dari dua pembulatan loyang atau isi sendiri. Angka 0 berarti produk sengaja tidak dibuat. Draf belum mengubah stok bahan.
+4. **Produksi hari ini.** Koki melihat sisa loyang. Setiap tahap yang selesai dicatat dengan jumlah roti jadi dan gram bahan yang terpakai.
+5. **Catat penjualan.** Roti tertua keluar lebih dulu. Saat stok habis, catat permintaan yang tidak terlayani kalau diketahui.
+6. **Tutup hari.** Bagi seluruh sisa tiap produk. Roti yang masuk Olah butuh produk tujuan berjenis Olahan.
+
+Setelah itu, hasil olahan dicatat kapan pun selesai, dan laporan bisa dibuka per tanggal.
+
+### Hari berikutnya
+
+Hari baru dibuka dari halaman Tutup hari. Kalau toko sempat libur, ada dua pilihan: membuka hari sesudah hari terakhir, atau langsung ke hari ini. Hari yang dilewati tidak masuk laporan dan perkiraan.
+
+### Kalau salah catat
+
+| Yang salah | Cara memperbaiki |
+|---|---|
+| Jumlah atau produk penjualan | Hapus penjualannya sebelum tutup hari, lalu catat lagi. Roti kembali ke lot asalnya |
+| Asal roti yang terjual | Koreksi asalnya. Jumlah terjual tetap |
+| Stok bahan | Koreksi stok dengan alasan. Selisihnya tetap terlihat di riwayat |
+| Produk atau bahan salah dibuat | Hapus, selama belum pernah dipakai |
+
+Permintaan yang terkirim dua kali, misalnya karena koneksi putus, hanya tercatat sekali. Dua perangkat yang menyimpan bersamaan tidak bisa memakai stok yang sama. Yang kalah cepat mendapat alasan dan diminta memuat ulang.
+
+## Mode shift
 
 ```mermaid
 flowchart TD
@@ -19,14 +78,27 @@ flowchart TD
   J --> K
 ```
 
-## Aturan pencatatan
+- Produksi dicatat dalam buah per jenis dan bisa ditambahkan beberapa kali pada shift aktif.
+- Saat ganti shift, stok yang diteruskan adalah hitungan fisik dikurangi jumlah yang masuk olahan. Saat tutup hari, semua stok fisik masuk olahan.
+- Pemakaian bahan dicatat sekali saat tutup hari, dalam gram per bahan. Kalau saldonya kurang, hari tetap terbuka supaya catatannya bisa diperbaiki.
+- Setiap shift yang mengolah roti membuat satu antrean. Antrean menunggu sampai jumlah bungkusnya dikonfirmasi, dan laporan mengaitkannya dengan tanggal dan shift asal.
 
-- Produksi dicatat dalam buah per jenis dan bisa ditambahkan beberapa kali pada shift aktif. Dasbor menunjukkan produksi aktual satu hari serta stok setelah pemilahan terakhir.
-- Staf memasukkan stok fisik setiap kali berganti shift atau menutup hari. Angka ganti shift adalah hasil hitung pada saat itu. Pada ganti shift, stok yang diteruskan adalah hitungan fisik dikurangi jumlah masuk olahan. Pada closing, semua stok fisik masuk olahan.
-- Bahan masuk dari pembelian atau kiriman menambah saldo bahan. Pemakaian dicatat satu kali saat closing, dalam gram per bahan. Jika saldo kurang, closing tetap terbuka dan staf dapat memperbaiki catatan.
-- Setiap penutupan shift dengan input olahan positif membuat satu antrean. Antrean tetap **Menunggu hasil** hingga jumlah bungkus dikonfirmasi. Laporan mengaitkan hasil dengan tanggal dan shift sumber. Riwayat olahan versi sebelumnya tetap memakai satuan keping.
-- Laporan menjumlahkan produksi dan jumlah yang masuk olahan. Untuk stok, laporan menampilkan hasil hitung terakhir dan rincian tiap shift.
+**Contoh.** Shift pertama membuat 80 roti cokelat. Staf menghitung 15 roti fisik, mengolah 5, dan menyerahkan 10 ke shift berikutnya. Shift kedua membuat 20. Saat tutup hari ada 4 roti dan semuanya masuk olahan. Laporan mencatat **100 roti diproduksi** dan **9 roti masuk olahan**. Tes [`shift-day.test.ts`](../tests/shift-day.test.ts) memakai angka yang sama.
 
-## Contoh dua shift
+## Akun
 
-Shift pertama membuat 80 roti cokelat. Staf menghitung 15 roti fisik, memilih 5 untuk diolah, dan menyerahkan 10 ke shift berikutnya. Shift kedua membuat 20. Saat closing, ada 4 roti fisik dan semuanya masuk olahan. Laporan hari itu mencatat **100 roti diproduksi** dan **9 roti masuk olahan**. Jumlah bungkus disimpan saat tiap olahan selesai.
+```mermaid
+flowchart LR
+  A[Daftar] --> B[Kode 6 angka ke email] --> C[Ruang kerja toko]
+  D[Masuk] --> C
+  D -->|Lupa kata sandi| E[Kode ke email] --> F[Kata sandi baru] --> C
+  D -->|Superadmin| G[Daftar akun toko]
+```
+
+- **Daftar** meminta email, username, dan kata sandi. Akun dibuat setelah kodenya benar. Kalau pendaftaran terputus, masuk dengan kata sandi yang sama mengirim kode baru.
+- **Lupa kata sandi** mengeluarkan akun dari semua perangkat.
+- **Profil bakery** mengganti email, username, atau kata sandi dengan meminta kata sandi sekarang. Email baru harus dibuktikan dengan kode.
+- **Riwayat akun** mencatat login, percobaan yang gagal, dan setiap perubahan data toko beserta nilai sebelum dan sesudahnya. Hanya toko itu yang bisa melihatnya.
+- **Superadmin** mendaftarkan toko, mengganti kata sandinya, dan menonaktifkan akun tanpa menghapus data. Superadmin tidak bisa membuka data operasional toko.
+
+Batas percobaan dan penyimpanan kata sandi dijelaskan di [kebijakan keamanan](../SECURITY.md).

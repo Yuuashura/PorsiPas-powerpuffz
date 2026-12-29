@@ -1,4 +1,4 @@
-import { EMAIL_CODE_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, USERNAME_MAX_LENGTH } from "./accounts";
+import { EMAIL_CODE_LENGTH, EMAIL_MAX_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, USERNAME_MAX_LENGTH } from "./accounts";
 import { isCatalogCode, normalizeCatalogCode } from "./catalog";
 import { MAX_STOCK_NOTE_LENGTH } from "./inventory";
 
@@ -31,6 +31,14 @@ function textRule(label: string, maxLength: number, required: boolean): FieldRul
   };
 }
 
+function shapeRule(label: string, fits: (text: string) => boolean, advice: string): FieldRule {
+  return (value) => {
+    const text = readText(value);
+    if (text === "") return `${label} wajib diisi.`;
+    return text !== null && fits(text) ? "" : advice;
+  };
+}
+
 export const bakeryNameProblem = textRule("Nama bakery", 100, true);
 export const productNameProblem = textRule("Nama produk", 80, true);
 export const materialNameProblem = textRule("Nama bahan", 80, true);
@@ -51,25 +59,13 @@ export const catalogCodeProblem: FieldRule = (value) => {
 export const productCodeProblem: FieldRule = (value) => catalogCodeProblem(value)
   || (normalizeCatalogCode(value) === "TAMBAH" ? "Kode TAMBAH sudah dipakai menu. Pilih kode lain." : "");
 
-export const emailProblem: FieldRule = (value) => {
-  const email = readText(value);
-  if (email === "") return "Email wajib diisi.";
-  const complete = email !== null && email.length <= 254 && emailShape.test(email) && !invisibleCharacter.test(email);
-  return complete ? "" : "Tulis email lengkap, misalnya toko@contoh.com.";
-};
+export const emailProblem = shapeRule("Email",
+  (email) => email.length <= EMAIL_MAX_LENGTH && emailShape.test(email) && !invisibleCharacter.test(email), "Tulis email lengkap, misalnya toko@contoh.com.");
 
-export const usernameProblem: FieldRule = (value) => {
-  const username = readText(value);
-  if (username === "") return "Username wajib diisi.";
-  return username !== null && usernameShape.test(username) ? ""
-    : `Username 3 sampai ${USERNAME_MAX_LENGTH} karakter, memakai huruf a sampai z, angka, titik, garis bawah, atau tanda hubung, tanpa spasi.`;
-};
+export const usernameProblem = shapeRule("Username", (username) => usernameShape.test(username),
+  `Username 3 sampai ${USERNAME_MAX_LENGTH} karakter, memakai huruf a sampai z, angka, titik, garis bawah, atau tanda hubung, tanpa spasi.`);
 
-export const emailCodeProblem: FieldRule = (value) => {
-  const code = readText(value);
-  if (code === "") return "Kode wajib diisi.";
-  return code !== null && emailCodeShape.test(code) ? "" : `Kode terdiri dari ${EMAIL_CODE_LENGTH} angka.`;
-};
+export const emailCodeProblem = shapeRule("Kode", (code) => emailCodeShape.test(code), `Kode terdiri dari ${EMAIL_CODE_LENGTH} angka.`);
 
 export const newPasswordProblem: FieldRule = (value) => {
   if (typeof value !== "string" || !value) return "Kata sandi wajib diisi.";
@@ -79,7 +75,7 @@ export const newPasswordProblem: FieldRule = (value) => {
   return invisibleCharacter.test(value) ? "Kata sandi memuat karakter yang tidak terlihat. Ketik ulang." : "";
 };
 
-export function isClockTime(value: unknown): value is string {
+function isClockTime(value: unknown): value is string {
   return typeof value === "string" && clockTime.test(value);
 }
 

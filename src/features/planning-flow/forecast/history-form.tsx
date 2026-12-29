@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { FORECAST_HISTORY_DAYS } from "../../../../shared/forecast";
-import { MAX_OPERATION_UNITS } from "../../../../shared/operations";
+import { MAX_RECORDED_UNIT_COUNT } from "../../../../shared/counts";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
 import { TextField } from "../../../components/form-field";
 import { QuantityField } from "../../../components/quantity-field";
+import { SubmitButton } from "../../../components/submit-button";
 import { useJsonAction } from "../../../lib/use-json-action";
 import { historyDateProblem, readHistory } from "./history-draft";
 
@@ -17,10 +18,10 @@ function HistoryFields({ rowId, dates, changeDate, beforeDate }: {
       <legend>Catatan {rowId + 1}</legend>
       <TextField label="Tanggal operasional" name={`date-${rowId}`} type="date" required value={dates[rowId] ?? ""}
         rule={(date) => historyDateProblem(date, dates.slice(0, rowId), beforeDate)} onChange={(event) => changeDate(event.target.value)} />
-      <QuantityField label="Terjual (roti)" name={`sold-${rowId}`} max={MAX_OPERATION_UNITS} />
+      <QuantityField label="Terjual (roti)" name={`sold-${rowId}`} max={MAX_RECORDED_UNIT_COUNT} />
       <label className="check-field"><input type="checkbox" name={`stockout-${rowId}`} checked={stockout}
         onChange={(event) => setStockout(event.target.checked)} />Stok habis</label>
-      {stockout && <QuantityField label="Permintaan tambahan (opsional)" name={`unmet-${rowId}`} max={MAX_OPERATION_UNITS}
+      {stockout && <QuantityField label="Permintaan tambahan (opsional)" name={`unmet-${rowId}`} max={MAX_RECORDED_UNIT_COUNT}
         required={false} placeholder="Kosong jika belum diketahui" />}
     </fieldset>
   );
@@ -71,7 +72,7 @@ export function HistoryForm({ date, productCode, onSaved }: { date: string; prod
             onClick={removeLastEntry}>Hapus catatan terakhir</button>}
           {dates.length < FORECAST_HISTORY_DAYS && <button className="button button--outline" type="button" disabled={sending}
             onClick={() => setDates([...dates, ""])}>Tambah tanggal</button>}
-          <button className="button button--primary" type="submit" disabled={sending}>Simpan riwayat</button>
+          <SubmitButton sending={sending}>Simpan riwayat</SubmitButton>
         </div>
       </form>
     </details>

@@ -1,8 +1,8 @@
 import type { Pool, PoolClient } from "pg";
-import { canEditPlan, maxDraftTrays, productionNeed, summarizePlan, type DraftSelection } from "../../shared/planning";
+import { canEditPlan, isPlanDecision, maxDraftTrays, summarizePlan, type DraftSelection } from "../../shared/planning";
 import type { ProductionProduct } from "../../shared/production";
-import { dayError, withLockedDay } from "./day-transaction";
-import { readProduction } from "./production-stages";
+import { dayError, withOpenDay } from "./day-transaction";
+import { readProduction } from "./production";
 
 function isCurrentDraft(product: ProductionProduct, { previousTrays, usedTrays, trays }: DraftSelection) {
   const current = product.plan?.plannedTrays ?? null;
@@ -23,13 +23,12 @@ function validateSelections(products: Map<string, ProductionProduct>, selections
   }
 }
 
-async function writeSelections(
-  client: PoolClient, bakeryId: string, date: string, products: Map<string, ProductionProduct>, selections: DraftSelection[],
-) {
+type Plan = { products: Map<string, ProductionProduct>; selections: DraftSelection[] };
+
+async function writePlan(client: PoolClient, bakeryId: string, date: string, { products, selections }: Plan) {
   for (const { productCode, trays, usedTrays } of selections) {
     const product = products.get(productCode);
-    // 0 trays against a real need is a decision to keep. Without a need there is nothing to decide yet.
-    if (!product || (!product.plan && trays === 0 && !productionNeed(product))) continue;
+    if (!product || !isPlanDecision(product, trays)) continue;
     const plannedTrays = usedTrays + trays;
     await client.query(
       `INSERT INTO production_plan (bakery_id, business_date, product_code, morning_units, planned_trays, units_per_tray)
@@ -45,10 +44,9 @@ async function writeSelections(
 }
 
 export function saveProductionDraft(
-  pool: Pool, bakeryId: string, date: string, selections: DraftSelection[], acknowledgeShortage: boolean,
+  pool: Pool, bakeryId: string, date: string, { selections, acknowledgeShortage }: { selections: DraftSelection[]; acknowledgeShortage: boolean },
 ) {
-  return withLockedDay(pool, bakeryId, date, async (client, closed) => {
-    if (closed) return dayError(409, "Hari sudah ditutup.");
+  return withOpenDay(pool, bakeryId, date, async (client) => {
     await client.query("SELECT code FROM materials WHERE bakery_id = $1 ORDER BY code FOR UPDATE", [bakeryId]);
     const day = await readProduction(client, bakeryId, date);
     if (!day) return dayError(404, "Produk hari ini belum tersedia.");
@@ -65,7 +63,7 @@ export function saveProductionDraft(
       return dayError(409, "Bahan kurang atau resep belum lengkap. Periksa bahan lalu konfirmasi penyimpanan draf.");
     }
 
-    await writeSelections(client, bakeryId, date, products, selections);
+    await writePlan(client, bakeryId, date, { products, selections });
     return { status: 200 };
   });
 }

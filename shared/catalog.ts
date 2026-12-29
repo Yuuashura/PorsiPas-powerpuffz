@@ -1,10 +1,10 @@
-import type { PricedMaterial } from "./inventory";
+import { materialCostIdr, type PricedMaterial } from "./inventory";
 import type { ProcessedStockUnit } from "./processed-stock";
 import type { Product } from "./contracts";
-import { isRecordedUnitCount } from "./shifts";
+import { isRecordedUnitCount } from "./counts";
 
 export const productKinds = ["Manis", "Gurih", "Olahan"] as const;
-export const catalogCode = /^[A-Z0-9][A-Z0-9\x2d]{0,19}$/;
+const catalogCode = /^[A-Z0-9][A-Z0-9\x2d]{0,19}$/;
 export const MAX_PHOTO_BYTES = 512 * 1024;
 
 export function normalizeCatalogCode(value: unknown) {
@@ -30,8 +30,7 @@ export function isRecipeGramsPerTray(value: unknown): value is number {
 export function estimateRecipeCostIdr(recipe: RecipeLine[], materials: PricedMaterial[]) {
   if (!recipe.length || recipe.some((line) => !line.materialCode || !isRecipeGramsPerTray(line.gramsPerTray))) return null;
   const prices = new Map(materials.map(({ code, costPerKgIdr }) => [code, costPerKgIdr]));
-  if (recipe.some(({ materialCode }) => !prices.has(materialCode))) return null;
-  return recipe.reduce((total, { materialCode, gramsPerTray }) => total + gramsPerTray * (prices.get(materialCode) ?? 0) / 1000, 0);
+  return materialCostIdr(recipe.map(({ materialCode, gramsPerTray }) => ({ grams: gramsPerTray, costPerKgIdr: prices.get(materialCode) })));
 }
 export type CatalogProduct = Product & { unitsPerTray: number; recipe: RecipeLine[]; stockUnit: ProcessedStockUnit | null };
 export type PlanningCatalogData = { products: CatalogProduct[]; materials: PricedMaterial[] };

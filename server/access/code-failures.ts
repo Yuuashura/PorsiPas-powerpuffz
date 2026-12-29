@@ -9,7 +9,7 @@ const maxPerDay = 30;
 export type CodeRefusal = { status: number; field?: string; message: string; retryAfter?: number };
 
 /** Wrong codes for one address. `visitors` are the networks they came from, and `bannedUntil` is set by the last allowed mistake. */
-export type CodeFailures = { dayEndsAt: Date; dayFailures: number; bannedUntil: Date | null; visitors: string[] };
+type CodeFailures = { dayEndsAt: Date; dayFailures: number; bannedUntil: Date | null; visitors: string[] };
 
 const nothingYet: CodeFailures = { dayEndsAt: new Date(0), dayFailures: 0, bannedUntil: null, visitors: [] };
 

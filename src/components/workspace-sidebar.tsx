@@ -19,10 +19,18 @@ function WorkspaceBrand() {
 }
 
 function WorkspaceLinks({ sections, variant }: { sections: readonly WorkspaceMenuSection[]; variant: "sidebar" | "drawer" }) {
+  const menu = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
   const inSidebar = variant === "sidebar";
   const SectionHeading = inSidebar ? "h2" : "h3";
+
+  // The menu is longer than a laptop screen, so the opened page could be scrolled out of it.
+  useEffect(() => {
+    menu.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest" });
+  }, [pathname]);
+
   return (
-    <nav className="navigation" aria-label="Menu utama">
+    <nav ref={menu} className="navigation" aria-label={inSidebar ? "Menu samping" : "Menu utama"}>
       {sections.map(({ label, links }) => (
         <div className="menu-section" key={label ?? "main"}>
           {label && <SectionHeading>{label}</SectionHeading>}
@@ -30,7 +38,7 @@ function WorkspaceLinks({ sections, variant }: { sections: readonly WorkspaceMen
             <NavLink key={path} to={path} end={path === "/"}>
               {inSidebar && icon && <span className={`nav-icon nav-icon--${icon}`} aria-hidden="true" />}
               <span>{name}</span>
-              {completed && <span className="menu-complete" aria-label="selesai">✓</span>}
+              {completed && <span className="menu-complete"><span aria-hidden="true">✓</span><span className="sr-only">selesai</span></span>}
             </NavLink>
           ))}
         </div>
@@ -44,7 +52,7 @@ function WorkspaceAccount({ workspace, onLogout, onLogoutConfirmed }: {
 }) {
   return (
     <footer className="workspace-account">
-      <NavLink className="workspace-account__action" to="/pengaturan" aria-label="Profil bakery">
+      <NavLink className="workspace-account__action" to="/pengaturan">
         <WorkspaceAvatar name={workspace.bakeryName} />
         Profil bakery
       </NavLink>
@@ -54,54 +62,44 @@ function WorkspaceAccount({ workspace, onLogout, onLogoutConfirmed }: {
   );
 }
 
-export function WorkspaceSidebar({ workspace, desktopSections, mobileSections, sidebarOpen, onLogout }: {
-  workspace: Workspace;
-  desktopSections: readonly WorkspaceMenuSection[];
-  mobileSections: readonly WorkspaceMenuSection[];
-  sidebarOpen: boolean;
-  onLogout: () => void;
+/** The menu of a phone, opened from the bar at the top. */
+function WorkspaceDrawer({ workspace, sections, onLogout }: {
+  workspace: Workspace; sections: readonly WorkspaceMenuSection[]; onLogout: () => void;
 }) {
-  const menu = useRef<HTMLDialogElement>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const drawer = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
   const { key: locationKey } = useLocation();
 
   useEffect(() => {
-    menu.current?.close();
+    drawer.current?.close();
   }, [locationKey]);
 
   useEffect(() => {
     const mobile = window.matchMedia("(max-width: 780px)");
     function closeOnDesktop(event: MediaQueryListEvent) {
-      if (!event.matches) menu.current?.close();
+      if (!event.matches) drawer.current?.close();
     }
     mobile.addEventListener("change", closeOnDesktop);
     return () => mobile.removeEventListener("change", closeOnDesktop);
   }, []);
 
+  function show() {
+    drawer.current?.showModal();
+    setOpen(true);
+  }
+
   return (
     <>
-      <aside className="sidebar" id="workspace-sidebar" inert={!sidebarOpen}>
-        <WorkspaceBrand />
-        <div className="workspace">
-          <strong>{workspace.bakeryName}</strong>
-          <span>Ruang kerja bakery</span>
-        </div>
-        <WorkspaceLinks sections={desktopSections} variant="sidebar" />
-        <WorkspaceAccount workspace={workspace} onLogout={onLogout} />
-      </aside>
-      <header className="workspace-menu-bar">
+      <header className="workspace-menu-bar" aria-label="Bilah menu">
         <WorkspaceBrand />
         <button type="button" className="button button--outline workspace-menu-button" aria-haspopup="dialog"
-          aria-controls="workspace-menu" aria-expanded={menuOpen} onClick={() => {
-            menu.current?.showModal();
-            setMenuOpen(true);
-          }}>
+          aria-controls="workspace-menu" aria-expanded={open} onClick={show}>
           <span className="workspace-menu-icon" aria-hidden="true" />
           Menu
         </button>
       </header>
-      <dialog ref={menu} id="workspace-menu" className="workspace-menu-drawer" aria-labelledby="workspace-menu-title"
-        closedby="any" onClose={() => setMenuOpen(false)}>
+      <dialog ref={drawer} id="workspace-menu" className="workspace-menu-drawer" aria-labelledby="workspace-menu-title"
+        closedby="any" onClose={() => setOpen(false)}>
         <div className="workspace-menu-heading">
           <div>
             <h2 id="workspace-menu-title">{workspace.bakeryName}</h2>
@@ -113,9 +111,32 @@ export function WorkspaceSidebar({ workspace, desktopSections, mobileSections, s
             </button>
           </form>
         </div>
-        <WorkspaceLinks sections={mobileSections} variant="drawer" />
-        <WorkspaceAccount workspace={workspace} onLogout={onLogout} onLogoutConfirmed={() => menu.current?.close()} />
+        <WorkspaceLinks sections={sections} variant="drawer" />
+        <WorkspaceAccount workspace={workspace} onLogout={onLogout} onLogoutConfirmed={() => drawer.current?.close()} />
       </dialog>
+    </>
+  );
+}
+
+export function WorkspaceSidebar({ workspace, desktopSections, mobileSections, sidebarOpen, onLogout }: {
+  workspace: Workspace;
+  desktopSections: readonly WorkspaceMenuSection[];
+  mobileSections: readonly WorkspaceMenuSection[];
+  sidebarOpen: boolean;
+  onLogout: () => void;
+}) {
+  return (
+    <>
+      <aside className="sidebar" id="workspace-sidebar" aria-label="Bilah samping" inert={!sidebarOpen}>
+        <WorkspaceBrand />
+        <div className="workspace">
+          <strong>{workspace.bakeryName}</strong>
+          <span>Ruang kerja bakery</span>
+        </div>
+        <WorkspaceLinks sections={desktopSections} variant="sidebar" />
+        <WorkspaceAccount workspace={workspace} onLogout={onLogout} />
+      </aside>
+      <WorkspaceDrawer workspace={workspace} sections={mobileSections} onLogout={onLogout} />
     </>
   );
 }

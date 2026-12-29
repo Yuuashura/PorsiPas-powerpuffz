@@ -6,14 +6,11 @@ import type { SaleSources } from "../shared/bread-stock";
 import { emptyAllocation, type Allocation, type ClosingData } from "../shared/closing";
 import type { DashboardData } from "../shared/contracts";
 import type { ForecastDay } from "../shared/forecast";
-import type { OperationDay } from "../shared/operations";
+import { dayAfter, type OperationDay } from "../shared/operations";
 import type { ProductionDay } from "../shared/production";
 import { dailyWaste, type ReportData } from "../shared/reports";
 import { nextDailyAction } from "../src/features/planning-flow/daily-steps";
-import { expectStatus, planningBakery, withBakery, type Api } from "./harness";
-
-const bread = "UNY-CKT";
-const cheese = "UNY-KJU";
+import { bread, cheese, expectStatus, planningBakery, withBakery, type Api } from "./harness";
 
 async function openDay(api: Api, fit: Record<string, number> = {}) {
   const { businessDate, products } = await api.get<OperationDay>("/operation-days/current");
@@ -37,10 +34,6 @@ async function bake(api: Api, path: string, trays: number, previousTrays: number
   const stage = { id: randomUUID(), productCode: bread, trays, units: trays * 12, usage: { ADONAN: trays * 600, COKELAT: trays * 120 } };
   await expectStatus(api, `${path}/production-stage`, 200, stage);
   return stage;
-}
-
-function nextDate(date: string) {
-  return new Date(Date.parse(date) + 86_400_000).toISOString().slice(0, 10);
 }
 
 const sale = (units: number, productCode = bread) => ({ id: randomUUID(), productCode, units });
@@ -106,7 +99,7 @@ test("a deleted sale returns its bread to the same lots and cannot come back", (
   await closeDay(api, businessDate, { [bread]: { stored: 10 }, [cheese]: { stored: 8 } });
   await expectStatus(api, `${path}/sales/${right.id}`, 409, {}, "DELETE");
   await expectStatus(api, `${path}/sales/${wrong.id}`, 200, {}, "DELETE");
-  await expectStatus(api, `${path}/next`, 200, {});
+  await expectStatus(api, `${path}/next`, 200, { nextDate: dayAfter(businessDate) });
   const forecast = (await api.get<ForecastDay>("/forecast")).products.find(({ code }) => code === bread);
   assert.deepEqual(forecast?.history.at(-1), { businessDate, soldUnits: 6, stockout: false, unmetUnits: null, demandUnits: 6, incomplete: false, weight: 7 });
 }, true));
@@ -123,6 +116,17 @@ test("deleting a sale keeps a stock-out that was noted before it", () => withBak
   assert.deepEqual(await response.json(), { stockoutCleared: false });
   const { soldUnits, availableUnits, stockout, unmetUnits } = await chocolate(api);
   assert.deepEqual({ soldUnits, availableUnits, stockout, unmetUnits }, { soldUnits: 4, availableUnits: 12, stockout: true, unmetUnits: 1 });
+}, true));
+
+test("selling out again makes the missing demand unknown until someone answers again", () => withBakery(async ({ api }) => {
+  const { path } = await openDay(api);
+  await expectStatus(api, `${path}/sales`, 200, { id: randomUUID(), productCode: bread, units: 4 });
+  await expectStatus(api, `${path}/stockout`, 200, { productCode: bread, unmetUnits: 0 });
+  await bake(api, path, 1, null, 0);
+  await expectStatus(api, `${path}/sales`, 200, { id: randomUUID(), productCode: bread, units: 5 });
+  assert.deepEqual([(await chocolate(api)).stockout, (await chocolate(api)).unmetUnits], [true, 0], "bread is left, so the answer still stands");
+  await expectStatus(api, `${path}/sales`, 200, { id: randomUUID(), productCode: bread, units: 7 });
+  assert.equal((await chocolate(api)).unmetUnits, null);
 }, true));
 
 test("a sale recorded before the upgrade shares its time with the stock-out it caused", () => withBakery(async ({ api, pool }) => {
@@ -173,7 +177,7 @@ async function storeTwoLots(api: Api) {
   const { businessDate, path } = await openDay(api);
   const { id } = await bake(api, path, 1, null, 0);
   await closeDay(api, businessDate, { [bread]: { stored: 15, discarded: 1 }, [cheese]: { stored: 8 } });
-  await expectStatus(api, `${path}/next`, 200, {});
+  await expectStatus(api, `${path}/next`, 200, { nextDate: dayAfter(businessDate) });
   return { yesterday: businessDate, bakedLot: id };
 }
 
@@ -205,7 +209,7 @@ test("bread unfit in the morning is waste at the cost of the oldest lots, once",
 
   await closeDay(api, businessDate, { [bread]: { stored: 7, discarded: 3 }, [cheese]: { stored: 8 } });
   const closed = await report(api, businessDate);
-  assert.equal(closed.wasteCostIdr, 3 * 2000);
+  assert.equal(closed.day.wasteCostIdr, 3 * 2000);
   assert.deepEqual(dailyWaste(closed), {
     morning: { units: 5, costIdr: morningCost }, closing: { units: 3, costIdr: 3 * 2000 }, units: 8, costIdr: morningCost + 3 * 2000,
   });
@@ -221,7 +225,7 @@ test("morning waste keeps an unknown cost apart from no waste", () => withBakery
   assert.deepEqual(items.map(({ morningWasteUnits, morningWasteCostIdr }) => [morningWasteUnits, morningWasteCostIdr]), [[1, null], [0, 0]]);
   await closeDay(api, businessDate, { [bread]: { stored: 14 }, [cheese]: { stored: 8 } });
   const saved = await report(api, businessDate);
-  assert.equal(saved.wasteCostIdr, 0);
+  assert.equal(saved.day.wasteCostIdr, 0);
   assert.deepEqual(dailyWaste(saved).morning, { units: 1, costIdr: null });
   assert.equal(dailyWaste(saved).costIdr, null);
 }, true));
@@ -241,19 +245,19 @@ test("stored lots keep their cost while part of them becomes unfit on several mo
   const { yesterday, bakedLot } = await storeTwoLots(api);
   const first = await openDay(api, { [bread]: 14 });
   await closeDay(api, first.businessDate, { [bread]: { stored: 14 }, [cheese]: { stored: 8 } });
-  await expectStatus(api, `${first.path}/next`, 200, {});
-  const attempts = await Promise.all([12, 0].map((units) => api.request(`/operation-days/${nextDate(first.businessDate)}/morning`, {
+  await expectStatus(api, `${first.path}/next`, 200, { nextDate: dayAfter(first.businessDate) });
+  const attempts = await Promise.all([12, 0].map((units) => api.request(`/operation-days/${dayAfter(first.businessDate)}/morning`, {
     counts: [{ productCode: bread, units }, { productCode: cheese, units: 0 }],
   })));
   assert.deepEqual(attempts.map(({ status }) => status).sort(), [200, 409]);
   const [fit, cost] = attempts[0].ok ? [12, 2 * 1792] : [0, 2 * 1792 + 12 * 2000];
-  assert.deepEqual(await lotBalances(pool, nextDate(first.businessDate)), fit ? [{ id: bakedLot, baked: yesterday, units: fit }] : []);
+  assert.deepEqual(await lotBalances(pool, dayAfter(first.businessDate)), fit ? [{ id: bakedLot, baked: yesterday, units: fit }] : []);
 
   await pool.query(schema);
   const { items } = await api.get<ClosingData>("/closing");
   assert.deepEqual(items.map(({ morningWasteUnits, morningWasteCostIdr }) => [morningWasteUnits, morningWasteCostIdr]),
     [[14 - fit, cost], [8, 8 * 2300]]);
-  await closeDay(api, nextDate(first.businessDate), { [bread]: { stored: fit }, [cheese]: {} });
+  await closeDay(api, dayAfter(first.businessDate), { [bread]: { stored: fit }, [cheese]: {} });
 }, true));
 
 test("days confirmed before morning waste existed keep the closing cost they were saved with", () => withBakery(async ({ api, pool }) => {

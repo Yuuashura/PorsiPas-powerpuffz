@@ -5,7 +5,9 @@ import { historyDateProblem, readHistory } from "../src/features/planning-flow/f
 import { assessStage, newStage } from "../src/features/planning-flow/production/stage-draft";
 import { assessPlan, currentSelection, planBasis, startPlan } from "../src/features/planning-flow/planning/plan-draft";
 import { forecastDemand } from "../shared/forecast";
-import { MAX_OPERATION_UNITS, unfitUnits } from "../shared/operations";
+import { MAX_RECORDED_UNIT_COUNT } from "../shared/counts";
+import { compareOutcomes, type DayOutcome } from "../shared/reports";
+import { unfitUnits } from "../shared/operations";
 import {
   bakingTarget, batchChoices, batchOutcome, productionNeed, recommendAlternative, summarizePlan, traysLeft,
 } from "../shared/planning";
@@ -16,8 +18,8 @@ test("recipe estimates only use valid grams per tray", () => {
   const estimate = (gramsPerTray: number) => estimateRecipeCostIdr([{ materialCode: "ADONAN", gramsPerTray }], materials);
 
   assert.equal(estimate(600), 15_000);
-  assert.equal(estimate(MAX_OPERATION_UNITS), 25_000_000);
-  for (const grams of [0, -1, 600.5, MAX_OPERATION_UNITS + 1, 1e100, Infinity, NaN]) {
+  assert.equal(estimate(MAX_RECORDED_UNIT_COUNT), 25_000_000);
+  for (const grams of [0, -1, 600.5, MAX_RECORDED_UNIT_COUNT + 1, 1e100, Infinity, NaN]) {
     assert.equal(estimate(grams), null);
   }
 });
@@ -73,15 +75,13 @@ test("simulation compares surplus and fulfillment independently against SMA and 
   const plan = (estimate: number) => batchChoices(product("A", 12, Math.round(estimate), 1)).at(-1)?.produced ?? 0;
   const producedUnits = { wma: plan(wma), sma: plan(sma), lastProduction: 120 };
   assert.deepEqual(producedUnits, { wma: 108, sma: 120, lastProduction: 120 });
-  const evaluate = (produced: number, demand: number) => ({
-    surplus: Math.max(0, produced - demand),
-    fulfillment: Math.min(produced, demand) / demand,
-  });
+  const sellTo = (demandUnits: number, produced: number): DayOutcome => {
+    const soldUnits = Math.min(produced, demandUnits);
+    return { businessDate: "2026-12-08", soldUnits, demandUnits, incomplete: false, surplusUnits: produced - soldUnits, wasteUnits: 0 };
+  };
   for (const baseline of [producedUnits.sma, producedUnits.lastProduction]) {
-    const result = evaluate(producedUnits.wma, 106);
-    const comparison = evaluate(baseline, 106);
-    assert.ok(result.surplus < comparison.surplus && result.fulfillment >= comparison.fulfillment);
-    assert.ok(evaluate(producedUnits.wma, 115).fulfillment < evaluate(baseline, 115).fulfillment);
+    assert.equal(compareOutcomes(sellTo(106, producedUnits.wma), sellTo(106, baseline)).verdict, "better");
+    assert.equal(compareOutcomes(sellTo(115, producedUnits.wma), sellTo(115, baseline)).verdict, "less-served");
   }
 });
 

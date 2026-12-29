@@ -1,11 +1,4 @@
 import type { Product } from "./contracts";
-import { isIntegerInRange } from "./counts";
-
-export const MAX_RECORDED_UNIT_COUNT = 1_000_000;
-
-export function isRecordedUnitCount(value: unknown): value is number {
-  return isIntegerInRange(value, 0, MAX_RECORDED_UNIT_COUNT);
-}
 
 export type ShiftEnding = "handover" | "closing";
 type StockCount = { physicalUnits: number; dryingUnits: number };
@@ -20,7 +13,6 @@ export type ShiftSubmission = {
 };
 export type ShiftInfo = {
   shiftNumber: number;
-  openedAt: string;
   endedAt: string | null;
   ending: ShiftEnding | null;
   revision: number;
@@ -41,7 +33,7 @@ export function withLatestStock<T extends { stockCount: StockCount | null }>({ s
   return { ...productTotals, latestStock };
 }
 
-export type ProductionProduct = {
+export type ShiftProduct = {
   product: Product;
   producedUnits: number;
   shiftProducedUnits: number;
@@ -50,7 +42,7 @@ export type ProductionProduct = {
 export type ProductionDashboard = {
   businessDate: string;
   shift: ShiftInfo | null;
-  products: ProductionProduct[];
+  products: ShiftProduct[];
   pendingBatches: number;
 };
 export type DryingBatch = {

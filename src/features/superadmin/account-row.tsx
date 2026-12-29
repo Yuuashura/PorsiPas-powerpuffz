@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { BakeryAccount } from "../../../shared/accounts";
 import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
+import { SubmitButton } from "../../components/submit-button";
 import { useJsonAction } from "../../lib/use-json-action";
 import { NewPasswordField } from "./new-password-field";
 
@@ -17,7 +18,7 @@ function PasswordForm({ account, onSaved }: { account: BakeryAccount; onSaved: (
       onSaved();
     }}>
       <NewPasswordField label={`Kata sandi baru untuk ${account.bakeryName}`} />
-      <button className="button button--primary" type="submit" disabled={sending}>Simpan kata sandi</button>
+      <SubmitButton sending={sending}>Simpan kata sandi</SubmitButton>
     </form>
   );
 }

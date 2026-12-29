@@ -1,7 +1,7 @@
 import type { Router } from "express";
 import type { Pool } from "pg";
 import { isIntegerInRange } from "../shared/counts";
-import { bakeryNameProblem, isClockTime, openingHoursProblem } from "../shared/field-rules";
+import { bakeryNameProblem, openingHoursProblem } from "../shared/field-rules";
 import { bakeryTimezones, MAX_DAILY_TRAYS, type BakeryProfile } from "../shared/workspace";
 import { operationMode, workspaceId } from "./access/sessions";
 import { refuse } from "./http";
@@ -16,10 +16,9 @@ function parseProfile(input: Partial<BakeryProfile>, planning: boolean): BakeryP
   if (!name) return bakeryNameProblem(input.name);
   const timezone = bakeryTimezones.find(zone => zone.id === input.timezone);
   if (!timezone) return "Pilih zona waktu bakery.";
-  const { openingTime, closingTime, trayCapacity = null } = input;
-  if (!isClockTime(openingTime) || !isClockTime(closingTime) || openingTime >= closingTime) {
-    return openingHoursProblem(openingTime, closingTime);
-  }
+  const { openingTime = "", closingTime = "", trayCapacity = null } = input;
+  const hoursProblem = openingHoursProblem(openingTime, closingTime);
+  if (hoursProblem) return hoursProblem;
   // Only the planning mode uses the oven limit, and saving it empty would silently remove that limit.
   if (planning && !isIntegerInRange(trayCapacity, 1, MAX_DAILY_TRAYS)) {
     return `Isi kapasitas oven dengan bilangan bulat 1 sampai ${MAX_DAILY_TRAYS.toLocaleString("id-ID")} loyang.`;

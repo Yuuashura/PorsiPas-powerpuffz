@@ -1,6 +1,7 @@
 import { MAX_COST_IDR, type MaterialStock } from "../../../shared/inventory";
 import { FormDialog } from "../../components/form-dialog";
 import { QuantityField } from "../../components/quantity-field";
+import { SubmitButton } from "../../components/submit-button";
 import { formatMoney } from "../../lib/format";
 import { useJsonAction } from "../../lib/use-json-action";
 
@@ -20,7 +21,7 @@ export function MaterialPriceDialog({ material, onSaved, onClose }: {
         <QuantityField label="Harga per kilogram (Rp)" name="price" max={MAX_COST_IDR} defaultValue={costPerKgIdr ?? undefined} />
         <div className="action-dialog__buttons">
           <button className="button button--outline" type="button" onClick={onClose}>Batal</button>
-          <button className="button button--primary" type="submit" disabled={sending}>{sending ? "Menyimpan…" : "Simpan harga"}</button>
+          <SubmitButton sending={sending}>Simpan harga</SubmitButton>
         </div>
       </form>
     </FormDialog>

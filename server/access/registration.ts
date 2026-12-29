@@ -10,7 +10,7 @@ import { existingAccountCodeMail, existingAccountMail, registrationCodeMail } fr
 import { describeDuplicate, emailTaken, findAccount, findRecoverable, insertAccount, reopenAccount, usernameTaken } from "./account-store";
 import { hashPassword, normalizeUsername, parseNewCredentials, sha256, verifyPassword, type Credentials } from "./credentials";
 import {
-  discardCodes, issueCode, parseCodeAnswer, readToken, redeemCode, wrongCode, type CodeAnswer, type IssuedCode,
+  deliverCode, discardCodes, issueCode, parseCodeAnswer, readToken, redeemCode, wrongCode, type CodeAnswer, type IssuedCode,
 } from "./email-codes";
 import { beginSession } from "./sessions";
 
@@ -41,23 +41,14 @@ async function writeMail(pool: Pool, email: string, code: string) {
   return await findAccount(pool, email) ? existingAccountMail() : registrationCodeMail(code);
 }
 
-async function deliverCode(pool: Pool, sendMail: SendMail, email: string, { token, code }: IssuedCode) {
-  const mail = await writeMail(pool, email, code);
-  try {
-    await sendMail({ to: email, ...mail });
-  } catch (error) {
-    console.error("PorsiPas email:", error);
-    // An undelivered code must not make the visitor wait before trying again.
-    await pool.query("DELETE FROM email_codes WHERE token_hash = $1", [sha256(token)]);
-    return { status: 502, message: "Kode belum bisa dikirim ke email itu. Periksa alamatnya atau coba lagi nanti." };
-  }
-  return { status: 202, token };
+async function sendCode(pool: Pool, sendMail: SendMail, email: string, { token, code }: IssuedCode) {
+  return deliverCode(pool, sendMail, token, { to: email, ...await writeMail(pool, email, code) });
 }
 
 async function startRegistration(pool: Pool, sendMail: SendMail, { email, username, password }: Registration) {
   const passwordHash = await hashPassword(password);
   const issued = await withTransaction(pool, (client) => holdAccount(client, { email, username, passwordHash }));
-  return "code" in issued ? deliverCode(pool, sendMail, email, issued) : issued;
+  return "code" in issued ? sendCode(pool, sendMail, email, issued) : issued;
 }
 
 async function resendCode(pool: Pool, sendMail: SendMail, token: string) {
@@ -67,10 +58,13 @@ async function resendCode(pool: Pool, sendMail: SendMail, token: string) {
   );
   if (!pending) return { status: 404, message: "Pendaftaran ini sudah tidak berlaku. Isi formulir pendaftaran lagi." };
   const issued = await withTransaction(pool, (client) => holdAccount(client, pending));
-  return "code" in issued ? deliverCode(pool, sendMail, pending.email, issued) : issued;
+  return "code" in issued ? sendCode(pool, sendMail, pending.email, issued) : issued;
 }
 
-/** Finds a registration that a code can still finish. The password decides, because one address can be submitted by several people. */
+/**
+ * The password decides, because one address can be submitted by several people. Whoever registered an address gets the same answer
+ * for every address, also when it belongs to a disabled account or the superadmin, whose mail then explains it.
+ */
 export async function findUnverified(pool: Pool, name: string, password: string) {
   const { rows } = await pool.query<PendingAccount>(
     `SELECT c.email, p.username, p.password_hash AS "passwordHash"
@@ -78,9 +72,7 @@ export async function findUnverified(pool: Pool, name: string, password: string)
      WHERE c.email = $1 OR p.username = $1 ORDER BY c.created_at DESC LIMIT 3`, [name],
   );
   for (const pending of rows) {
-    if (!await verifyPassword(password, pending.passwordHash)) continue;
-    const { email } = pending;
-    return !await findAccount(pool, email) || await findRecoverable(pool, email) ? pending : undefined;
+    if (await verifyPassword(password, pending.passwordHash)) return pending;
   }
 }
 
@@ -92,7 +84,7 @@ export async function resumeRegistration(pool: Pool, sendMail: SendMail, pending
     return { status, message: `Akun ini belum diverifikasi. ${message}`, retryAfter };
   }
   const { email } = pending;
-  return { ...await deliverCode(pool, sendMail, email, issued), email };
+  return { ...await sendCode(pool, sendMail, email, issued), email };
 }
 
 async function openAccount(client: PoolClient, answer: CodeAnswer, visitor: string) {
@@ -117,9 +109,7 @@ async function completeRegistration(pool: Pool, answer: CodeAnswer, visitor: str
   try {
     return await withTransaction(pool, (client) => openAccount(client, answer, visitor));
   } catch (error) {
-    const duplicate = describeDuplicate(error);
-    if (duplicate) return duplicate;
-    throw error;
+    return describeDuplicate(error);
   }
 }
 

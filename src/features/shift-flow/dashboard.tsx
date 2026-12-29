@@ -1,11 +1,11 @@
 import { Link } from "react-router-dom";
-import type { ProductionDashboard, ProductionProduct } from "../../../shared/shifts";
+import type { ProductionDashboard, ShiftProduct } from "../../../shared/shifts";
 import { shiftStatus } from "./shift-status";
 import { DashboardHeading } from "../../components/dashboard-heading";
 import { ProductCard } from "../../components/product-card";
 import { formatDate, formatNumber } from "../../lib/format";
 
-function ProductionProductCard({ item }: { item: ProductionProduct }) {
+function ProductionProductCard({ item }: { item: ShiftProduct }) {
   const { product, producedUnits, latestStock } = item;
   return (
     <ProductCard product={product} heading="h3">
@@ -27,7 +27,7 @@ export function Dashboard({ data: dashboard }: { data: ProductionDashboard }) {
     <>
       <DashboardHeading title="Produksi hari ini" description={formatDate(businessDate)} nextAction={nextAction}
         products={products.map(({ product }) => product)} />
-      <dl className="production-summary" aria-label="Ringkasan produksi">
+      <dl className="production-summary">
         <div><dt>Produksi aktual</dt><dd>{formatNumber(totalProducedUnits)} roti</dd></div>
         <div><dt>Operasional</dt><dd>{label}</dd></div>
         <div><dt>Olahan menunggu hasil</dt><dd>{formatNumber(pendingBatches)}</dd></div>

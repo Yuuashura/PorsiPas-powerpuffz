@@ -1,9 +1,8 @@
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { USERNAME_MAX_LENGTH } from "../../../shared/accounts";
-import { emailProblem, usernameProblem } from "../../../shared/field-rules";
-import { TextField } from "../../components/form-field";
+import { SubmitButton } from "../../components/submit-button";
 import { useJsonAction } from "../../lib/use-json-action";
 import { AccessLayout } from "./access-layout";
+import { EmailField, UsernameField } from "./account-fields";
 import { newCodeRequest, readCodeRequest } from "./code-request";
 import { PasswordField } from "./password-field";
 import { RegistrationCodeForm } from "./registration-code-form";
@@ -22,12 +21,11 @@ export function RegistrationPage() {
         const issued = await send<{ token: string }>("/api/registration", fields);
         if (issued) navigate(codePath, { state: newCodeRequest(issued.token, String(fields.email).trim()) });
       }}>
-        <TextField label="Email" name="email" type="email" required rule={emailProblem} maxLength={254} autoComplete="email" />
-        <TextField label="Username" name="username" required rule={usernameProblem} refusal={refusalOf("username")} maxLength={USERNAME_MAX_LENGTH}
-          autoComplete="username" autoCapitalize="none" spellCheck={false}
+        <EmailField />
+        <UsernameField refusal={refusalOf("username")}
           hint="Bisa dipakai untuk masuk dan menjadi nama awal toko. Nama toko bisa diganti nanti di Pengaturan." />
         <PasswordField label="Kata sandi" isNew />
-        <button className="button button--primary" type="submit" disabled={sending}>{sending ? "Mengirim kode…" : "Kirim kode ke email"}</button>
+        <SubmitButton sending={sending} busyLabel="Mengirim kode…">Kirim kode ke email</SubmitButton>
       </form>
     </AccessLayout>
   );

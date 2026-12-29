@@ -1,9 +1,9 @@
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { emailProblem } from "../../../shared/field-rules";
 import { useToast } from "../../components/action-toast";
-import { TextField } from "../../components/form-field";
+import { SubmitButton } from "../../components/submit-button";
 import { useJsonAction } from "../../lib/use-json-action";
 import { AccessLayout } from "./access-layout";
+import { EmailField } from "./account-fields";
 import { CodeForm } from "./code-form";
 import { newCodeRequest, readCodeRequest } from "./code-request";
 import { PasswordField } from "./password-field";
@@ -22,8 +22,8 @@ export function ForgotPasswordPage() {
         const issued = await send<{ token: string }>("/api/password-reset", { email });
         if (issued) navigate(codePath, { state: newCodeRequest(issued.token, email) });
       }}>
-        <TextField label="Email" name="email" type="email" required rule={emailProblem} maxLength={254} autoComplete="email" />
-        <button className="button button--primary" type="submit" disabled={sending}>{sending ? "Mengirim kode…" : "Kirim kode ke email"}</button>
+        <EmailField />
+        <SubmitButton sending={sending} busyLabel="Mengirim kode…">Kirim kode ke email</SubmitButton>
       </form>
     </AccessLayout>
   );

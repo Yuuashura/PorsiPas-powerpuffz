@@ -25,7 +25,7 @@ export function mountInventoryRoutes(api: Router, pool: Pool) {
   api.get("/inventory/movements", async (request, response) => {
     const { kind = null } = request.query;
     if (kind !== null && !movementKinds.some((known) => known.kind === kind)) return refuse(response, "Pilih jenis mutasi yang tersedia.");
-    return sendPage<StockMovement>(request, response, pool, movementsQuery, [workspaceId(response), kind]);
+    return sendPage<StockMovement>(request, response, pool, { text: movementsQuery, values: [workspaceId(response), kind] });
   });
 
   api.get("/inventory/materials", async (_request, response) => {

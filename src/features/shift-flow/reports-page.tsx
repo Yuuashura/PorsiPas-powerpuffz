@@ -1,9 +1,10 @@
 import { useSearchParams } from "react-router-dom";
-import type { ProductionReport, ReportProduct } from "../../../shared/shifts";
+import type { ProductionReport, ReportProduct, ReportShift } from "../../../shared/shifts";
 import { PageHeading } from "../../components/page-heading";
 import { ReportState } from "../../components/page-state";
 import { useApiData } from "../../lib/api";
-import { formatDate, formatDryingResult, formatNumber } from "../../lib/format";
+import { formatDate, formatNumber } from "../../lib/format";
+import { formatDryingResult } from "./drying-result";
 
 function BreadTable({ products }: { products: ReportProduct[] }) {
   if (!products.length) return <p className="muted">Belum ada hasil produksi atau hitungan stok.</p>;
@@ -22,7 +23,13 @@ function BreadTable({ products }: { products: ReportProduct[] }) {
   );
 }
 
-function DayDetails({ day }: { day: NonNullable<ProductionReport["day"]> }) {
+function describeEnding({ ending, endedAt }: ReportShift) {
+  if (ending === "closing") return "Tutup hari";
+  return endedAt ? "Serah terima selesai" : "Sedang berjalan";
+}
+
+function DayDetails({ day }: { day: ProductionReport["day"] }) {
+  if (!day) return <p className="state-panel">Belum ada catatan untuk tanggal ini.</p>;
   return (
     <div className="operation-flow">
       <section className="panel">
@@ -31,7 +38,7 @@ function DayDetails({ day }: { day: NonNullable<ProductionReport["day"]> }) {
       </section>
       {day.shifts.map((shift) => <section className="panel" key={shift.shiftNumber}>
         <h2>Shift {shift.shiftNumber}</h2>
-        <p className="muted">{shift.ending === "closing" ? "Closing" : shift.endedAt ? "Serah terima selesai" : "Sedang berjalan"}</p>
+        <p className="muted">{describeEnding(shift)}</p>
         <BreadTable products={shift.products} />
       </section>)}
       {day.legacyProducts.length > 0 && <section className="panel">
@@ -63,28 +70,28 @@ function DayDetails({ day }: { day: NonNullable<ProductionReport["day"]> }) {
   );
 }
 
-function ReportForDate({ selectedDate, onSelectDate }: { selectedDate: string; onSelectDate: (date: string) => void }) {
-  const query = selectedDate ? `?date=${encodeURIComponent(selectedDate)}` : "";
-  const { data: report, error, reload } = useApiData<ProductionReport>(`/api/reports${query}`);
+function ReportDate({ dates, value, change }: { dates: string[]; value: string; change: (date: string) => void }) {
   return (
-    <>
-      <PageHeading title="Laporan produksi" description="Hasil pembuatan roti, hitungan shift, pemakaian bahan, dan hasil olahan."
-        actions={!!report?.dates.length && <label className="stacked-field">
-          Tanggal laporan
-          <select value={report.day?.businessDate ?? ""} onChange={(event) => onSelectDate(event.target.value)}>
-            {!report.day && <option value="">Pilih tanggal</option>}
-            {report.dates.map((date) => <option key={date} value={date}>{formatDate(date)}</option>)}
-          </select>
-        </label>} />
-      {error || !report ? <ReportState error={error} retry={reload} dated={selectedDate !== ""} /> : report.day
-        ? <DayDetails day={report.day} /> : <p className="state-panel">Belum ada catatan untuk tanggal ini.</p>}
-    </>
+    <label className="stacked-field">
+      Tanggal laporan
+      <select value={value} onChange={(event) => change(event.target.value)}>
+        {!dates.includes(value) && <option value={value}>Pilih tanggal</option>}
+        {dates.map((date) => <option key={date} value={date}>{formatDate(date)}</option>)}
+      </select>
+    </label>
   );
 }
 
 export function ReportsPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
-  const selectedDate = searchParams.get("date") ?? "";
-  return <ReportForDate key={selectedDate} selectedDate={selectedDate}
-    onSelectDate={(date) => setSearchParams({ date })} />;
+  const [search, setSearch] = useSearchParams();
+  const date = search.get("date");
+  const { data: report, error, loading, reload } = useApiData<ProductionReport>(date ? `/api/reports?date=${encodeURIComponent(date)}` : "/api/reports");
+  return (
+    <>
+      <PageHeading title="Laporan produksi" description="Hasil pembuatan roti, hitungan shift, pemakaian bahan, dan hasil olahan."
+        actions={!!report?.dates.length && <ReportDate dates={report.dates} value={date ?? report.dates[0]}
+          change={(chosen) => setSearch({ date: chosen })} />} />
+      {error || loading || !report ? <ReportState error={error} retry={reload} dated={date !== null} /> : <DayDetails day={report.day} />}
+    </>
+  );
 }

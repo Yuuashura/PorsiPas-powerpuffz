@@ -10,7 +10,7 @@ import { InventoryPage } from "../inventory/inventory-page";
 import { MaterialCreatePage } from "../inventory/material-setup";
 import { ProfilePage } from "../workspace/profile-page";
 import { subpageTitle } from "../workspace/subpage-title";
-import { useApiData } from "../../lib/api";
+import { useDashboard } from "../workspace/use-dashboard";
 import { CatalogPage } from "./catalog/catalog-page";
 import { ProductPage } from "./catalog/product-page";
 import { ClosingPage } from "./closing/closing-page";
@@ -22,6 +22,7 @@ import { MorningPage } from "./operations/morning-page";
 import { SalesPage } from "./operations/sales-page";
 import type { PlanChoices } from "./planning/plan-draft";
 import { PlanningPage } from "./planning/planning-page";
+import { planningGuide } from "./planning-guide";
 import { ProductionPage } from "./production/production-page";
 import { ReportsPage } from "./reports/reports-page";
 import { ProcessedStockPage } from "./processed-stock-page";
@@ -55,7 +56,7 @@ function PlanningNavigation({ workspace, dashboard, sidebarOpen, onLogout }: {
 export function PlanningWorkspace({ workspace, onSessionChange, onLogout }: {
   workspace: Workspace; onSessionChange: () => void; onLogout: () => void;
 }) {
-  const { data: dashboard, error, reload } = useApiData<DashboardData>("/api/dashboard");
+  const { data: dashboard, error, reload } = useDashboard<DashboardData>();
   const [pendingPlan, setPendingPlan] = useState<PlanChoices | null>(null);
   const { pathname } = useLocation();
 
@@ -73,20 +74,20 @@ export function PlanningWorkspace({ workspace, onSessionChange, onLogout }: {
         <Route path="/pengaturan" element={<ProfilePage workspace={workspace} onLogout={onLogout}
           onChanged={() => { reload(); onSessionChange(); }} />} />
         <Route path="/persediaan" element={<InventoryPage timezone={workspace.timezone} planning />} />
-        <Route path="/persediaan/tambah" element={<MaterialCreatePage onSaved={reload} planning />} />
+        <Route path="/persediaan/tambah" element={<MaterialCreatePage planning />} />
         <Route path="/produk" element={<CatalogPage />} />
-        <Route path="/produk/tambah" element={<ProductPage onSaved={reload} />} />
-        <Route path="/produk/:code" element={<ProductPage onSaved={reload} />} />
-        <Route path="/stok-pagi" element={<MorningPage onSaved={reload} />} />
-        <Route path="/perkiraan" element={<ForecastPage onSaved={reload} />} />
-        <Route path="/rencana-produksi" element={<PlanningPage onSaved={reload} pending={pendingPlan}
+        <Route path="/produk/tambah" element={<ProductPage />} />
+        <Route path="/produk/:code" element={<ProductPage />} />
+        <Route path="/stok-pagi" element={<MorningPage />} />
+        <Route path="/perkiraan" element={<ForecastPage />} />
+        <Route path="/rencana-produksi" element={<PlanningPage pending={pendingPlan}
           onInventoryVisit={setPendingPlan} clearPending={() => setPendingPlan(null)} />} />
-        <Route path="/produksi" element={<ProductionPage onSaved={reload} />} />
-        <Route path="/penjualan" element={<SalesPage onSaved={reload} timezone={workspace.timezone} />} />
-        <Route path="/tutup-hari" element={<ClosingPage onSaved={reload} />} />
-        <Route path="/roti-kering" element={<ProcessedStockPage onSaved={reload} />} />
+        <Route path="/produksi" element={<ProductionPage />} />
+        <Route path="/penjualan" element={<SalesPage timezone={workspace.timezone} />} />
+        <Route path="/tutup-hari" element={<ClosingPage />} />
+        <Route path="/roti-kering" element={<ProcessedStockPage />} />
         <Route path="/laporan" element={<ReportsPage />} />
-        <Route path="/panduan" element={<GuidePage mode={workspace.operationMode} />} />
+        <Route path="/panduan" element={<GuidePage guide={planningGuide} />} />
         <Route path="*" element={<PageNotFound />} />
       </Routes>
     </WorkspaceShell>

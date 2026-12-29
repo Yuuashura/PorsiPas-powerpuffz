@@ -1,1 +1,0 @@
-Shift UI passed: 15 counted, 5 processed, 10 carried over, 4 more processed at closing, 2 batches, 300 g dough used. 320/360/390 no overflow.
