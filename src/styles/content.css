@@ -106,7 +106,7 @@
   padding: 20px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: white;
+  background: var(--surface);
 }
 
 .state-panel > * + * {
@@ -185,31 +185,8 @@
 }
 
 .stock-badge--empty {
-  color: #754318;
-  background: #fff0da;
-}
-
-.two-column-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-
-@container page (width >= 832px) {
-  .two-column-layout {
-    grid-template-columns: minmax(0, 1.6fr) minmax(285px, 1fr);
-  }
-
-  .product-setup-layout {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.two-column-layout .panel > p {
-  margin: 10px 0 0;
-  font-size: 14px;
-  overflow-wrap: anywhere;
+  color: var(--amber);
+  background: var(--amber-bg);
 }
 
 .operation-editor {
@@ -329,6 +306,29 @@
 .stock-history li > span {
   color: var(--blue-dark);
   font-weight: 650;
+}
+
+.two-column-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+@container page (width >= 832px) {
+  .two-column-layout {
+    grid-template-columns: minmax(0, 1.6fr) minmax(285px, 1fr);
+  }
+
+  .product-setup-layout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.two-column-layout .panel > p {
+  margin: 10px 0 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
 }
 
 @media (width <= 780px) {

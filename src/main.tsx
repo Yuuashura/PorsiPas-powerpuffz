@@ -7,7 +7,13 @@ import "@fontsource-variable/bricolage-grotesque/wght.css";
 import { App } from "./app";
 import { ToastProvider } from "./components/action-toast";
 import { PageErrorBoundary } from "./components/page-error-boundary";
-import "./styles.css";
+// The order matters: a later file wins. The planning colours and the motion go over everything before them.
+import "./styles/tailwind.css";
+import "./styles/base.css";
+import "./styles/shell.css";
+import "./styles/content.css";
+import "./styles/controls.css";
+import "./styles/products.css";
 import "./planning-theme.css";
 import "./motion.css";
 
