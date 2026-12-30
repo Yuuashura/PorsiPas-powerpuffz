@@ -90,7 +90,7 @@ function SearchDropdown({ id, label, emptyLabel, placeholder, value, choices, on
 /** A dropdown with a search field, for lists that are too long to scroll. */
 export function SearchSelect({ label, ...dropdown }: Dropdown & { label: string }) {
   const id = useId();
-  return <div className="search-select-row"><label htmlFor={id}>{label}</label><SearchDropdown {...dropdown} id={id} label={label} /></div>;
+  return <div className="inline-field"><label htmlFor={id}>{label}</label><SearchDropdown {...dropdown} id={id} label={label} /></div>;
 }
 
 const requireChoice = (value: string) => value ? "" : "Pilih salah satu.";

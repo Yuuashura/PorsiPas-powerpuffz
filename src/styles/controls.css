@@ -146,6 +146,14 @@
   text-transform: uppercase;
 }
 
+/* A label and its control on one line, for a choice above a page. */
+.inline-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
 .check-field {
   display: flex;
   align-items: start;

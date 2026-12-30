@@ -1,10 +1,3 @@
-.search-select-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
 .search-select {
   min-width: 0;
   max-width: 100%;

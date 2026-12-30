@@ -92,14 +92,7 @@
     display: none;
   }
 
-  .forecast-selector {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  :is(.forecast-selector, .allocation-target) select {
+  :is(.inline-field, .allocation-target) select {
     min-height: 44px;
     padding: 8px;
     border: 1px solid var(--line);
@@ -173,13 +166,6 @@
     margin-block: 4px;
   }
 
-  .plan-acknowledge {
-    display: flex;
-    align-items: start;
-    gap: 10px;
-  }
-
-  .plan-acknowledge input,
   .batch-option input {
     accent-color: var(--ink);
     width: 17px;

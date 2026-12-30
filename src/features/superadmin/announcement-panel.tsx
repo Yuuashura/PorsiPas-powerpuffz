@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { announcementProblem } from "../../../shared/field-rules";
+import { dayAfter } from "../../../shared/operations";
 import { announcementDaysProblem, announcementStatus, MAX_ANNOUNCEMENT_LENGTH, todayInWesternIndonesia, type Announcement } from "../../../shared/site";
 import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
@@ -15,7 +16,7 @@ function AnnouncementForm({ onSent }: { onSent: () => void }) {
   const showToast = useToast();
   const today = todayInWesternIndonesia();
   // The day is already over in the east when an admin writes late at night, so a message runs until tomorrow unless told otherwise.
-  const tomorrow = new Date(Date.parse(today) + 86_400_000).toISOString().slice(0, 10);
+  const tomorrow = dayAfter(today);
   const [firstDay, setFirstDay] = useState(today);
   return (
     <form className="operation-editor" onSubmit={async (event) => {

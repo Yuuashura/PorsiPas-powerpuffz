@@ -54,7 +54,7 @@ function ShortageAcknowledgement({ checked, disabled, change }: {
   const { control, problem, recheck, refuse } = useFieldProblem<HTMLInputElement>();
   return (
     <div className="notice forecast-notice">
-      <label className="plan-acknowledge">
+      <label className="check-field">
         <input ref={control} type="checkbox" required checked={checked} disabled={disabled} onInvalid={refuse}
           aria-invalid={problem ? true : undefined} aria-describedby={problem ? problemId : undefined}
           onChange={(event) => { change(event.target.checked); recheck(); }} />

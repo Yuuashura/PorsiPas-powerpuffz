@@ -1,10 +1,11 @@
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import type { ProductionDashboard } from "../../../shared/shifts";
 import type { Workspace } from "../../../shared/workspace";
 import { OutdatedNotice, PageNotFound, PageState } from "../../components/page-state";
 import { WorkspaceAvatar } from "../../components/workspace-avatar";
 import { WorkspaceShell } from "../../components/workspace-shell";
+import { lazyGuide } from "../guide/lazy-guide";
 import { InventoryPage } from "../inventory/inventory-page";
 import { MaterialCreatePage } from "../inventory/material-setup";
 import { ProfilePage } from "../workspace/profile-page";
@@ -19,11 +20,7 @@ import { ReportsPage } from "./reports-page";
 import { getShiftPageTitle, ShiftNavigation } from "./shift-navigation";
 import "./shift-flow.css";
 
-// The guide is long, so it is only downloaded by someone who opens it.
-const Guide = lazy(async () => {
-  const [{ GuidePage }, { shiftGuide }] = await Promise.all([import("../guide/guide-page"), import("./guide/shift-guide")]);
-  return { default: () => <GuidePage guide={shiftGuide} /> };
-});
+const Guide = lazyGuide(async () => (await import("./guide/shift-guide")).shiftGuide);
 
 export function ShiftWorkspace({ workspace, onSessionChange, onLogout }: {
   workspace: Workspace; onSessionChange: () => void; onLogout: () => void;
