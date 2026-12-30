@@ -85,21 +85,12 @@
 }
 
 .activity-date-filter label {
-  display: grid;
-  gap: 3px;
   color: var(--muted);
-  font-size: .78rem;
-  font-weight: 650;
+  font-size: .875rem;
 }
 
 .activity-date-filter input {
-  min-height: 40px;
-  padding: 6px 9px;
-  border: 1px solid var(--field-line);
-  border-radius: 8px;
   background: var(--surface);
-  color: var(--ink);
-  font: inherit;
 }
 
 .activity-date-filter__separator {
@@ -111,7 +102,7 @@
 @container page (width < 560px) {
   .activity-date-filter { align-items: stretch; }
   .activity-date-filter__separator { display: none; }
-  .activity-date-filter label { flex: 1 1 9rem; }
+  .activity-date-filter .stacked-field { flex: 1 1 10rem; }
 }
 
 .activity-history ol {
