@@ -8,10 +8,13 @@ import { PageErrorBoundary } from "./page-error-boundary";
 
 const guidePath = "/panduan";
 
-/** Opens beside the work in a new tab, because leaving a page drops what was typed there. */
-function GuideLink({ isOpen }: { isOpen: boolean }) {
+/** Opens beside the work in a new tab, because leaving a page drops what was typed there. The guide has an anchor for every page. */
+function GuideLink({ pathname }: { pathname: string }) {
+  const isOpen = pathname === guidePath;
+  const topic = pathname.split("/")[1] || "dasbor";
   return (
-    <Link className="button button--outline" to={guidePath} target={isOpen ? undefined : "_blank"} aria-current={isOpen ? "page" : undefined}>
+    <Link className="button button--outline" to={isOpen ? guidePath : `${guidePath}#${topic}`} target={isOpen ? undefined : "_blank"}
+      aria-current={isOpen ? "page" : undefined}>
       Panduan{!isOpen && <span className="sr-only"> (tab baru)</span>}
     </Link>
   );
@@ -48,7 +51,7 @@ export function WorkspaceShell({ title, theme, businessDate, renderNavigation, t
             <div className="topbar__meta">
               {businessDate && <time dateTime={businessDate}>{formatDate(businessDate)}</time>}
               <NotificationButton />
-              <GuideLink isOpen={pathname === guidePath} />
+              <GuideLink pathname={pathname} />
               {topbarActions}
             </div>
           </header>

@@ -1,11 +1,10 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import type { DashboardData } from "../../../shared/contracts";
 import type { Workspace } from "../../../shared/workspace";
 import { PageNotFound, PageState } from "../../components/page-state";
 import { WorkspaceSidebar } from "../../components/workspace-sidebar";
 import { WorkspaceShell } from "../../components/workspace-shell";
-import { GuidePage } from "../guide/guide-page";
 import { InventoryPage } from "../inventory/inventory-page";
 import { MaterialCreatePage } from "../inventory/material-setup";
 import { ProfilePage } from "../workspace/profile-page";
@@ -22,11 +21,16 @@ import { MorningPage } from "./operations/morning-page";
 import { SalesPage } from "./operations/sales-page";
 import type { PlanChoices } from "./planning/plan-draft";
 import { PlanningPage } from "./planning/planning-page";
-import { planningGuide } from "./planning-guide";
 import { ProductionPage } from "./production/production-page";
 import { ReportsPage } from "./reports/reports-page";
 import { ProcessedStockPage } from "./processed-stock-page";
 import "./planning-flow.css";
+
+// The guide is long, so it is only downloaded by someone who opens it.
+const Guide = lazy(async () => {
+  const [{ GuidePage }, { planningGuide }] = await Promise.all([import("../guide/guide-page"), import("./guide/planning-guide")]);
+  return { default: () => <GuidePage guide={planningGuide} /> };
+});
 
 const menuSections = [
   { label: "Setup toko", links: [
@@ -88,7 +92,7 @@ export function PlanningWorkspace({ workspace, onSessionChange, onLogout }: {
         <Route path="/tutup-hari" element={<ClosingPage />} />
         <Route path="/roti-kering" element={<ProcessedStockPage />} />
         <Route path="/laporan" element={<ReportsPage />} />
-        <Route path="/panduan" element={<GuidePage guide={planningGuide} />} />
+        <Route path="/panduan" element={<Suspense fallback={<PageState error="" retry={reload} />}><Guide /></Suspense>} />
         <Route path="*" element={<PageNotFound />} />
       </Routes>
     </WorkspaceShell>

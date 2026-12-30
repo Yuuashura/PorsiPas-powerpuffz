@@ -4,11 +4,15 @@
   align-items: start;
 }
 
+.guide-index nav {
+  margin-top: 12px;
+}
+
 .guide-index ul {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
   gap: 2px 14px;
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
@@ -33,12 +37,12 @@
 }
 
 .guide-section h3 {
+  margin-top: 20px;
   font-size: 1rem;
   font-weight: 700;
 }
 
-.guide-section p,
-.guide-steps {
+.guide-section :is(p, .guide-steps, .guide-notes) {
   max-width: 72ch;
 }
 
@@ -70,15 +74,61 @@
   padding: 12px 10px 16px;
 }
 
+.guide-entry h3 {
+  margin-top: 8px;
+}
+
 .guide-entry .button {
   justify-self: start;
 }
 
-.guide-steps {
+.guide-steps,
+.guide-notes {
   display: grid;
   gap: 8px;
   padding-inline-start: 1.5em;
+}
+
+.guide-steps {
   list-style: decimal;
+}
+
+.guide-notes {
+  list-style: disc;
+}
+
+/* The list measures its own part of the page, because the index takes a column on a wide screen. */
+.guide-definitions {
+  container: definitions / inline-size;
+}
+
+.guide-definitions > div {
+  display: grid;
+  gap: 2px 20px;
+  padding: 10px 0;
+  border-top: 1px solid color-mix(in srgb, var(--line) 30%, transparent);
+  overflow-wrap: anywhere;
+}
+
+.guide-definitions dt {
+  font-weight: 650;
+}
+
+.guide-definitions dt small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.guide-definitions dd {
+  margin: 0;
+  max-width: 62ch;
+}
+
+@container definitions (width >= 560px) {
+  .guide-definitions > div {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 5fr);
+  }
 }
 
 @media (width > 1050px) {
