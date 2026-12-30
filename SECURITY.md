@@ -20,6 +20,7 @@ Tulis langkah untuk mengulanginya, akibatnya, dan commit yang diuji. Pakai data 
 | Kata sandi | Disimpan sebagai hash scrypt dengan salt acak untuk setiap akun |
 | Sesi | Token acak 256 bit. Database hanya menyimpan hash-nya. Cookie bersifat `HttpOnly`, `SameSite=Strict`, dan khusus HTTPS di belakang proxy tepercaya. Berlaku 7 hari |
 | Ganti kata sandi | Mengakhiri sesi lain. Login yang sedang berjalan dengan kata sandi lama ikut ditolak |
+| Ganti email | Meminta kode dari email sekarang, lalu kode dari email baru. Email lama diberi tahu setelah alamatnya berganti |
 | Data toko | Setiap kueri dibatasi `bakery_id` dari sesi, bukan dari isian pengguna. Superadmin tidak punya akses ke data operasional |
 | SQL | Semua nilai dikirim sebagai parameter |
 | Kode email | Enam angka, berlaku 10 menit, sekali kirim per menit dan lima per jam. Tiga puluh kode salah dalam sehari memblokir alamat itu dua jam |

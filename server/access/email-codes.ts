@@ -10,7 +10,7 @@ import { sha256 } from "./credentials";
 
 const maxCodesPerHour = 5;
 
-type CodePurpose = "registration" | "password-reset" | "email-change";
+type CodePurpose = "registration" | "password-reset" | "current-email" | "email-change";
 export type IssuedCode = { token: string; code: string };
 export type CodeAnswer = { token: string; code: string };
 

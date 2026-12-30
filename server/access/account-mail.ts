@@ -27,6 +27,15 @@ export function passwordCodeMail(code: string): MailText {
   };
 }
 
+/** Sent to the current address before anyone may choose another one. */
+export function currentEmailCodeMail(code: string): MailText {
+  return {
+    subject: `${code} adalah kode konfirmasi ganti email PorsiPas`,
+    text: `Ada permintaan mengganti email akun PorsiPas kamu. Masukkan kode ${code} di PorsiPas untuk melanjutkan.\nKode berlaku ${EMAIL_CODE_MINUTES} menit.\n\n`
+      + "Jika bukan kamu yang memintanya, jangan berikan kode ini kepada siapa pun dan segera ganti kata sandimu.",
+  };
+}
+
 export function emailChangeCodeMail(code: string): MailText {
   return {
     subject: `${code} adalah kode ganti email PorsiPas`,
@@ -47,6 +56,6 @@ export function existingAccountMail(): MailText {
   return {
     subject: "Email ini sudah terdaftar di PorsiPas",
     text: "Ada yang mencoba memakai email ini untuk akun PorsiPas lain, padahal akunnya sudah ada.\n"
-      + "Jika itu kamu, masuk seperti biasa atau pilih Lupa kata sandi di halaman Masuk.\n\nAbaikan email ini jika bukan kamu.",
+      + "Jika itu kamu, masuk seperti biasa atau pilih Buat kata sandi baru di halaman Masuk.\n\nAbaikan email ini jika bukan kamu.",
   };
 }

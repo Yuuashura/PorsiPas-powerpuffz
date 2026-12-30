@@ -66,44 +66,93 @@ test("a login that overlaps a password change does not open the account with the
   }
 }));
 
-test("an email changes after the new address is proven and the old one is told", () => withBakery(async ({ api, base, pool, mailbox }) => {
+/** Enters the code that went to the current address. Its token is the proof the next step asks for. */
+async function proveCurrentEmail(api: Api, mailbox: Mail[]): Promise<string> {
+  const { token } = await (await expectStatus(api, "/account/email/current", 202, {})).json();
+  await expectStatus(api, "/account/email/current/confirm", 200, { token, code: codeIn(mailbox.at(-1)) });
+  return token;
+}
+
+const otherThan = (code: string) => code === "000000" ? "000001" : "000000";
+
+test("an email changes after both addresses are proven and the old one is told", () => withBakery(async ({ api, base, pool, mailbox }) => {
   await usePassword(pool);
   const email = "baru@example.test";
-  await expectStatus(api, "/account/email", 400, { email: "bukan-email", currentPassword });
-  assert.equal((await refusal(await expectStatus(api, "/account/email", 400, { email: oldEmail, currentPassword }))).field, "email");
-  const { token } = await (await expectStatus(api, "/account/email", 202, { email: " BARU@example.test ", currentPassword })).json();
-  assert.equal(mailbox[0].to, email);
+  assert.equal((await refusal(await expectStatus(api, "/account/email", 400, { email }))).field, "proof");
+  const { token: proof, email: askedAt } = await (await expectStatus(api, "/account/email/current", 202, {})).json();
+  assert.deepEqual([mailbox.length, mailbox[0].to, askedAt], [1, oldEmail, oldEmail]);
+  await expectStatus(api, "/account/email/current/confirm", 400, { token: proof, code: otherThan(codeIn(mailbox[0])) });
+  assert.equal((await refusal(await expectStatus(api, "/account/email", 400, { email, proof }))).field, "proof");
+  await expectStatus(api, "/account/email/current/confirm", 200, { token: proof, code: codeIn(mailbox[0]) });
+
+  await expectStatus(api, "/account/email", 400, { email: "bukan-email", proof });
+  assert.equal((await refusal(await expectStatus(api, "/account/email", 400, { email: oldEmail, proof }))).field, "email");
+  const { token } = await (await expectStatus(api, "/account/email", 202, { email: " BARU@example.test ", proof })).json();
+  assert.deepEqual([mailbox.length, mailbox[1].to], [2, email]);
   assert.equal((await api.get<{ email: string }>("/session")).email, oldEmail);
 
-  await expectStatus(api, "/account/email/confirm", 400, { token, code: "000000" === codeIn(mailbox[0]) ? "000001" : "000000" });
-  await expectStatus(api, "/account/email/confirm", 200, { token, code: codeIn(mailbox[0]) });
+  await expectStatus(api, "/account/email/confirm", 400, { token, code: otherThan(codeIn(mailbox[1])) });
+  await expectStatus(api, "/account/email/confirm", 200, { token, code: codeIn(mailbox[1]) });
   assert.equal((await api.get<{ email: string }>("/session")).email, email);
-  assert.deepEqual([mailbox[1].to, codeIn(mailbox[1])], [oldEmail, ""]);
+  assert.deepEqual([mailbox[2].to, codeIn(mailbox[2])], [oldEmail, ""]);
   await expectStatus(apiClient(base, ""), "/session/login", 401, { identifier: oldEmail, password: currentPassword });
   await expectStatus(apiClient(base, ""), "/session/login", 200, { identifier: email, password: currentPassword });
 }));
 
+test("a code for one step does not open the other", () => withBakery(async ({ api, mailbox }) => {
+  const proof = await proveCurrentEmail(api, mailbox);
+  await expectStatus(api, "/account/email/confirm", 400, { token: proof, code: codeIn(mailbox[0]) });
+  const { token } = await (await expectStatus(api, "/account/email", 202, { email: "baru@example.test", proof })).json();
+  await expectStatus(api, "/account/email/current/confirm", 400, { token, code: codeIn(mailbox[1]) });
+  await expectStatus(api, "/account/email", 400, { email: "lain@example.test", proof: token });
+  assert.equal((await api.get<{ email: string }>("/session")).email, oldEmail);
+}));
+
+test("the proof of the current email lasts ten minutes, also when its code is entered again", () => withBakery(async ({ api, pool, mailbox }) => {
+  const proof = await proveCurrentEmail(api, mailbox);
+  await pool.query("UPDATE pending_email_changes SET proven_at = now() - interval '11 minutes'");
+  await expectStatus(api, "/account/email/current/confirm", 200, { token: proof, code: codeIn(mailbox[0]) });
+  assert.equal((await refusal(await expectStatus(api, "/account/email", 400, { email: "baru@example.test", proof }))).field, "proof");
+  assert.equal(mailbox.length, 1);
+}));
+
+test("a changed email ends every other change that was started with the old one", () => withBakery(async ({ api, mailbox }) => {
+  const proof = await proveCurrentEmail(api, mailbox);
+  const first = await (await expectStatus(api, "/account/email", 202, { email: "satu@example.test", proof })).json();
+  const second = await (await expectStatus(api, "/account/email", 202, { email: "dua@example.test", proof })).json();
+  await expectStatus(api, "/account/email/confirm", 200, { token: second.token, code: codeIn(mailbox[2]) });
+  await expectStatus(api, "/account/email/confirm", 400, { token: first.token, code: codeIn(mailbox[1]) });
+  await expectStatus(api, "/account/email/resend", 404, { token: first.token });
+  await expectStatus(api, "/account/email", 400, { email: "tiga@example.test", proof });
+  assert.equal((await api.get<{ email: string }>("/session")).email, "dua@example.test");
+}));
+
 test("a registered email cannot be taken over and its owner gets a notice", () => withBakery(async ({ api, base, pool, mailbox }) => {
-  await usePassword(pool);
   await expectStatus(await signInSuperadmin(pool, base), "/accounts", 201, { name: "Toko Lain", email: "lain@example.test", password: "kata-sandi-lain" });
+  const proof = await proveCurrentEmail(api, mailbox);
   for (const email of ["lain@example.test", "superadmin@example.test"]) {
-    await expectStatus(api, "/account/email", 202, { email, currentPassword });
+    await expectStatus(api, "/account/email", 202, { email, proof });
     assert.deepEqual([mailbox.at(-1)?.to, codeIn(mailbox.at(-1))], [email, ""]);
   }
 }));
 
 test("an email change belongs to the bakery that asked for it and can be sent again", () => withBakery(async ({ api, base, pool, mailbox }) => {
-  await usePassword(pool);
   await expectStatus(await signInSuperadmin(pool, base), "/accounts", 201, { name: "Toko Lain", email: "lain@example.test", password: "kata-sandi-lain" });
   const login = await expectStatus(apiClient(base, ""), "/session/login", 200, { identifier: "lain@example.test", password: "kata-sandi-lain" });
   const other = apiClient(base, login.headers.getSetCookie()[0].split(";")[0]);
-  const { token } = await (await expectStatus(api, "/account/email", 202, { email: "baru@example.test", currentPassword })).json();
-  await expectStatus(other, "/account/email/confirm", 400, { token, code: codeIn(mailbox[0]) });
+  const { token: proof } = await (await expectStatus(api, "/account/email/current", 202, {})).json();
+  await expectStatus(other, "/account/email/current/confirm", 400, { token: proof, code: codeIn(mailbox[0]) });
+  await expectStatus(api, "/account/email/current", 429, {});
+  await expectStatus(api, "/account/email/current/confirm", 200, { token: proof, code: codeIn(mailbox[0]) });
+  await expectStatus(other, "/account/email", 400, { email: "baru@example.test", proof });
+
+  const { token } = await (await expectStatus(api, "/account/email", 202, { email: "baru@example.test", proof })).json();
+  await expectStatus(other, "/account/email/confirm", 400, { token, code: codeIn(mailbox[1]) });
   await expectStatus(other, "/account/email/resend", 404, { token });
   await expectStatus(api, "/account/email/resend", 429, { token });
   await pool.query("UPDATE email_codes SET created_at = created_at - interval '2 minutes'");
   const resent = await (await expectStatus(api, "/account/email/resend", 202, { token })).json();
-  await expectStatus(api, "/account/email/confirm", 200, { token: resent.token, code: codeIn(mailbox[1]) });
+  await expectStatus(api, "/account/email/confirm", 200, { token: resent.token, code: codeIn(mailbox[2]) });
 }));
 
 test("guessing the current password from an open screen is limited", () => withBakery(async ({ api, pool }) => {

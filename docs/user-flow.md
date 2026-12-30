@@ -97,7 +97,7 @@ flowchart LR
 
 - **Daftar** meminta email, username, dan kata sandi. Akun dibuat setelah kodenya benar. Kalau pendaftaran terputus, masuk dengan kata sandi yang sama mengirim kode baru.
 - **Lupa kata sandi** mengeluarkan akun dari semua perangkat.
-- **Profil bakery** mengganti email, username, atau kata sandi dengan meminta kata sandi sekarang. Email baru harus dibuktikan dengan kode.
+- **Profil bakery** mengganti username atau kata sandi dengan meminta kata sandi sekarang. Mengganti email memakai dua kode: kode pertama ke email sekarang, lalu email baru ditulis dan dibuktikan dengan kode kedua.
 - **Riwayat akun** mencatat login, percobaan yang gagal, dan setiap perubahan data toko beserta nilai sebelum dan sesudahnya. Hanya toko itu yang bisa melihatnya.
 - **Superadmin** mendaftarkan toko, mengganti kata sandinya, dan menonaktifkan akun tanpa menghapus data. Superadmin tidak bisa membuka data operasional toko.
 

@@ -14,10 +14,10 @@ export function ResendCode({ url, body, request, onRenewed }: {
   const secondsLeft = useSecondsLeft(Math.max(resendAt, lock?.until ?? 0));
 
   async function resend() {
-    const issued = await send<{ token: string }>(url, body);
+    const issued = await send<{ token: string; email?: string }>(url, body);
     if (!issued) return;
     showToast("success", "Kode baru dikirim. Kode lama tidak bisa dipakai lagi.");
-    onRenewed(newCodeRequest(issued.token, email, lock));
+    onRenewed(newCodeRequest(issued.token, issued.email ?? email, lock));
   }
 
   return (

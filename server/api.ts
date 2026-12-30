@@ -1,6 +1,7 @@
 import express from "express";
 import type { Pool } from "pg";
 import { mountAccountSettings } from "./access/account-settings";
+import { mountEmailChange } from "./access/email-change";
 import { mountAccounts } from "./access/accounts";
 import { mountPasswordReset } from "./access/password-reset";
 import { mountRegistration } from "./access/registration";
@@ -35,7 +36,8 @@ export function createApi(pool: Pool, sendMail: SendMail) {
   api.use(requireSession(pool));
   mountAccounts(api, pool);
   api.use(requireBakery);
-  mountAccountSettings(api, pool, sendMail, signInFailures);
+  mountAccountSettings(api, pool, signInFailures);
+  mountEmailChange(api, pool, sendMail);
   mountActivityLog(api, pool);
   api.use(recordChanges(pool));
   mountBakeryProfile(api, pool);
