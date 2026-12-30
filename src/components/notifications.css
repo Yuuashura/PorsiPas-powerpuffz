@@ -17,7 +17,7 @@
   line-height: 20px;
 }
 
-/* Hangs below the bar the button stands in. The bars of a desktop and a phone are equally tall. */
+/* Hangs below the bar the button stands in. */
 .notification-panel {
   position: fixed;
   inset: 76px var(--gutter) auto auto;
@@ -71,6 +71,6 @@
 
 @media (width <= 780px) {
   .notification-panel {
-    inset-inline-end: 12px;
+    inset: 66px 12px auto auto;
   }
 }

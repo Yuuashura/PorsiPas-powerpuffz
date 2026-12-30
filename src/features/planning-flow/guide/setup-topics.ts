@@ -82,7 +82,7 @@ const catalog: GuideTopic = {
 };
 
 const productForm: GuideTopic = {
-  id: "tambah-produk",
+  id: "produk-tambah",
   label: "Tambah atau ubah produk",
   path: "/produk/tambah",
   purpose: "Mendaftarkan roti yang dipanggang beserta resepnya, atau produk yang dibuat dari sisa roti.",
@@ -103,7 +103,7 @@ const productForm: GuideTopic = {
     { name: "Takaran bahan", rule: "Wajib, minimal 1 g", text: "Berat bahan untuk satu loyang, misalnya 400 g tepung. Untuk 3 loyang, aplikasi menghitung 1.200 g." },
     { name: "Jumlah roti yang sudah ada", rule: `Wajib, 0 sampai ${formatNumber(MAX_RECORDED_UNIT_COUNT)}`, text: "Hanya muncul saat produk dibuat. Isi roti yang sudah ada di toko, atau 0. Rotinya diperiksa lagi di Periksa stok pagi." },
     { name: "Biaya bahan per roti stok awal (Rp, opsional)", rule: `Opsional, 0 sampai ${formatNumber(MAX_COST_IDR)}`, text: "Muncul setelah Jumlah roti yang sudah ada lebih dari 0. Dipakai untuk menghitung biaya jika roti itu dibuang, dan tidak bisa diisi belakangan." },
-    { name: "Satuan stok olahan", rule: "Wajib untuk Olahan", text: "Keping, bungkus, atau porsi. Terkunci setelah ada hasil olahan yang dikonfirmasi." },
+    { name: "Satuan stok olahan", rule: "Wajib untuk Olahan", text: "Keping, bungkus, atau porsi. Terkunci begitu ada roti yang diolah menjadi produk ini, walau hasilnya belum dikonfirmasi." },
   ],
   buttons: [
     { name: "Tambah baris bahan", text: "Menambah satu bahan ke resep. Tombolnya mati jika masih ada baris yang bahannya belum dipilih, atau semua bahan di Persediaan sudah masuk resep." },

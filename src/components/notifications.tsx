@@ -1,16 +1,18 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { Announcement } from "../../shared/site";
-import { useApiData } from "../lib/api";
+import { useApiData, type ApiData } from "../lib/api";
 import { formatDayRange } from "../lib/format";
 import "./notifications.css";
 
 const readKey = "porsipas-pengumuman-dibaca";
 const panelId = "notifikasi";
 const refreshMs = 5 * 60_000;
+/** An announcement ends after some days, so nobody asks for the oldest ids any more. */
+const rememberedIds = 100;
 
-type Notifications = { announcements: Announcement[]; unread: Announcement[]; markRead: (read: Announcement[]) => void };
+type Notifications = { announcements: Announcement[]; unread: Announcement[]; emptyText: string; markRead: (read: Announcement[]) => void };
 
-const NotificationContext = createContext<Notifications>({ announcements: [], unread: [], markRead: () => undefined });
+const NotificationContext = createContext<Notifications>({ announcements: [], unread: [], emptyText: "", markRead: () => undefined });
 
 /** Remembered on this device, so a message that was read does not come back on every page. */
 function loadReadIds(): string[] {
@@ -22,9 +24,16 @@ function loadReadIds(): string[] {
   }
 }
 
+/** Nothing to show can also mean that the server has not answered, for example during the outage an admin has announced. */
+function describeEmpty({ data, error }: Pick<ApiData<Announcement[]>, "data" | "error">) {
+  if (error) return "Pengumuman belum bisa dimuat. PorsiPas mencoba lagi dalam beberapa menit.";
+  return data ? "Belum ada pengumuman dari admin PorsiPas." : "Memuat pengumuman…";
+}
+
 /** Messages from the admin of PorsiPas. The banner, the button and the panel all read them here. */
 export function NotificationProvider({ children }: { children: ReactNode }) {
-  const { data: announcements = [], reload } = useApiData<Announcement[]>("/api/announcements");
+  const { data, error, reload } = useApiData<Announcement[]>("/api/announcements");
+  const announcements = data ?? [];
   const [readIds, setReadIds] = useState(loadReadIds);
 
   // A shop keeps the app open all day, so a message sent at noon has to reach it without a reload.
@@ -34,9 +43,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   }, [reload]);
 
   function markRead(read: Announcement[]) {
-    const known = new Set([...readIds, ...read.map(({ id }) => id)]);
-    // Only what is still shown needs remembering, so the list never grows.
-    const next = announcements.map(({ id }) => id).filter((id) => known.has(id));
+    // The guide opens in a second tab, which may have marked other messages meanwhile, also ones this tab has not loaded yet.
+    const next = [...new Set([...loadReadIds(), ...readIds, ...read.map(({ id }) => id)])].slice(-rememberedIds);
     setReadIds(next);
     try {
       localStorage.setItem(readKey, JSON.stringify(next));
@@ -46,7 +54,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   }
 
   const unread = announcements.filter(({ id }) => !readIds.includes(id));
-  return <NotificationContext value={{ announcements, unread, markRead }}>{children}</NotificationContext>;
+  return <NotificationContext value={{ announcements, unread, emptyText: describeEmpty({ data, error }), markRead }}>{children}</NotificationContext>;
 }
 
 /** Stands in the top bar of a desktop and in the menu bar of a phone. Both open the same panel. */
@@ -66,12 +74,12 @@ export function NotificationButton() {
 
 /** Everything the admin wrote that still counts today. Closing the panel marks it as read. */
 export function NotificationPanel() {
-  const { announcements, unread, markRead } = useContext(NotificationContext);
+  const { announcements, unread, emptyText, markRead } = useContext(NotificationContext);
   return (
     <section className="notification-panel" id={panelId} popover="auto" aria-labelledby={`${panelId}-title`}
       onToggle={(event) => { if (event.newState === "closed" && unread.length) markRead(announcements); }}>
       <h2 id={`${panelId}-title`}>Notifikasi</h2>
-      {announcements.length === 0 && <p className="muted">Belum ada pengumuman dari admin PorsiPas.</p>}
+      {announcements.length === 0 && <p className="muted">{emptyText}</p>}
       <ul>
         {announcements.map((announcement) => (
           <li key={announcement.id}>

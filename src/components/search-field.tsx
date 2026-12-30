@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { useListAddress } from "../lib/use-pages";
+import { useListAddress, useTypedFilter } from "../lib/use-pages";
 import { TextField } from "./form-field";
 
 const searchParameter = "cari";
@@ -10,13 +9,6 @@ export function useSearchText() {
 }
 
 export function SearchField({ label, placeholder }: { label: string; placeholder: string }) {
-  const { search, setFilter } = useListAddress();
-  const [text, setText] = useState(search.get(searchParameter) ?? "");
-  return (
-    <TextField label={label} type="search" placeholder={placeholder} maxLength={254} value={text}
-      onChange={(event) => {
-        setText(event.target.value);
-        setFilter(searchParameter, event.target.value.trim());
-      }} />
-  );
+  const { text, type } = useTypedFilter(searchParameter);
+  return <TextField label={label} type="search" placeholder={placeholder} maxLength={254} value={text} onChange={(event) => type(event.target.value)} />;
 }

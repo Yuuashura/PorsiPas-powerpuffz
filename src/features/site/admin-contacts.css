@@ -1,8 +1,8 @@
 .admin-contacts {
   display: grid;
   gap: 4px;
-  margin: 16px 0 0;
-  padding: 0;
+  margin: 0;
+  padding: 16px 0 0;
   list-style: none;
 }
 

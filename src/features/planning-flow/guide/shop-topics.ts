@@ -130,7 +130,7 @@ const processed: GuideTopic = {
     { name: "Jenis stok keluar", rule: "Pilih satu", text: "Penjualan jika dibeli pelanggan. Pengeluaran lain jika rusak, dibagikan, atau dimakan sendiri." },
     { name: "Jumlah keluar", rule: "Wajib, 1 sampai stok olahan", text: "Jumlah yang keluar pada catatan ini." },
   ],
-  buttons: [{ name: "Tampilkan semua olahan", text: "Muncul jika halaman dibuka dari Tutup hari atau Laporan, yang hanya menampilkan olahan tanggal itu." }],
+  buttons: [{ name: "Tampilkan semua olahan", text: "Muncul jika halaman dibuka dari Tutup hari atau Laporan. Dari Tutup hari hanya tampil olahan tanggal itu, dari Laporan hanya olahan yang kamu pilih." }],
   readings: [
     { name: "Kartu antrean", text: "Tanggal hari kerja saat roti itu dipisahkan untuk diolah, dan daftar rotinya. Roti dengan tujuan yang sama pada satu hari digabung dalam satu kartu." },
     { name: "Hasil dikonfirmasi", text: "Hasilnya sudah masuk stok olahan." },

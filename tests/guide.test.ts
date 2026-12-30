@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { searchGuide } from "../src/features/guide/guide-search";
 import { planningGuide } from "../src/features/planning-flow/guide/planning-guide";
 import { shiftGuide } from "../src/features/shift-flow/guide/shift-guide";
+import { guideAnchor } from "../src/lib/guide-anchor";
 
 // Both modes use the pages in the shared folders, and a few of the fields there belong to one mode only.
 const modes = [
@@ -18,7 +19,7 @@ const read = (file: string) => readFileSync(file, "utf8");
 
 /** The words above a field. A label that depends on the mode names both, and one that names a product or material is left out. */
 function fieldLabels(source: string) {
-  const labels = [...source.matchAll(/<(?:Text|Quantity|Select|SearchSelect|Password|Email|Username|Search)Field\b[^>]*?\blabel=("[^"]+"|\{[^}]+\})/g)];
+  const labels = [...source.matchAll(/<(?:(?:Text|Quantity|Select|SearchSelect|Password|Email|Username|Search|Day)Field|SearchSelect|ListFilter)\b[^>]*?\blabel=("[^"]+"|\{[^}]+\})/g)];
   return labels.flatMap(([, label]) => [...label.matchAll(/"([A-Z][^"]+)"/g)].map(([, text]) => text));
 }
 
@@ -32,7 +33,7 @@ for (const { guide, folder, missing } of modes) {
     const explained = new Set(topics.flatMap(({ path }) => path ?? []));
     assert.deepEqual(routes.filter((path) => !explained.has(path)), []);
     assert.deepEqual([...explained].filter((path) => !routes.includes(path)), []);
-    for (const path of routes) assert.ok(topics.some(({ id }) => id === (path.split("/")[1] || "dasbor")), path);
+    for (const path of routes) assert.ok(topics.some((topic) => topic.path === path && topic.id === guideAnchor(path)), path);
   });
 
   test(`every field of the ${folder} is explained`, () => {

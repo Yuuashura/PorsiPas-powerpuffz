@@ -47,7 +47,7 @@ const materialFields: readonly GuideField[] = [
 
 /** `extraFields` are what this mode asks on top of the name, the code and the opening stock. */
 export const newMaterialTopic = (extraFields: readonly GuideField[] = []): GuideTopic => ({
-  id: "tambah-bahan",
+  id: "persediaan-tambah",
   label: "Tambah bahan baku",
   path: "/persediaan/tambah",
   purpose: "Mendaftarkan bahan yang dipakai toko, satu per satu.",

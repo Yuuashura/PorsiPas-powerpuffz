@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
-import { matchesSearch } from "../lib/search";
+import { markedChoice, matchesSearch } from "../lib/search";
 import { FieldFrame, useFieldProblem } from "./form-field";
 import "./search-select.css";
 
@@ -8,31 +8,29 @@ type Choice = { value: string; label: string; detail: string };
 
 const steps: Record<string, number> = { ArrowDown: 1, ArrowUp: -1 };
 
-/** What was typed, which choices fit it, and which one Enter takes. */
+/** What was typed, which choices fit it, and which one is marked. */
 function useChoiceSearch(id: string, choices: readonly Choice[], value: string) {
   const [query, setQuery] = useState("");
   const [marked, setMarked] = useState(value);
   const found = choices.filter((choice) => matchesSearch(query, choice.label, choice.detail));
-  // A mark that the search has hidden moves to the first result, so Enter always takes something that is on the screen.
-  const position = Math.max(0, found.findIndex((choice) => choice.value === marked));
 
   function mark(choice: string) {
     setMarked(choice);
     document.getElementById(`${id}-${choice}`)?.scrollIntoView({ block: "nearest" });
   }
 
-  return { query, setQuery, found, position, mark };
+  return { query, setQuery, found, marked, mark };
 }
 
-function ChoiceList({ id, label, found, position, value, onChoose }: {
-  id: string; label: string; found: readonly Choice[]; position: number; value: string; onChoose: (choice: string) => void;
+function ChoiceList({ id, label, found, marked, value, onChoose }: {
+  id: string; label: string; found: readonly Choice[]; marked?: Choice; value: string; onChoose: (choice: string) => void;
 }) {
   return (
     <>
       <ul id={`${id}-list`} role="listbox" aria-label={label}>
-        {found.map((choice, index) => (
+        {found.map((choice) => (
           <li key={choice.value} id={`${id}-${choice.value}`} role="option" aria-selected={choice.value === value}
-            data-marked={index === position} onClick={() => onChoose(choice.value)}>
+            data-marked={choice === marked} onClick={() => onChoose(choice.value)}>
             <span>{choice.label}</span><small className="muted">{choice.detail}</small>
           </li>
         ))}
@@ -50,7 +48,10 @@ function SearchDropdown({ id, label, emptyLabel, placeholder, value, choices, on
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const { query, setQuery, found, position, mark } = useChoiceSearch(id, choices, value);
+  const [open, setOpen] = useState(false);
+  // Every recipe line has its own dropdown, so a closed one neither searches nor draws its choices.
+  const { query, setQuery, found, marked, mark } = useChoiceSearch(id, open ? choices : [], value);
+  const current = markedChoice(found, marked);
   const shown = choices.find((choice) => choice.value === value)?.label ?? emptyLabel;
 
   function choose(choice: string) {
@@ -59,9 +60,11 @@ function SearchDropdown({ id, label, emptyLabel, placeholder, value, choices, on
   }
 
   function handleKey(event: KeyboardEvent<HTMLInputElement>) {
+    // The browser closes the panel on Escape and on a press outside, but not when the focus moves on.
+    if (event.key === "Tab") panel.current?.hidePopover();
     if (event.key !== "Enter" && !(event.key in steps)) return;
     event.preventDefault();
-    const target = found[position + (steps[event.key] ?? 0)] as Choice | undefined;
+    const target = markedChoice(found, marked, steps[event.key]);
     if (!target) return;
     if (event.key === "Enter") choose(target.value);
     else mark(target.value);
@@ -71,17 +74,20 @@ function SearchDropdown({ id, label, emptyLabel, placeholder, value, choices, on
     <div className="search-select">
       <button className="search-select__button" type="button" id={id} ref={button} popoverTarget={`${id}-panel`}
         aria-label={`${label}, ${shown}`} aria-describedby={problemId} data-invalid={problemId ? true : undefined}><span>{shown}</span></button>
-      <div className="search-select__panel" id={`${id}-panel`} ref={panel} popover="auto" onToggle={(event) => {
-        setQuery("");
-        if (event.newState !== "open") return;
-        field.current?.focus();
-        mark(value);
-      }}>
+      {/* The list is drawn just before the panel shows, so nobody sees it empty and the chosen one can be scrolled to. */}
+      <div className="search-select__panel" id={`${id}-panel`} ref={panel} popover="auto"
+        onBeforeToggle={(event) => setOpen(event.newState === "open")}
+        onToggle={(event) => {
+          setQuery("");
+          if (event.newState !== "open") return;
+          field.current?.focus();
+          mark(value);
+        }}>
         <input ref={field} type="search" role="combobox" aria-label={placeholder} placeholder={placeholder} autoComplete="off" maxLength={254}
           aria-expanded="true" aria-controls={`${id}-list`} aria-autocomplete="list"
-          aria-activedescendant={found.length ? `${id}-${found[position].value}` : undefined}
+          aria-activedescendant={current && `${id}-${current.value}`}
           value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={handleKey} />
-        <ChoiceList id={id} label={label} found={found} position={position} value={value} onChoose={choose} />
+        {open && <ChoiceList id={id} label={label} found={found} marked={current} value={value} onChoose={choose} />}
       </div>
     </div>
   );
@@ -101,14 +107,16 @@ export function SearchSelectField({ label, hideLabel = false, emptyLabel, ...dro
 }) {
   const id = useId();
   const button = useRef<HTMLButtonElement>(null);
-  const { control, problem, refuse, review } = useFieldProblem<HTMLInputElement>(requireChoice, dropdown.value);
+  // Another screen may have removed the chosen one. The button then says that nothing is chosen, so the field does too.
+  const value = dropdown.choices.some((choice) => choice.value === dropdown.value) ? dropdown.value : "";
+  const { control, problem, refuse, review } = useFieldProblem<HTMLInputElement>(requireChoice, value);
   // The hidden field holds a new choice once it is drawn. Judging it then settles an earlier complaint for good, also after the form is cleared.
   const settle = useEffectEvent(review);
-  useEffect(() => settle(), [dropdown.value]);
+  useEffect(() => settle(), [value]);
   return (
     <FieldFrame id={id} label={hideLabel ? <span className="sr-only">{label}</span> : label} problem={problem}>
       <SearchDropdown {...dropdown} id={id} label={label} emptyLabel={emptyLabel} button={button} problemId={problem ? `${id}-problem` : undefined} />
-      <input className="search-select-value" ref={control} value={dropdown.value} tabIndex={-1} aria-hidden="true"
+      <input className="search-select-value" ref={control} value={value} tabIndex={-1} aria-hidden="true"
         onChange={() => undefined} onInvalid={refuse} onFocus={() => button.current?.focus()} />
     </FieldFrame>
   );

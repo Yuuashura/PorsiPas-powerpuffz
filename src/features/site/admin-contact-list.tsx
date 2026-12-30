@@ -12,7 +12,7 @@ export function AdminContactList({ site: { data: site, error } }: { site: Pick<A
   return (
     <ul className="admin-contacts">
       {contacts.map(({ label, value, href }) => <li key={label}><span>{label}</span><a href={href}>{value}</a></li>)}
-      {site.hours && <li><span>Jam layanan</span><p>{site.hours}</p></li>}
+      {site.hours && <li><span>Jam layanan</span><span>{site.hours}</span></li>}
     </ul>
   );
 }

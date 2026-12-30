@@ -1,6 +1,7 @@
 import { useLayoutEffect, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { formatDate } from "../lib/format";
+import { guideAnchor } from "../lib/guide-anchor";
 import { ActionConfirmationProvider } from "./action-confirmation";
 import { ToastViewport } from "./action-toast";
 import { AnnouncementBanner, NotificationButton, NotificationPanel, NotificationProvider } from "./notifications";
@@ -11,9 +12,8 @@ const guidePath = "/panduan";
 /** Opens beside the work in a new tab, because leaving a page drops what was typed there. The guide has an anchor for every page. */
 function GuideLink({ pathname }: { pathname: string }) {
   const isOpen = pathname === guidePath;
-  const topic = pathname.split("/")[1] || "dasbor";
   return (
-    <Link className="button button--outline" to={isOpen ? guidePath : `${guidePath}#${topic}`} target={isOpen ? undefined : "_blank"}
+    <Link className="button button--outline" to={isOpen ? guidePath : `${guidePath}#${guideAnchor(pathname)}`} target={isOpen ? undefined : "_blank"}
       aria-current={isOpen ? "page" : undefined}>
       Panduan{!isOpen && <span className="sr-only"> (tab baru)</span>}
     </Link>

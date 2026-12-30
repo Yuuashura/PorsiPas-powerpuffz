@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { restorePortions, takeFifo, validPortions, type BreadLot, type RecordedSale, type SaleSources } from "../../../../shared/bread-stock";
+import { filledPortions, restorePortions, takeFifo, validPortions, type BreadLot, type RecordedSale, type SaleSources } from "../../../../shared/bread-stock";
 import { MAX_RECORDED_UNIT_COUNT } from "../../../../shared/counts";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
@@ -71,7 +71,7 @@ function CorrectSale({ sale, lots, endpoint, reload, timezone, children }: {
   const confirm = useConfirmAction();
   const { send, sending } = useJsonAction();
   const showToast = useToast();
-  const portions = [...counts].filter(([, units]) => units > 0).map(([lotId, units]) => ({ lotId, units }));
+  const portions = filledPortions(restored, counts);
   const total = portions.reduce((sum, { units }) => sum + units, 0);
   const totalProblem = total === sale.units ? ""
     : `Jumlah semua asal harus ${formatNumber(sale.units)} roti. Sekarang ${formatNumber(total)}.`;

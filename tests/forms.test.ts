@@ -6,7 +6,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MAX_STOCK_GRAMS } from "../shared/inventory";
 import { QuantityField } from "../src/components/quantity-field";
 import { assessAdjustment, newAdjustment } from "../src/features/inventory/adjustment-draft";
-import { matchesSearch } from "../src/lib/search";
+import { markedChoice, matchesSearch } from "../src/lib/search";
+import { isWholeDay } from "../src/lib/use-pages";
 import { tidyDigits, wholeNumberProblem } from "../src/lib/whole-number";
 import type { ProductInput } from "../shared/catalog";
 import { assessRecipe, newRecipeLine, planningProductInput } from "../src/features/planning-flow/catalog/product-draft";
@@ -79,6 +80,19 @@ test("a search finds words in any order and ignores capitals and extra spaces", 
   const found = (query: string) => matchesSearch(query, "Roti Pisang Cokelat", "MNS-PISANG-COKELAT");
   for (const query of ["", "  ", "pisang", "COKELAT  roti", "mns-pis", "sang cok"]) assert.equal(found(query), true, query);
   for (const query of ["keju", "pisang keju"]) assert.equal(found(query), false, query);
+});
+
+test("the arrow keys stop at both ends of a list, and Enter always takes something on the screen", () => {
+  const found = ["ROTI", "KEJU", "DONAT"].map((value) => ({ value }));
+  const taken = (marked: string, step?: number) => markedChoice(found, marked, step)?.value;
+  assert.deepEqual([taken("KEJU"), taken("KEJU", 1), taken("KEJU", -1)], ["KEJU", "DONAT", "ROTI"]);
+  assert.deepEqual([taken("ROTI", -1), taken("DONAT", 1)], [undefined, undefined]);
+  assert.equal(taken("HILANG"), "ROTI", "a mark that the search has hidden moves to the first result");
+  assert.equal(markedChoice([], "ROTI"), undefined);
+});
+
+test("a date is only asked for once its year is complete", () => {
+  assert.deepEqual(["", "2026-12-30", "0002-12-30", "0020-12-30", "0202-12-30", "20266-12-30"].map(isWholeDay), [true, true, false, false, false, false]);
 });
 
 test("a number field takes digits within its limits and names what is wrong", () => {

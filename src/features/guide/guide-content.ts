@@ -1,10 +1,12 @@
+import { guideAnchor } from "../../lib/guide-anchor";
+
 /** A name on the screen or in the shop, and what it means. */
 export type GuideEntry = { name: string; text: string };
 /** `rule` says whether the field is required and what it accepts. */
 export type GuideField = GuideEntry & { rule: string };
 
 export type GuideTopic = {
-  /** Also the anchor in the address. A page uses the first part of its own path, so its Panduan button opens the right topic. */
+  /** Also the anchor in the address. The topic of a page takes it from guideAnchor, so the Panduan button of that page opens it. */
   id: string;
   label: string;
   /** The page this topic is about. Left out when nobody can open it from inside the workspace. */
@@ -19,8 +21,7 @@ export type GuideTopic = {
   notes?: readonly string[];
 };
 
-/** The anchor of a page topic is the path of that page, because the Panduan button of a page links to it. */
-export const pageTopic = ({ path, label }: { path: string; label: string }) => ({ id: path.slice(1), path, label });
+export const pageTopic = ({ path, label }: { path: string; label: string }) => ({ id: guideAnchor(path), path, label });
 
 export type GuideSection = { id: string; title: string; intro: string; topics: readonly GuideTopic[] };
 export type GuideTermGroup = { title: string; terms: readonly GuideEntry[] };

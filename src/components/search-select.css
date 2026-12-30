@@ -54,6 +54,7 @@
 /* Without anchor positioning the browser puts the panel in the middle of the screen, where it works just as well. */
 .search-select__panel {
   width: min(24rem, calc(100% - 24px));
+  margin: auto;
   font-weight: 400;
   padding: 10px;
   border: 1px solid var(--line);

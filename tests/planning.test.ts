@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { filledPortions, restorePortions, type BreadLot } from "../shared/bread-stock";
 import { estimateRecipeCostIdr } from "../shared/catalog";
 import { historyDateProblem, readHistory } from "../src/features/planning-flow/forecast/history-draft";
 import { assessStage, newStage } from "../src/features/planning-flow/production/stage-draft";
@@ -22,6 +23,13 @@ test("recipe estimates only use valid grams per tray", () => {
   for (const grams of [0, -1, 600.5, MAX_RECORDED_UNIT_COUNT + 1, 1e100, Infinity, NaN]) {
     assert.equal(estimate(grams), null);
   }
+});
+
+test("a correction only counts bread from lots that can still be chosen", () => {
+  const soldOut = (id: string): BreadLot => ({ id, originDate: "2026-12-30", originAt: "2026-12-30T01:00:00Z", source: "production", availableUnits: 0, unitCostIdr: null });
+  const shown = restorePortions([soldOut("A"), soldOut("B")], [{ lotId: "A", units: 4 }]).filter(({ availableUnits }) => availableUnits > 0);
+  assert.deepEqual(filledPortions(shown, new Map([["A", 2], ["B", 2]])), [{ lotId: "A", units: 2 }]);
+  assert.deepEqual(filledPortions(shown, new Map([["A", 0]])), []);
 });
 
 function product(code: string, unitsPerTray: number, forecastUnits: number, gramsPerTray: number): ProductionProduct {

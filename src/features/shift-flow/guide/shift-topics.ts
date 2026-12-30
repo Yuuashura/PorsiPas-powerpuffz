@@ -24,7 +24,7 @@ const catalog: GuideTopic = {
 };
 
 const productForm: GuideTopic = {
-  id: "tambah-produk",
+  id: "produk-tambah",
   label: "Tambah atau ubah produk",
   path: "/produk/tambah",
   purpose: "Mendaftarkan jenis roti supaya bisa dipilih di Produksi dan dihitung saat ganti shift.",
