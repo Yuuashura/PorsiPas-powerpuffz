@@ -2,6 +2,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import type { ForecastDay } from "../../../../shared/forecast";
 import { PageHeading } from "../../../components/page-heading";
 import { OutdatedNotice, PageState } from "../../../components/page-state";
+import { SearchSelect } from "../../../components/search-select";
 import { useApiData } from "../../../lib/api";
 import { NoProducts } from "../no-products";
 import { DemandHistory } from "./demand-history";
@@ -15,12 +16,8 @@ function ForecastWorkspace({ day, refresh }: { day: ForecastDay; refresh: () => 
   const formKey = `${businessDate}-${product.code}`;
   return (
     <div className="operation-flow">
-      <label className="forecast-selector">
-        <span>Pilih produk</span>
-        <select value={product.code} onChange={(event) => setSearch({ produk: event.target.value })}>
-          {products.map(({ code, name }) => <option key={code} value={code}>{name}</option>)}
-        </select>
-      </label>
+      <SearchSelect label="Pilih produk" placeholder="Cari nama atau kode" value={product.code}
+        choices={products.map(({ code, name }) => ({ value: code, label: name, detail: code }))} onChange={(code) => setSearch({ produk: code })} />
       <div className="two-column-layout">
         <DemandHistory product={product} />
         <ForecastResult key={formKey} day={day} product={product} onSaved={refresh} />

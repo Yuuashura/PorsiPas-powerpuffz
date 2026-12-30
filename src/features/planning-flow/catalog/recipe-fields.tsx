@@ -4,8 +4,8 @@ import type { PricedMaterial } from "../../../../shared/inventory";
 import { MAX_RECORDED_UNIT_COUNT } from "../../../../shared/counts";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
-import { SelectField } from "../../../components/form-field";
 import { QuantityField } from "../../../components/quantity-field";
+import { SearchSelectField } from "../../../components/search-select";
 import { formatMoney, formatNumber } from "../../../lib/format";
 import { newRecipeLine, type RecipeDraftLine } from "./product-draft";
 
@@ -14,11 +14,9 @@ function RecipeLineFields({ line, position, choices, change, remove }: {
 }) {
   return (
     <li className="recipe-line">
-      <SelectField label={<span className="sr-only">Bahan {position}</span>} required value={line.materialCode}
-        onChange={(event) => change({ materialCode: event.target.value })}>
-        <option value="" disabled>Pilih bahan</option>
-        {choices.map(({ code, name, stockGrams }) => <option value={code} key={code}>{name} · {formatNumber(stockGrams)}{"\u00a0"}g</option>)}
-      </SelectField>
+      <SearchSelectField label={`Bahan ${position}`} hideLabel emptyLabel="Pilih bahan" placeholder="Cari nama atau kode" value={line.materialCode}
+        choices={choices.map(({ code, name, stockGrams }) => ({ value: code, label: `${name} · ${formatNumber(stockGrams)}\u00a0g`, detail: code }))}
+        onChange={(materialCode) => change({ materialCode })} />
       <QuantityField label={<span className="sr-only">Takaran bahan {position} dalam gram per loyang</span>} unit="g"
         min={1} max={MAX_RECORDED_UNIT_COUNT} value={line.gramsPerTray || ""}
         onChange={(event) => change({ gramsPerTray: Number(event.target.value) })} />
