@@ -2,37 +2,26 @@ import {
   useEffect, useId, useRef, useState,
   type ChangeEvent, type ComponentPropsWithoutRef, type InvalidEvent, type ReactNode,
 } from "react";
-import { formatNumber } from "../lib/format";
 
 type FieldControl = HTMLInputElement | HTMLSelectElement;
 type Rule = (value: string) => string;
 
-export const wholeNumberOnly = "Tulis bilangan bulat tanpa titik, koma, atau tanda minus.";
 const missingValue: Record<string, string> = {
   checkbox: "Centang untuk melanjutkan.",
   date: "Pilih tanggal.",
-  number: "Wajib diisi dengan bilangan bulat.",
   "select-one": "Pilih salah satu.",
   time: "Isi jam.",
 };
 const malformedValue: Record<string, string> = {
   date: "Tanggal belum lengkap.",
-  number: wholeNumberOnly,
   time: "Jam belum lengkap.",
 };
-
-export function rangeProblem(control: FieldControl) {
-  if (!(control instanceof HTMLInputElement) || control.type !== "number") return "";
-  const { validity, min, max } = control;
-  if (validity.rangeOverflow) return `Maksimal ${formatNumber(Number(max))}.`;
-  return validity.rangeUnderflow ? `Minimal ${formatNumber(Number(min))}.` : "";
-}
 
 function browserReason(control: FieldControl) {
   const { type, validity } = control;
   if (validity.valid) return "";
   if (validity.valueMissing && !validity.badInput) return missingValue[type] ?? "Kolom ini wajib diisi.";
-  return (validity.badInput ? malformedValue[type] : rangeProblem(control)) || "Periksa kembali isian ini.";
+  return (validity.badInput && malformedValue[type]) || "Periksa kembali isian ini.";
 }
 
 /** The browser reports every invalid field. Only the first one takes the focus. */

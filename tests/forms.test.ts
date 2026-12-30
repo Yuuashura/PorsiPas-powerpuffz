@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
+import { globSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { MAX_STOCK_GRAMS } from "../shared/inventory";
+import { QuantityField } from "../src/components/quantity-field";
 import { assessAdjustment, newAdjustment } from "../src/features/inventory/adjustment-draft";
 import { matchesSearch } from "../src/lib/search";
+import { tidyDigits, wholeNumberProblem } from "../src/lib/whole-number";
 import type { ProductInput } from "../shared/catalog";
 import { assessRecipe, newRecipeLine, planningProductInput } from "../src/features/planning-flow/catalog/product-draft";
 
@@ -74,4 +79,24 @@ test("a search finds words in any order and ignores capitals and extra spaces", 
   const found = (query: string) => matchesSearch(query, "Roti Pisang Cokelat", "MNS-PISANG-COKELAT");
   for (const query of ["", "  ", "pisang", "COKELAT  roti", "mns-pis", "sang cok"]) assert.equal(found(query), true, query);
   for (const query of ["keju", "pisang keju"]) assert.equal(found(query), false, query);
+});
+
+test("a number field takes digits within its limits and names what is wrong", () => {
+  const limits = { min: 1, max: 1500, required: true };
+  for (const accepted of ["1", "1500"]) assert.equal(wholeNumberProblem(accepted, limits), "", accepted);
+  for (const refused of ["-1", "2.5", "1.000", "1,5", "1e3", "12 roti", "1 2"]) assert.match(wholeNumberProblem(refused, limits), /^Tulis bilangan bulat/, refused);
+  assert.equal(wholeNumberProblem("1501", limits), "Maksimal 1.500.");
+  assert.equal(wholeNumberProblem("0", limits), "Minimal 1.");
+  assert.equal(wholeNumberProblem("", limits), "Wajib diisi dengan bilangan bulat.");
+  assert.equal(wholeNumberProblem("", { ...limits, required: false }), "");
+});
+
+test("a digit typed behind a zero replaces it, and a pasted number loses its spaces", () => {
+  assert.deepEqual(["03", "0", "00", "", " 12 ", "105", "0a"].map(tidyDigits), ["3", "0", "0", "", "12", "105", "0a"]);
+});
+
+test("scrolling and arrow keys cannot change a number, because no field is a browser number field", () => {
+  const markup = renderToStaticMarkup(createElement(QuantityField, { label: "Jumlah", max: 500, defaultValue: 12 }));
+  assert.match(markup, /<input[^>]* type="text" inputMode="numeric"[^>]* value="12"/);
+  for (const file of globSync("src/**/*.tsx")) assert.doesNotMatch(readFileSync(file, "utf8"), /type=\W*number/, file);
 });

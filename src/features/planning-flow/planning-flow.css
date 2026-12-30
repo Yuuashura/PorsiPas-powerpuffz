@@ -389,13 +389,8 @@
   }
 
   .recipe-line .quantity-input input {
-    appearance: textfield;
     text-align: end;
     padding-inline-end: 4px;
-  }
-
-  .recipe-line .quantity-input input::-webkit-inner-spin-button {
-    appearance: none;
   }
 
   @container page (width < 745px) {

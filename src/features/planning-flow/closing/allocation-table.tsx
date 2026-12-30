@@ -38,7 +38,7 @@ function AllocationRow({ row, closed, attempted, onChange }: {
               max={Math.min(remainingUnits, MAX_RECORDED_UNIT_COUNT)}
               value={allocation[key] || ""} placeholder="0"
               onChange={(event) => onChange(product.code, {
-                allocation: { ...allocation, [key]: event.currentTarget.valueAsNumber || 0 }, targetCode,
+                allocation: { ...allocation, [key]: Number(event.currentTarget.value) }, targetCode,
               })}
             />
           )}
