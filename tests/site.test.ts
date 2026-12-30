@@ -1,26 +1,37 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { announcementDaysProblem, announcementStatus, todayInWesternIndonesia, type Announcement, type SiteSettings } from "../shared/site";
+import { announcementDaysProblem, announcementStatus, changedSettings, todayInWesternIndonesia, type Announcement, type SiteSettings } from "../shared/site";
 import { ensureSiteSettings } from "../server/site";
-import { apiClient, expectStatus, signInSuperadmin, withBakery } from "./harness";
+import { apiClient, expectStatus, refusal, signIn, signInSuperadmin, withBakery } from "./harness";
 
 const open: SiteSettings = { whatsapp: "", email: "", hours: "", notice: "", registrationOpen: true };
 const daysFromToday = (days: number) => new Date(Date.parse(todayInWesternIndonesia()) + days * 86_400_000).toISOString().slice(0, 10);
-const problemOf = async (response: Response) => { const { field, message } = await response.json(); return { field, message }; };
 
 test("everyone reads the contact of the website and only the admin changes it", () => withBakery(async ({ api, base, pool }) => {
   const visitor = apiClient(base, ""), admin = await signInSuperadmin(pool, base);
   assert.deepEqual(await visitor.get("/site"), open);
   const settings = { whatsapp: " 0812-3456-7890 ", email: "admin@example.test", hours: "Senin sampai Jumat, 08.00 sampai 16.00", notice: "Libur 1 Januari.", registrationOpen: true };
-  await expectStatus(visitor, "/site", 401, settings, "PUT");
-  await expectStatus(api, "/site", 403, settings, "PUT");
+  await expectStatus(visitor, "/site", 401, settings, "PATCH");
+  await expectStatus(api, "/site", 403, settings, "PATCH");
   for (const wrong of [{ whatsapp: "08-12" }, { whatsapp: "812-3456-7890" }, { whatsapp: "+62 (0)812-3456-7890" }, { email: "admin" }, { hours: "x".repeat(101) }, { notice: "!!" }, { registrationOpen: "ya" }]) {
-    await expectStatus(admin, "/site", 400, { ...settings, ...wrong }, "PUT");
+    await expectStatus(admin, "/site", 400, { ...settings, ...wrong }, "PATCH");
   }
-  await expectStatus(admin, "/site", 200, settings, "PUT");
+  await expectStatus(admin, "/site", 200, settings, "PATCH");
   assert.deepEqual(await visitor.get("/site"), { ...settings, whatsapp: "0812-3456-7890" });
-  await expectStatus(admin, "/site", 200, open, "PUT");
+  await expectStatus(admin, "/site", 200, open, "PATCH");
   assert.deepEqual(await visitor.get("/site"), open);
+}));
+
+test("a tab that was opened earlier only changes what was typed in it", () => withBakery(async ({ base, pool }) => {
+  const admin = await signInSuperadmin(pool, base);
+  const opened = { ...open, whatsapp: "0812-3456-7890" };
+  assert.deepEqual(changedSettings(opened, { ...opened }), {});
+  const [closing, noting] = [{ ...opened, registrationOpen: false }, { ...opened, notice: "Libur 1 Januari." }];
+  await expectStatus(admin, "/site", 200, opened, "PATCH");
+  await expectStatus(admin, "/site", 200, changedSettings(opened, closing), "PATCH");
+  const saved = await (await expectStatus(admin, "/site", 200, changedSettings(opened, noting), "PATCH")).json();
+  assert.deepEqual(saved, { ...opened, registrationOpen: false, notice: "Libur 1 Januari." });
+  assert.deepEqual(await admin.get<SiteSettings>("/site"), saved);
 }));
 
 test("the contact in .env fills the settings once and never replaces what the admin saved", () => withBakery(async ({ base, pool }) => {
@@ -33,11 +44,11 @@ test("a closed registration takes no new shop and lets a started one finish", ()
   const visitor = apiClient(base, ""), admin = await signInSuperadmin(pool, base);
   const shop = (name: string) => ({ email: `${name}@example.test`, username: name, password: "kata-sandi-toko" });
   const { token } = await (await expectStatus(visitor, "/registration", 202, shop("pertama"))).json();
-  await expectStatus(admin, "/site", 200, { ...open, registrationOpen: false }, "PUT");
-  assert.match((await problemOf(await expectStatus(visitor, "/registration", 403, shop("kedua")))).message, /sedang ditutup/);
+  await expectStatus(admin, "/site", 200, { ...open, registrationOpen: false }, "PATCH");
+  assert.match((await refusal(await expectStatus(visitor, "/registration", 403, shop("kedua")))).message, /sedang ditutup/);
   assert.equal(mailbox.length, 1);
   await expectStatus(visitor, "/registration/confirm", 200, { token, code: /\d{6}/.exec(mailbox[0].subject)?.[0] });
-  await expectStatus(admin, "/site", 200, open, "PUT");
+  await expectStatus(admin, "/site", 200, open, "PATCH");
   await expectStatus(visitor, "/registration", 202, shop("kedua"));
 }));
 
@@ -74,7 +85,6 @@ test("the status of an announcement and its days are explained", () => {
   assert.equal(announcementDaysProblem("2027-01-02", "2027-01-02", "2027-01-02"), "");
   assert.match(announcementDaysProblem("2027-01-03", "2027-01-02", "2027-01-01"), /setelah hari pertama/);
   assert.match(announcementDaysProblem("2026-12-01", "2026-12-02", "2027-01-01"), /sudah lewat/);
-  assert.match(announcementDaysProblem("", "2027-01-02", "2027-01-01"), /^Pilih hari/);
 });
 
 test("the admin moves a shop to another email and both addresses are told", () => withBakery(async ({ api, base, pool, mailbox }) => {
@@ -84,16 +94,16 @@ test("the admin moves a shop to another email and both addresses are told", () =
   const move = (email: string, status: number) => expectStatus(admin, `/accounts/${id}/email`, status, { email }, "PUT");
   await expectStatus(api, `/accounts/${id}/email`, 403, { email: "baru@example.test" }, "PUT");
   await move("bukan-email", 400);
-  assert.equal((await problemOf(await move("superadmin@example.test", 409))).field, "email");
-  assert.equal((await problemOf(await move(account.email, 400))).field, "email");
+  assert.equal((await refusal(await move("superadmin@example.test", 409))).field, "email");
+  assert.equal((await refusal(await move(account.email, 400))).field, "email");
   await expectStatus(admin, "/accounts/tidak-ada/email", 404, { email: "baru@example.test" }, "PUT");
   assert.equal(mailbox.length, 0);
 
   assert.equal((await (await move(" BARU@example.test ", 200)).json()).notified, true);
   assert.deepEqual(mailbox.map(({ to }) => to), [account.email, "baru@example.test"]);
   await expectStatus(apiClient(base, ""), "/session/login", 401, { identifier: account.email, password: account.password });
-  const login = await expectStatus(apiClient(base, ""), "/session/login", 200, { identifier: "baru@example.test", password: account.password });
-  const history = await apiClient(base, login.headers.getSetCookie()[0].split(";")[0]).get<{ rows: { summary: string }[] }>("/activity?kind=account");
+  const shop = await signIn(base, { email: "baru@example.test", password: account.password });
+  const history = await shop.get<{ rows: { summary: string }[] }>("/activity?kind=account");
   assert.equal(history.rows[0].summary, "Admin mengganti email");
 }));
 

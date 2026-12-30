@@ -3,11 +3,12 @@ import type { Pool, PoolClient } from "pg";
 import { announcementProblem, contactEmailProblem, homeNoticeProblem, serviceHoursProblem, whatsappProblem } from "../shared/field-rules";
 import { announcementDaysProblem, todayInWesternIndonesia, type Announcement, type SiteSettings } from "../shared/site";
 import { requireSuperadmin } from "./access/sessions";
+import { withTransaction } from "./database";
 import { isBusinessDate, refuse, trimText } from "./http";
 import { sendPage } from "./paging";
 import { workspaceId } from "./session-context";
 
-type Contact = { whatsapp?: string; email?: string };
+export type Contact = { whatsapp?: string; email?: string };
 
 const nothingSet: SiteSettings = { whatsapp: "", email: "", hours: "", notice: "", registrationOpen: true };
 const announcementColumns = `a.id::text, a.message, a.first_day::text AS "firstDay", a.last_day::text AS "lastDay"`;
@@ -25,8 +26,8 @@ export async function readSiteSettings(database: Pool | PoolClient): Promise<Sit
   return rows[0] ?? nothingSet;
 }
 
-async function saveSiteSettings(pool: Pool, { whatsapp, email, hours, notice, registrationOpen }: SiteSettings) {
-  await pool.query(
+async function saveSiteSettings(client: PoolClient, { whatsapp, email, hours, notice, registrationOpen }: SiteSettings) {
+  await client.query(
     `INSERT INTO site_settings (contact_whatsapp, contact_email, contact_hours, home_notice, registration_open) VALUES ($1, $2, $3, $4, $5)
      ON CONFLICT (id) DO UPDATE SET contact_whatsapp = $1, contact_email = $2, contact_hours = $3, home_notice = $4, registration_open = $5`,
     [whatsapp, email, hours, notice, registrationOpen],
@@ -43,10 +44,20 @@ function parseSettings({ whatsapp, email, hours, notice, registrationOpen }: Inp
   return { whatsapp: trimText(whatsapp), email: trimText(email), hours: trimText(hours), notice: trimText(notice), registrationOpen };
 }
 
+/** Whatever was not sent keeps the value it has now. */
+function changeSiteSettings(pool: Pool, changes: Input) {
+  return withTransaction(pool, async (client) => {
+    await client.query("SELECT 1 FROM site_settings FOR UPDATE");
+    const settings = parseSettings({ ...await readSiteSettings(client), ...changes });
+    if (typeof settings !== "string") await saveSiteSettings(client, settings);
+    return settings;
+  });
+}
+
 function parseAnnouncement({ message, firstDay, lastDay }: Input): Omit<Announcement, "id"> | string {
   const problem = announcementProblem(message);
   if (problem) return problem;
-  if (!isBusinessDate(firstDay) || !isBusinessDate(lastDay)) return announcementDaysProblem("", "", "");
+  if (!isBusinessDate(firstDay) || !isBusinessDate(lastDay)) return "Pilih hari pertama dan hari terakhir.";
   return announcementDaysProblem(firstDay, lastDay, todayInWesternIndonesia()) || { message: trimText(message), firstDay, lastDay };
 }
 
@@ -56,11 +67,9 @@ export function mountSite(api: Router, pool: Pool) {
 }
 
 export function mountSiteAdmin(api: Router, pool: Pool) {
-  api.put("/site", requireSuperadmin, async (request, response) => {
-    const settings = parseSettings(request.body ?? {});
-    if (typeof settings === "string") return refuse(response, settings);
-    await saveSiteSettings(pool, settings);
-    return response.json(settings);
+  api.patch("/site", requireSuperadmin, async (request, response) => {
+    const settings = await changeSiteSettings(pool, request.body ?? {});
+    return typeof settings === "string" ? refuse(response, settings) : response.json(settings);
   });
   api.get("/site/announcements", requireSuperadmin, (request, response) => sendPage<Announcement>(request, response, pool, {
     text: `SELECT ${announcementColumns} FROM announcements a ORDER BY a.last_day DESC, a.id DESC`, values: [],

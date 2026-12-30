@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
 import type { Pool, PoolClient } from "pg";
 import { ensureSuperadmin, type SuperadminInput } from "./access/superadmin";
-import { ensureSiteSettings } from "./site";
+import { ensureSiteSettings, type Contact } from "./site";
 import { withTransaction } from "./database";
 
 const schemaFile = new URL("../db/schema.sql", import.meta.url);
@@ -84,7 +84,7 @@ function describeProblem(error: unknown) {
 }
 
 /** What .env offers a database that has no superadmin and no website settings yet. */
-type FirstValues = SuperadminInput & { contact?: { whatsapp?: string; email?: string } };
+type FirstValues = SuperadminInput & { contact?: Contact };
 
 /** Returns the error that is left, or undefined once the database is ready. */
 async function attempt(pool: Pool, first: FirstValues, previous?: unknown) {

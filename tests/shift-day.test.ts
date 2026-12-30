@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import type { Pool } from "pg";
+import type { Activity } from "../shared/activity";
+import type { Page } from "../shared/paging";
 import type {
   DryingBatch, MaterialUse, ProductionDashboard, ProductionReport, ShiftSubmission,
 } from "../shared/shifts";
@@ -148,6 +150,16 @@ test("a second bakery sees nothing of the first one", () => withBakery(async ({ 
   assert.deepEqual(await other.get<ProductionReport>("/reports"), { dates: [], day: null });
   await expectStatus(other, `/drying/${batch.id}/confirm`, 404, { outputPackages: 4 });
   await expectStatus(other, `${shiftPath(first)}/end`, 404, submission(first, "handover", 4, 1));
+}));
+
+test("a repeated start or drying result leaves one entry in the history", () => withBakery(async ({ api }) => {
+  const first = await start(api);
+  await expectStatus(api, "/shifts/start", 200, {});
+  await expectStatus(api, `${shiftPath(first)}/end`, 200, submission(first, "handover", 4, 4));
+  const [batch] = await readBatches<DryingBatch>(api);
+  for (let attempt = 0; attempt < 2; attempt += 1) await expectStatus(api, `/drying/${batch.id}/confirm`, 200, { outputPackages: 3 });
+  const { rows } = await api.get<Page<Activity>>("/activity?kind=change");
+  assert.deepEqual(rows.map(({ summary }) => summary), ["Mengonfirmasi hasil olahan Roti Kering", "Mengakhiri shift 1", "Memulai hari produksi"]);
 }));
 
 test("two bakeries with the same product code keep their own production", () => withBakery(async ({ api, base, pool }) => {

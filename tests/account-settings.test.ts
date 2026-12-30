@@ -5,7 +5,7 @@ import type { Pool } from "pg";
 import type { Session } from "../shared/workspace";
 import { hashPassword } from "../server/access/credentials";
 import type { Mail } from "../server/mailer";
-import { apiClient, expectStatus, signInSuperadmin, withBakery, type Api } from "./harness";
+import { apiClient, expectStatus, refusal, signInSuperadmin, withBakery, type Api } from "./harness";
 
 const currentPassword = "kata-sandi-sekarang";
 const oldEmail = "bakery@example.test";
@@ -14,7 +14,6 @@ async function usePassword(pool: Pool) {
   await pool.query("UPDATE workspace_accounts SET password_hash = $1", [await hashPassword(currentPassword)]);
 }
 
-const refusal = async (response: Response) => { const { field, message } = await response.json(); return { field, message }; };
 const codeIn = (mail: Mail | undefined) => /\b\d{6}\b/.exec(mail?.subject ?? "")?.[0] ?? "";
 const username = async (api: Api) => { const session = await api.get<Session>("/session"); return session.role === "bakery" ? session.username : null; };
 
@@ -125,6 +124,26 @@ test("a changed email ends every other change that was started with the old one"
   await expectStatus(api, "/account/email/resend", 404, { token: first.token });
   await expectStatus(api, "/account/email", 400, { email: "tiga@example.test", proof });
   assert.equal((await api.get<{ email: string }>("/session")).email, "dua@example.test");
+}));
+
+test("an email change that another one overtakes is refused and tells nobody", () => withBakery(async ({ api, pool, mailbox }) => {
+  const proof = await proveCurrentEmail(api, mailbox);
+  const { token } = await (await expectStatus(api, "/account/email", 202, { email: "baru@example.test", proof })).json();
+  const faster = await pool.connect();
+  try {
+    await faster.query("BEGIN");
+    await faster.query("UPDATE workspace_accounts SET email = 'pindah@example.test' WHERE email = $1", [oldEmail]);
+    const { rows: [{ pid }] } = await faster.query("SELECT pg_backend_pid() AS pid");
+    const confirmation = api.request("/account/email/confirm", { token, code: codeIn(mailbox[1]) });
+    const waiting = async () => (await pool.query("SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))", [pid])).rowCount;
+    for (let waited = 0; !await waiting() && waited < 3000; waited += 20) await setTimeout(20);
+    await faster.query("COMMIT");
+    assert.equal((await confirmation).status, 409);
+  } finally {
+    faster.release();
+  }
+  assert.equal((await api.get<{ email: string }>("/session")).email, "pindah@example.test");
+  assert.equal(mailbox.length, 2);
 }));
 
 test("a registered email cannot be taken over and its owner gets a notice", () => withBakery(async ({ api, base, pool, mailbox }) => {

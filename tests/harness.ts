@@ -47,6 +47,12 @@ export async function expectStatus(api: Api, path: string, expectedStatus: numbe
   return result;
 }
 
+/** What a form shows about a refusal. */
+export async function refusal(response: Response): Promise<{ field?: string; message: string }> {
+  const { field, message } = await response.json();
+  return { field, message };
+}
+
 export async function signIn(base: string, { email, password }: Credentials) {
   const login = await expectStatus(apiClient(base, ""), "/session/login", 200, { identifier: email, password });
   return apiClient(base, login.headers.getSetCookie()[0].split(";")[0]);

@@ -21,8 +21,18 @@ function matchSegments(expected: string[], actual: string[]) {
   return params;
 }
 
+/** The router decodes an address before it looks up a code, so the history has to read the same one. */
+function readSegments(path: string) {
+  try {
+    return path.split("/").map(decodeURIComponent);
+  } catch {
+    // The router refuses a broken address, so there is nothing to note.
+    return [];
+  }
+}
+
 export function findDescription(method: string, path: string) {
-  const actual = path.split("/");
+  const actual = readSegments(path);
   for (const { segments, describe, method: expected } of descriptions) {
     const params = expected === method ? matchSegments(segments, actual) : null;
     if (params) return { describe, params };

@@ -12,7 +12,7 @@ import { currentEmailCodeMail, emailChangeCodeMail, emailChangedMail, existingAc
 import { describeDuplicate, emailTaken, findAccount, findBakeryAccount } from "./account-store";
 import { lockAddress } from "./code-failures";
 import { normalizeAccountEmail, sha256 } from "./credentials";
-import { deliverCode, discardCodes, issueCode, parseCodeAnswer, readToken, redeemCode, wrongCode, type CodeAnswer } from "./email-codes";
+import { deliverCode, discardCodes, issueCode, parseCodeAnswer, readToken, redeemCode, wrongCode, type CodeAnswer, type IssuedCode } from "./email-codes";
 
 /** The first code goes to the current address and proves who is asking. The second goes to the new address and proves that it can be read. */
 type Step = "current-email" | "email-change";
@@ -47,7 +47,7 @@ async function sendCurrentCode(pool: Pool, sendMail: SendMail, bakeryId: string)
   return { ...await deliverCode(pool, sendMail, issued.token, { to: email, ...currentEmailCodeMail(issued.code) }), email };
 }
 
-async function acceptCurrentCode(client: PoolClient, _bakeryId: string, answer: CodeAnswer, visitor: string) {
+async function acceptCurrentCode(client: PoolClient, answer: CodeAnswer, visitor: string) {
   const proven = await redeemCode(client, "current-email", answer, visitor);
   if (!("email" in proven)) return proven;
   // Entering the same code again must not stretch the time for the next step.
@@ -76,7 +76,7 @@ async function sendNewCode(pool: Pool, sendMail: SendMail, bakeryId: string, ema
 }
 
 /** A taken address gets a notice instead of a code, so this form never shows which addresses have an account. */
-async function deliverNewCode(pool: Pool, sendMail: SendMail, email: string, { token, code }: CodeAnswer) {
+async function deliverNewCode(pool: Pool, sendMail: SendMail, email: string, { token, code }: IssuedCode) {
   const mail = await findAccount(pool, email) ? existingAccountMail() : emailChangeCodeMail(code);
   return deliverCode(pool, sendMail, token, { to: email, ...mail });
 }
@@ -88,7 +88,7 @@ async function resendNewCode(pool: Pool, sendMail: SendMail, bakeryId: string, t
   return "code" in issued ? deliverNewCode(pool, sendMail, email, issued) : issued;
 }
 
-async function applyNewEmail(client: PoolClient, bakeryId: string, answer: CodeAnswer, visitor: string) {
+async function applyNewEmail(client: PoolClient, answer: CodeAnswer, visitor: string, bakeryId: string) {
   const proven = await redeemCode(client, "email-change", answer, visitor);
   if (!("email" in proven)) return proven;
   return replaceEmail(client, bakeryId, proven.email);
@@ -102,13 +102,15 @@ export async function replaceEmail(client: PoolClient, bakeryId: string, email: 
   if (!previous) return { status: 404, message: "Akun bakery tidak ditemukan." };
   // A code that was sent to the old address must not reset the password any more. Codes first, account second, as in a password reset.
   await discardCodes(client, "password-reset", previous.email);
-  await client.query("UPDATE workspace_accounts SET email = $2 WHERE bakery_id = $1", [bakeryId, email]);
+  const { rowCount } = await client.query("UPDATE workspace_accounts SET email = $2 WHERE bakery_id = $1 AND email = $3", [bakeryId, email, previous.email]);
+  // Another change of this account was faster. It has told the previous address and ended this change.
+  if (!rowCount) return { status: 409, message: "Email akun ini baru saja diganti. Muat ulang halaman, lalu periksa kembali." };
   // Whatever else was proven with the old address ends here.
   await client.query("DELETE FROM email_codes c USING pending_email_changes p WHERE p.token_hash = c.token_hash AND p.bakery_id = $1", [bakeryId]);
   return { status: 200, email, previousEmail: previous.email };
 }
 
-type Accept<Result> = (client: PoolClient, bakeryId: string, answer: CodeAnswer, visitor: string) => Promise<Result>;
+type Accept<Result> = (client: PoolClient, answer: CodeAnswer, visitor: string, bakeryId: string) => Promise<Result>;
 
 async function answerCode<Result>(
   pool: Pool, step: Step, accept: Accept<Result>, { bakeryId, body, visitor }: { bakeryId: string; body: object; visitor: string },
@@ -117,7 +119,7 @@ async function answerCode<Result>(
   if (typeof answer === "string") return { status: 400, field: "code", message: answer };
   if (!await findCodeEmail(pool, step, bakeryId, answer.token)) return wrongCode;
   try {
-    return await withTransaction(pool, (client) => accept(client, bakeryId, answer, visitor));
+    return await withTransaction(pool, (client) => accept(client, answer, visitor, bakeryId));
   } catch (error) {
     return describeDuplicate(error);
   }
