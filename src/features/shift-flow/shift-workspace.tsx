@@ -1,10 +1,11 @@
+import { Suspense } from "react";
 import { Link, Route, Routes, useLocation } from "react-router-dom";
 import type { ProductionDashboard } from "../../../shared/shifts";
 import type { Workspace } from "../../../shared/workspace";
 import { OutdatedNotice, PageNotFound, PageState } from "../../components/page-state";
 import { WorkspaceAvatar } from "../../components/workspace-avatar";
 import { WorkspaceShell } from "../../components/workspace-shell";
-import { GuidePage } from "../guide/guide-page";
+import { lazyGuide } from "../guide/lazy-guide";
 import { InventoryPage } from "../inventory/inventory-page";
 import { MaterialCreatePage } from "../inventory/material-setup";
 import { ProfilePage } from "../workspace/profile-page";
@@ -16,9 +17,10 @@ import { Dashboard } from "./dashboard";
 import { DryingPage } from "./drying-page";
 import { ProductionPage } from "./production-page";
 import { ReportsPage } from "./reports-page";
-import { shiftGuide } from "./shift-guide";
 import { getShiftPageTitle, ShiftNavigation } from "./shift-navigation";
 import "./shift-flow.css";
+
+const Guide = lazyGuide(async () => (await import("./guide/shift-guide")).shiftGuide);
 
 export function ShiftWorkspace({ workspace, onSessionChange, onLogout }: {
   workspace: Workspace; onSessionChange: () => void; onLogout: () => void;
@@ -43,7 +45,7 @@ export function ShiftWorkspace({ workspace, onSessionChange, onLogout }: {
         <Route path="/produk/tambah" element={<ProductPage />} />
         <Route path="/produk/:code" element={<ProductPage />} />
         <Route path="/laporan" element={<ReportsPage />} />
-        <Route path="/panduan" element={<GuidePage guide={shiftGuide} />} />
+        <Route path="/panduan" element={<Suspense fallback={<PageState error="" retry={reloadDashboard} />}><Guide /></Suspense>} />
         <Route path="/pengaturan" element={<ProfilePage workspace={workspace} onLogout={onLogout}
           onChanged={() => { reloadDashboard(); onSessionChange(); }} />} />
         <Route path="/produksi" element={dashboard

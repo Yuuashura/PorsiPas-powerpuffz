@@ -1,7 +1,8 @@
 import {
   useEffect, useEffectEvent, useId, useRef, useState, type ChangeEvent, type ComponentPropsWithoutRef, type ReactNode, type RefObject,
 } from "react";
-import { describedBy, FieldFrame, FieldProblem, rangeProblem, useFieldProblem, wholeNumberOnly } from "./form-field";
+import { tidyDigits, wholeNumberProblem } from "../lib/whole-number";
+import { describedBy, FieldFrame, FieldProblem, useFieldProblem } from "./form-field";
 
 type QuantityValue = string | number | undefined;
 type QuantityInputProps = Omit<ComponentPropsWithoutRef<"input">, "type" | "inputMode" | "step" | "min" | "max" | "value" | "defaultValue"> & {
@@ -12,12 +13,6 @@ type QuantityInputProps = Omit<ComponentPropsWithoutRef<"input">, "type" | "inpu
   unit?: string;
   rule?: (value: string) => string;
 };
-
-function keystrokeProblem(input: HTMLInputElement) {
-  const { value, validity, max } = input;
-  if (validity.badInput || /\D/.test(value)) return wholeNumberOnly;
-  return rangeProblem(input) || (value.length > max.length ? `Gunakan maksimal ${max.length} digit.` : "");
-}
 
 type Refusal = { reason: string; value: QuantityValue; blocking: boolean };
 
@@ -44,13 +39,14 @@ function useFormOutcome(control: RefObject<HTMLInputElement | null>, onSent: () 
   }, [control]);
 }
 
-export function QuantityInput({ min = 0, max, value, defaultValue, unit, rule, onChange, onBlur, ...props }: QuantityInputProps) {
+/** A text field that only takes digits. The number field of the browser would also change its value when someone scrolls or presses an arrow key. */
+export function QuantityInput({ min = 0, max, required = false, value, defaultValue, unit, rule, onChange, onBlur, ...props }: QuantityInputProps) {
   const problemId = useId();
   const previousValue = useRef(String(defaultValue ?? ""));
   const [refused, setRefusal] = useRefusal(value);
   // The first attempt to save after a refusal must not send the number that was put back. The next attempt may.
   const { control, problem, recheck, review, refuse } = useFieldProblem<HTMLInputElement>((text) =>
-    refused?.blocking ? refused.reason : rule?.(text) ?? "", value);
+    refused?.blocking ? refused.reason : wholeNumberProblem(text, { min, max, required }) || (rule?.(text) ?? ""), value);
   const message = refused?.reason ?? problem;
   useFormOutcome(control, () => setRefusal(null), (input) => {
     previousValue.current = input.defaultValue;
@@ -59,7 +55,9 @@ export function QuantityInput({ min = 0, max, value, defaultValue, unit, rule, o
 
   function edit(event: ChangeEvent<HTMLInputElement>) {
     const field = event.currentTarget;
-    const reason = keystrokeProblem(field);
+    const digits = tidyDigits(field.value);
+    if (digits !== field.value) field.value = digits;
+    const reason = wholeNumberProblem(field.value, { min, max, required: false });
     if (reason) {
       const kept = value === undefined ? previousValue.current : String(value);
       field.value = kept;
@@ -73,7 +71,7 @@ export function QuantityInput({ min = 0, max, value, defaultValue, unit, rule, o
   }
 
   const input = (
-    <input {...props} ref={control} type="number" inputMode="numeric" step={1} min={min} max={max}
+    <input autoComplete="off" {...props} ref={control} type="text" inputMode="numeric" required={required}
       value={value} defaultValue={defaultValue} aria-invalid={message ? true : props["aria-invalid"]}
       aria-describedby={describedBy(props["aria-describedby"], message && problemId)} onChange={edit}
       onInvalid={(event) => {

@@ -5,15 +5,26 @@ import { amount, compare, longDate, onDate, readNames, readPlannedTrays, type De
 const inOrder = (operationId: unknown) => ({ operationId: String(operationId) });
 
 /** Most writes concern one product, so they share the name and the operating date. */
-function aboutProduct(verb: string, label: string, describe: (body: WriteContext["body"]) => string): Describe {
+function aboutProduct(
+  verb: string, label: string, describe: (body: WriteContext["body"]) => string, readId: (context: WriteContext) => unknown = ({ body }) => body.id,
+): Describe {
   return (context) => async () => {
     const name = await readNames(context, "products");
     const { body, params } = context;
+    const id = await readId(context);
     return {
-      ...body.id === undefined ? {} : inOrder(body.id),
+      ...id === undefined ? {} : inOrder(id),
       summary: `${verb} ${name(body.productCode)}`, changes: [{ label, after: describe(body) }, onDate(params.date)],
     };
   };
+}
+
+/** A repeated request finds the plan already closed and keeps its time, so product and time name one closing. */
+async function readPlanClosing({ pool, bakeryId, params, body }: WriteContext) {
+  const { rows } = await pool.query<{ id: string }>(
+    "SELECT product_code || ' ' || closed_at AS id FROM production_plan WHERE bakery_id = $1 AND business_date = $2 AND product_code = $3",
+    [bakeryId, params.date, body.productCode]);
+  return rows.at(0)?.id;
 }
 
 async function readSale({ pool, bakeryId, params }: WriteContext) {
@@ -41,7 +52,7 @@ export const planningChanges: Record<string, Describe> = {
       return changes.length ? { summary: "Menyimpan rencana produksi", changes: [...changes, onDate(context.params.date)] } : null;
     };
   },
-  "POST /operation-days/:date/production-close": aboutProduct("Menutup rencana", "Status", () => "Ditutup"),
+  "POST /operation-days/:date/production-close": aboutProduct("Menutup rencana", "Status", () => "Ditutup", readPlanClosing),
   "POST /operation-days/:date/production-stage": aboutProduct("Mencatat hasil produksi", "Hasil",
     ({ units, trays }) => `${amount(units, "roti")} dari ${amount(trays, "loyang")}`),
   "POST /operation-days/:date/sales": aboutProduct("Mencatat penjualan", "Terjual", ({ units }) => amount(units, "roti")),

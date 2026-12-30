@@ -1,6 +1,6 @@
 # Konfigurasi
 
-Semua pengaturan dibaca dari berkas `.env` di folder proyek. Salin dari [`.env.example`](../.env.example). Berkas `.env` tidak ikut ke Git, jadi jangan membagikannya lewat chat atau repositori.
+Pengaturan server dibaca dari berkas `.env` di folder proyek. Salin dari [`.env.example`](../.env.example). Berkas `.env` tidak ikut ke Git, jadi jangan membagikannya lewat chat atau repositori.
 
 | Variabel | Wajib | Isi |
 |---|---|---|
@@ -9,9 +9,9 @@ Semua pengaturan dibaca dari berkas `.env` di folder proyek. Salin dari [`.env.e
 | `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` | | Akun pengelola. Kata sandinya 8 sampai 128 karakter |
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | | Pengirim kode email |
 | `TRUSTED_PROXIES` | | Jumlah proxy di depan aplikasi. Bawaannya 0 |
-| `VITE_ADMIN_WHATSAPP`, `VITE_ADMIN_EMAIL` | | Kontak yang tampil di beranda untuk semua pengunjung |
+| `VITE_ADMIN_WHATSAPP`, `VITE_ADMIN_EMAIL` | | Kontak awal di beranda. Dipakai server sekali, saat pengaturan website belum ada di database |
 
-Jalankan ulang aplikasi setelah mengubah `.env`. Dua variabel `VITE_` ditanam ke dalam halaman, jadi versi build perlu `npm run build` lagi.
+Jalankan ulang aplikasi setelah mengubah `.env`. Kontak di beranda hanya diambil dari sana sekali, saat pengaturan website belum ada di database, walau waktu itu masih kosong. Setelah itu kontak, jam layanan, pemberitahuan di beranda, dan pendaftaran diatur lewat halaman admin **Pengaturan website**.
 
 ## Database
 
@@ -19,7 +19,7 @@ Aplikasi menyiapkan tabelnya sendiri setiap kali dinyalakan dan menulis hasilnya
 
 | Keadaan database | Yang dilakukan |
 |---|---|
-| Kosong | Membuat semua tabel, lalu akun superadmin dari `.env` |
+| Kosong | Membuat semua tabel, lalu akun superadmin dan kontak awal di beranda dari `.env` |
 | Lengkap | Tidak mengubah apa pun |
 | Ada tabel atau kolom tambahan yang kurang | Menambahkan yang kurang. Data lama tetap |
 | Kolom utama hilang | Tidak mengubah apa pun dan menyebut nama kolomnya, karena datanya harus dipulihkan dari cadangan |

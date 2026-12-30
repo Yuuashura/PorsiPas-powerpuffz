@@ -4,15 +4,20 @@ import { ListFilter, useListFilter } from "../../components/list-filter";
 import { ListMotion } from "../../components/list-motion";
 import { PagedList } from "../../components/paged-list";
 import { formatLocalTime } from "../../lib/format";
-import { useListAddress, usePages } from "../../lib/use-pages";
+import { isWholeDay, useListAddress, usePages, useTypedFilter } from "../../lib/use-pages";
 
 export function useActivityLog() {
   const filter = useListFilter("riwayat", activityKinds);
-  const { search, setFilter } = useListAddress();
-  const from = search.get("dari") ?? "";
-  const to = search.get("sampai") ?? "";
-  const history = usePages<Activity>("/api/activity", { kind: filter.shown, from, to });
-  return { ...history, filter, from, to, setFilter };
+  const { search } = useListAddress();
+  return { filter, ...usePages<Activity>("/api/activity", { kind: filter.shown, from: search.get("dari"), to: search.get("sampai") }) };
+}
+
+function DayField({ label, name }: { label: string; name: string }) {
+  const { text, type } = useTypedFilter(name);
+  return (
+    <TextField label={label} type="date" value={text} rule={(day) => isWholeDay(day) ? "" : "Tulis tahun dengan empat angka."}
+      onChange={({ target: { value } }) => type(value, isWholeDay(value))} />
+  );
 }
 
 function ChangeText({ before, after }: ActivityChange) {
@@ -40,10 +45,9 @@ export function ActivityHistory({ log, timezone }: { log: ReturnType<typeof useA
     <section className="panel activity-history">
       <h2>Riwayat akun</h2>
       <ListFilter label="Jenis riwayat" filter={log.filter} />
-      <div className="activity-date-filter" role="group" aria-label="Filter tanggal riwayat">
-        <TextField label="Dari" type="date" value={log.from} onChange={(event) => log.setFilter("dari", event.target.value)} />
-        <span className="activity-date-filter__separator" aria-hidden="true">—</span>
-        <TextField label="Sampai" type="date" value={log.to} onChange={(event) => log.setFilter("sampai", event.target.value)} />
+      <div className="stage-counts" role="group" aria-label="Tanggal riwayat">
+        <DayField label="Dari" name="dari" />
+        <DayField label="Sampai" name="sampai" />
       </div>
       <PagedList list={log} label="riwayat akun" empty={<p className="muted">Belum ada catatan untuk pilihan ini.</p>}>
         {(activities) => <ol>{activities.map((activity) => <ListMotion key={activity.id}><ActivityEntry activity={activity} timezone={timezone} /></ListMotion>)}</ol>}

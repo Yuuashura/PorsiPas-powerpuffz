@@ -102,10 +102,29 @@ test("a working day leaves a readable trail and a repeated request leaves one en
   assert.deepEqual((await activityOf(await signIn(base, other))).map(({ summary }) => summary), ["Masuk"]);
 }, true));
 
+test("closing a plan is noted once, and again for a new plan of the same day", () => withBakery(async ({ api, pool }) => {
+  const { dayPath } = await confirmMorning(api);
+  const plan = (codes: string[]) => expectStatus(api, `${dayPath}/production-draft`, 200, {
+    selections: codes.map((productCode) => ({ productCode, trays: 0, previousTrays: null, usedTrays: 0 })), acknowledgeShortage: false,
+  });
+  const close = (productCode: string) => expectStatus(api, `${dayPath}/production-close`, 200, { productCode });
+  await plan([bread, cheese]);
+  for (const code of [bread, bread, cheese]) await close(code);
+  // A product that is deleted and added again starts without a plan.
+  await pool.query("DELETE FROM production_plan WHERE product_code = $1", [bread]);
+  await plan([bread]);
+  await close(bread);
+  const closed = (await changesOf(api)).map(({ summary }) => summary).filter((summary) => summary.startsWith("Menutup rencana"));
+  assert.deepEqual(closed, ["Menutup rencana Unyil Cokelat", "Menutup rencana Unyil Keju", "Menutup rencana Unyil Cokelat"]);
+}, true));
+
 test("no other spelling of an address changes stock behind the back of the history", () => withBakery(async ({ api }) => {
+  await expectStatus(api, "/inventory/materials", 201, { code: "GULA", name: "Gula", stockGrams: 50, costPerKgIdr: 15_000 });
+  await expectStatus(api, "/inventory/materials/%47ULA", 200, {}, "DELETE");
+  assert.deepEqual((await changesOf(api)).map(({ summary }) => summary), ["Menghapus bahan Gula", "Menambah bahan Gula"]);
   const receipt = { id: randomUUID(), materialCode: "ADONAN", kind: "receipt", grams: 100, note: "" };
   for (const path of ["/inventory/adjustments/", "/Inventory/Adjustments"]) await expectStatus(api, path, 404, receipt);
-  assert.deepEqual(await changesOf(api), []);
+  assert.equal((await changesOf(api)).length, 2);
 }, true));
 
 test("every write has its own entry, and a day is closed and followed once", () => withBakery(async ({ api }) => {

@@ -13,7 +13,8 @@ app.disable("x-powered-by");
 app.set("trust proxy", Number(process.env.TRUSTED_PROXIES ?? 0));
 app.use(protectResponses);
 const pool = connectDatabase();
-const prepared = prepareUntilReady(pool, { email: process.env.SUPERADMIN_EMAIL, password: process.env.SUPERADMIN_PASSWORD });
+const { SUPERADMIN_EMAIL: email, SUPERADMIN_PASSWORD: password, VITE_ADMIN_WHATSAPP: whatsapp, VITE_ADMIN_EMAIL: contactEmail } = process.env;
+const prepared = prepareUntilReady(pool, { email, password, contact: { whatsapp, email: contactEmail } });
 // The home page works without a database. Requests for data wait for the first check, because the tables may still be on their way.
 app.use("/api", (_request, _response, next) => { void prepared.then(() => next()); }, createApi(pool, createMailSender(production)));
 

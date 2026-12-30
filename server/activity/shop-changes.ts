@@ -70,12 +70,13 @@ export const shopChanges: Record<string, Describe> = {
       ],
     };
   },
+  // A batch gets its result once, so its id is all the id this needs.
   "POST /drying/:id/confirm": async ({ pool, bakeryId, params, body }) => {
     const { rows: [batch] } = await pool.query<{ name: string; unit: string | null }>(
       `SELECT p.name, p.stock_unit AS unit FROM drying_batches d JOIN products p ON (p.bakery_id, p.code) = (d.bakery_id, d.product_code)
-       WHERE d.bakery_id = $1 AND d.id = $2 AND d.confirmed_at IS NULL`, [bakeryId, params.id]);
+       WHERE d.bakery_id = $1 AND d.id = $2`, [bakeryId, params.id]);
     return () => batch ? {
-      summary: `Mengonfirmasi hasil olahan ${batch.name}`,
+      operationId: params.id, summary: `Mengonfirmasi hasil olahan ${batch.name}`,
       changes: [{ label: "Hasil", after: amount(body.outputUnits ?? body.outputPackages, batch.unit ?? "bungkus") }],
     } : null;
   },

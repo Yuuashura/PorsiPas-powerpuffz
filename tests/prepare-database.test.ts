@@ -60,6 +60,12 @@ test("an invalid superadmin in .env is explained and not stored", () => withEmpt
   await saveSuperadmin(pool, superadmin);
 }));
 
+test("the first start takes the superadmin and the contact from .env", (context) => withEmptyDatabase(async (pool) => {
+  context.mock.method(console, "log", () => {});
+  await prepareUntilReady(pool, { ...superadmin, contact: { whatsapp: "0812-0000-0001" } });
+  assert.deepEqual((await pool.query("SELECT email, contact_whatsapp AS whatsapp FROM superadmins, site_settings")).rows, [{ email: superadmin.email, whatsapp: "0812-0000-0001" }]);
+}));
+
 test("a wrong database password is tried once and explained", async (context) => {
   const report = context.mock.method(console, "error", () => {});
   const connect = context.mock.fn(async () => { throw Object.assign(new Error("password authentication failed"), { code: "28P01" }); });

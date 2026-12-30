@@ -41,6 +41,7 @@ npm run build
 - **Komentar menjelaskan alasan**, bukan mengulang isi kode.
 - **Teks di layar** memakai bahasa Indonesia sehari-hari. Alasan penolakan muncul di dekat isian yang salah. Kode, komentar, dan nama tes memakai bahasa Inggris.
 - **Rute tulis baru** butuh penjelasan riwayat di `server/activity/`. Tes menolak rute yang terlewat.
+- **Halaman dan isian baru** butuh penjelasan di Panduan: di `src/features/guide/` kalau sama di kedua mode, atau di folder `guide/` milik modenya. Tes menolak yang terlewat.
 - **`db/schema.sql` harus aman dijalankan berulang** dan tidak mengubah data toko yang sudah ada.
 
 ## Yang tidak boleh ikut

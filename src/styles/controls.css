@@ -146,6 +146,31 @@
   text-transform: uppercase;
 }
 
+/* A label and its control on one line, for a choice above a page. */
+.inline-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.check-field {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+}
+
+.check-field input {
+  flex: none;
+  accent-color: var(--ink);
+  width: 17px;
+  min-height: 17px;
+}
+
+.check-field small {
+  display: block;
+}
+
 .field-with-action {
   display: grid;
   align-items: center;

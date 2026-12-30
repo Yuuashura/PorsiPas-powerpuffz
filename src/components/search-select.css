@@ -1,0 +1,145 @@
+.search-select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Only there for the browser, which reads the chosen value here. */
+.stacked-field .search-select-value {
+  position: absolute;
+  width: 1px;
+  min-height: 0;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.search-select__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.search-select__button::after {
+  flex: none;
+  border: 5px solid transparent;
+  border-top-color: currentcolor;
+  translate: 0 3px;
+  content: "";
+}
+
+.stacked-field .search-select__button {
+  justify-content: space-between;
+  width: 100%;
+  border-color: var(--field-line);
+  border-radius: 8px;
+  background: var(--soft);
+  font-weight: 400;
+}
+
+.stacked-field .search-select__button[data-invalid="true"] {
+  border-color: var(--red);
+  box-shadow: 0 0 0 1px var(--red);
+}
+
+/* Without anchor positioning the browser puts the panel in the middle of the screen, where it works just as well. */
+.search-select__panel {
+  width: min(24rem, calc(100% - 24px));
+  margin: auto;
+  font-weight: 400;
+  padding: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 6px 16px var(--float-shadow);
+  color: var(--ink);
+}
+
+.search-select__panel:popover-open {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+  max-height: min(26rem, 70dvh);
+}
+
+.search-select__panel input {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--field-line);
+  background: var(--soft);
+}
+
+.search-select__panel ul {
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+.search-select__panel li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 14px;
+  min-height: 44px;
+  padding: 6px 10px;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.search-select__panel li small {
+  flex: none;
+  max-width: 45%;
+}
+
+.search-select__panel li:hover {
+  background: var(--soft);
+}
+
+.search-select__panel li[data-marked="true"] {
+  background: var(--tint);
+}
+
+.search-select__panel li[aria-selected="true"] {
+  font-weight: 700;
+}
+
+@supports (anchor-scope: --search-select) and (top: anchor(bottom)) {
+  .search-select {
+    anchor-scope: --search-select;
+  }
+
+  .search-select__button {
+    anchor-name: --search-select;
+  }
+
+  /* Opens on the side with more room and never grows past the edge of the screen, so the last choice can always be reached. */
+  .search-select__panel {
+    position-anchor: --search-select;
+    position-area: block-end span-inline-end;
+    position-try: most-height flip-block;
+    inset: auto;
+    margin: 4px 0;
+  }
+
+  .search-select__panel:popover-open {
+    max-height: min(26rem, 100% - 16px);
+  }
+
+  @media (width <= 780px) {
+    .search-select__panel {
+      position-area: block-end span-all;
+      justify-self: center;
+    }
+  }
+}

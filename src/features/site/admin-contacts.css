@@ -1,0 +1,28 @@
+.admin-contacts {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 16px 0 0;
+  list-style: none;
+}
+
+.admin-contacts li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 14px;
+  overflow-wrap: anywhere;
+}
+
+.admin-contacts li > span {
+  min-width: 6.5rem;
+}
+
+.admin-contacts a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

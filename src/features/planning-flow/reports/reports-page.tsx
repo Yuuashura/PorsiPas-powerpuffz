@@ -137,7 +137,7 @@ export function ReportsPage() {
       <PageHeading title="Laporan operasional" description="Lihat penjualan, sisa produksi, pengolahan, dan limbah aktual." />
       {!data ? state : (
         <div className="operation-flow">
-          {data.dates.length > 0 && <div className="forecast-selector">
+          {data.dates.length > 0 && <div className="inline-field">
             <label htmlFor="report-date">Tanggal operasional</label>
             <select id="report-date" value={date ?? data.dates[0]} onChange={(event) => setSearch({ tanggal: event.target.value })}>
               {date && !data.dates.includes(date) && <option value={date}>{date}</option>}

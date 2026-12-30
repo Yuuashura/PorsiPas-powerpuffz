@@ -19,7 +19,9 @@ Karya tim POWERPUFFZ untuk lomba Clean Code INFORMIND FEST Vol. II, subtema EKRA
 - **Penjualan.** Roti terlama keluar lebih dulu. Asal roti bisa dikoreksi, dan permintaan yang tidak terlayani saat stok habis bisa dicatat.
 - **Tutup hari.** Sisa roti dibagi menjadi simpan, olah, alihkan, dan buang. Hari baru bisa ditutup setelah jumlahnya cocok untuk setiap produk.
 - **Laporan.** Rencana dibanding hasil, bahan terpakai, biaya roti yang dibuang, dan perkembangan tujuh hari terakhir. Sisa yang turun baru dihitung sebagai kemajuan kalau permintaan tetap terpenuhi.
-- **Akun toko.** Daftar dengan kode email, lupa kata sandi, riwayat perubahan, dan superadmin yang mengelola akun tanpa bisa membuka data toko.
+- **Akun toko.** Daftar dengan kode email, lupa kata sandi, ganti email dengan dua kode, dan riwayat perubahan yang bisa disaring per tanggal.
+- **Pengelola.** Superadmin mengatur akun, kontak di beranda, pendaftaran, dan pengumuman untuk semua toko tanpa bisa membuka data toko.
+- **Panduan.** Setiap halaman dan isian dijelaskan di dalam aplikasi dan bisa dicari.
 
 | Rencana produksi | Laporan harian |
 |---|---|
@@ -45,7 +47,7 @@ Langkah 1 sampai 4 cukup dikerjakan sekali. Setelah itu tinggal `npm run dev`.
 ### 1. Siapkan alatnya
 
 - [Git](https://git-scm.com/downloads)
-- [Node.js 24](https://nodejs.org/en/download). Versi terendah yang diterima 22.12. Periksa dengan `node --version`.
+- [Node.js 24](https://nodejs.org/en/download). Versi terendah yang diterima 22.15. Periksa dengan `node --version`.
 - [PostgreSQL 18](https://www.postgresql.org/download/). Saat memasang di Windows, catat kata sandi untuk pengguna `postgres`.
 
 ### 2. Ambil kode dan pasang dependensi
@@ -109,7 +111,7 @@ Karakter khusus di kata sandi ditulis dalam bentuk URL, misalnya `@` menjadi `%4
 npm run dev
 ```
 
-Terminal menulis `PorsiPas siap di http://127.0.0.1:5173`, lalu `Database kosong. 28 tabel PorsiPas dibuat.` Buka <http://127.0.0.1:5173>.
+Terminal menulis `PorsiPas siap di http://127.0.0.1:5173`, lalu `Database kosong. 30 tabel PorsiPas dibuat.` Buka <http://127.0.0.1:5173>.
 
 ### 6. Daftarkan toko pertama
 
@@ -175,7 +177,7 @@ flowchart LR
 | `server/activity/` | Riwayat akun dan perubahan data toko |
 | `server/planning-flow/`, `src/features/planning-flow/` | Mode perencanaan, alur utama aplikasi |
 | `server/shift-flow/`, `src/features/shift-flow/` | Mode shift untuk toko lama |
-| `src/features/` lainnya | Beranda, halaman masuk, persediaan, panduan, profil, dan superadmin |
+| `src/features/` lainnya | Beranda, halaman masuk, katalog produk, persediaan, panduan, profil, kontak admin, dan superadmin |
 | `src/components/`, `src/lib/` | Komponen dan fungsi yang dipakai banyak halaman |
 | `db/schema.sql` | Satu-satunya penjelasan bentuk database. Aman dijalankan berulang |
 | `tests/` | Tes aturan bisnis dan tes API terhadap PostgreSQL sungguhan |

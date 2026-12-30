@@ -1,6 +1,7 @@
 import { EMAIL_CODE_LENGTH, EMAIL_MAX_LENGTH, PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, USERNAME_MAX_LENGTH } from "./accounts";
 import { isCatalogCode, normalizeCatalogCode } from "./catalog";
 import { MAX_STOCK_NOTE_LENGTH } from "./inventory";
+import { MAX_ANNOUNCEMENT_LENGTH, MAX_HOURS_LENGTH, MAX_NOTICE_LENGTH } from "./site";
 
 /** Returns why a value is refused, or an empty string. Forms show the reason beside the field and the API sends the same words. */
 export type FieldRule = (value: unknown) => string;
@@ -61,6 +62,16 @@ export const productCodeProblem: FieldRule = (value) => catalogCodeProblem(value
 
 export const emailProblem = shapeRule("Email",
   (email) => email.length <= EMAIL_MAX_LENGTH && emailShape.test(email) && !invisibleCharacter.test(email), "Tulis email lengkap, misalnya toko@contoh.com.");
+
+/** A contact on the home page may stay empty. */
+const optional = (rule: FieldRule): FieldRule => (value) => readText(value) === "" ? "" : rule(value);
+
+export const contactEmailProblem = optional(emailProblem);
+export const whatsappProblem = optional(shapeRule("Nomor WhatsApp", (number) => /^(?:0|62(?!0)|\+(?!620))\d{7,14}$/.test(number.replace(/[\s()-]/g, "")),
+  "Tulis nomor WhatsApp lengkap, misalnya 0812-3456-7890 atau +62 812-3456-7890."));
+export const serviceHoursProblem = textRule("Jam layanan", MAX_HOURS_LENGTH, false);
+export const homeNoticeProblem = textRule("Pemberitahuan", MAX_NOTICE_LENGTH, false);
+export const announcementProblem = textRule("Isi pengumuman", MAX_ANNOUNCEMENT_LENGTH, true);
 
 export const usernameProblem = shapeRule("Username", (username) => usernameShape.test(username),
   `Username 3 sampai ${USERNAME_MAX_LENGTH} karakter, memakai huruf a sampai z, angka, titik, garis bawah, atau tanda hubung, tanpa spasi.`);

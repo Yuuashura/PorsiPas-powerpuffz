@@ -54,6 +54,11 @@ export function restorePortions(lots: BreadLot[], portions: LotPortion[]) {
   return lots.map((lot) => ({ ...lot, availableUnits: lot.availableUnits + (restored.get(lot.id) ?? 0) }));
 }
 
+/** Only lots that can still be chosen count. One that sold out in the meantime has no field, so nobody could correct it. */
+export function filledPortions(lots: BreadLot[], counts: ReadonlyMap<string, number>): LotPortion[] {
+  return lots.map(({ id }) => ({ lotId: id, units: counts.get(id) ?? 0 })).filter(({ units }) => units > 0);
+}
+
 export function validPortions(lots: BreadLot[], portions: LotPortion[], units: number) {
   return new Set(portions.map(({ lotId }) => lotId)).size === portions.length
     && portions.reduce((total, portion) => total + portion.units, 0) === units

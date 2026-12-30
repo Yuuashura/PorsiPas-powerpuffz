@@ -1,6 +1,7 @@
 import express from "express";
 import type { Pool } from "pg";
 import { mountAccountSettings } from "./access/account-settings";
+import { mountEmailChange } from "./access/email-change";
 import { mountAccounts } from "./access/accounts";
 import { mountPasswordReset } from "./access/password-reset";
 import { mountRegistration } from "./access/registration";
@@ -15,6 +16,7 @@ import { mountProductPhotos } from "./catalog";
 import { handleApiError } from "./http";
 import { mountInventoryRoutes } from "./inventory-routes";
 import type { SendMail } from "./mailer";
+import { mountAnnouncements, mountSite, mountSiteAdmin } from "./site";
 import { mountPlanningFlow } from "./planning-flow/routes";
 import { mountProductRemoval } from "./product-removal";
 import { mountShiftFlow } from "./shift-flow/routes";
@@ -29,13 +31,17 @@ export function createApi(pool: Pool, sendMail: SendMail) {
   api.use(express.json({ limit: "64kb" }));
 
   api.use(refuseCrossSiteWrites);
+  mountSite(api, pool);
   mountSignIn(api, pool, sendMail, signInFailures);
   mountRegistration(api, pool, sendMail);
   mountPasswordReset(api, pool, sendMail, signInFailures);
   api.use(requireSession(pool));
-  mountAccounts(api, pool);
+  mountAccounts(api, pool, sendMail);
+  mountSiteAdmin(api, pool);
   api.use(requireBakery);
-  mountAccountSettings(api, pool, sendMail, signInFailures);
+  mountAnnouncements(api, pool);
+  mountAccountSettings(api, pool, signInFailures);
+  mountEmailChange(api, pool, sendMail);
   mountActivityLog(api, pool);
   api.use(recordChanges(pool));
   mountBakeryProfile(api, pool);

@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS email_codes (
 );
 ALTER TABLE email_codes DROP COLUMN IF EXISTS attempts_left;
 ALTER TABLE email_codes DROP CONSTRAINT IF EXISTS email_codes_purpose_check;
-ALTER TABLE email_codes ADD CONSTRAINT email_codes_purpose_check CHECK (purpose IN ('registration', 'password-reset', 'email-change'));
+ALTER TABLE email_codes ADD CONSTRAINT email_codes_purpose_check CHECK (purpose IN ('registration', 'password-reset', 'current-email', 'email-change'));
 CREATE INDEX IF NOT EXISTS email_codes_by_address ON email_codes (email, purpose, created_at);
 
 CREATE TABLE IF NOT EXISTS pending_registrations (
@@ -51,6 +51,8 @@ CREATE TABLE IF NOT EXISTS pending_email_changes (
   token_hash text PRIMARY KEY REFERENCES email_codes(token_hash) ON DELETE CASCADE,
   bakery_id text NOT NULL REFERENCES bakeries(id)
 );
+-- Set once the code sent to the current address was entered. Only then may another address be chosen.
+ALTER TABLE pending_email_changes ADD COLUMN IF NOT EXISTS proven_at timestamptz;
 
 -- Wrong codes are counted per address, because every new code would otherwise start a new count.
 CREATE TABLE IF NOT EXISTS code_failures (
@@ -79,6 +81,24 @@ CREATE INDEX IF NOT EXISTS account_activity_latest ON account_activity (bakery_i
 CREATE TABLE IF NOT EXISTS superadmins (
   email text PRIMARY KEY,
   password_hash text NOT NULL
+);
+
+-- One row for the whole website. The admin changes it on the website page.
+CREATE TABLE IF NOT EXISTS site_settings (
+  id boolean PRIMARY KEY DEFAULT true CHECK (id),
+  contact_whatsapp text NOT NULL DEFAULT '',
+  contact_email text NOT NULL DEFAULT '',
+  contact_hours text NOT NULL DEFAULT '',
+  home_notice text NOT NULL DEFAULT '',
+  registration_open boolean NOT NULL DEFAULT true
+);
+
+-- Every shop sees a message from its first to its last day, counted in the time zone of that shop.
+CREATE TABLE IF NOT EXISTS announcements (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  message text NOT NULL,
+  first_day date NOT NULL,
+  last_day date NOT NULL CHECK (last_day >= first_day)
 );
 
 -- A session belongs to either one bakery or the superadmin, never both.

@@ -1,20 +1,23 @@
-import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import { PageHeading } from "../../components/page-heading";
-import type { GuideContent, GuideTopic } from "./guide-content";
+import { SearchField, useSearchText } from "../../components/search-field";
+import type { GuideContent, GuideQuestion, GuideTermGroup } from "./guide-content";
+import { searchGuide } from "./guide-search";
+import { GuideDefinitions, GuideSteps, GuideTopicDetails } from "./guide-topic";
 import "./guide.css";
 
-const sections = {
-  start: { id: "mulai", title: "Mulai dari sini" },
-  setup: { id: "persiapan", title: "Siapkan bakery" },
-  operations: { id: "operasional", title: "Jalankan hari ini" },
-  followUp: { id: "olahan-laporan", title: "Olahan dan laporan" },
-  example: { id: "contoh", title: "Contoh penggunaan" },
-  help: { id: "bantuan", title: "Jika ada kendala" },
-};
+/** Opens the topic named in the address, so the Panduan button of a page leads straight to its own explanation. */
+function useLinkedTopic() {
+  const { hash } = useLocation();
+  useEffect(() => {
+    const target = document.getElementById(hash.slice(1));
+    if (target instanceof HTMLDetailsElement) target.open = true;
+    target?.scrollIntoView();
+  }, [hash]);
+}
 
-function GuideSection({ section, children }: { section: { id: string; title: string }; children: ReactNode }) {
-  const { id, title } = section;
+function GuidePart({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section className="panel guide-section" aria-labelledby={id}>
       <h2 id={id} tabIndex={-1}>{title}</h2>
@@ -23,60 +26,73 @@ function GuideSection({ section, children }: { section: { id: string; title: str
   );
 }
 
-function GuideSteps({ steps }: { steps: readonly string[] }) {
-  return <ol className="guide-steps">{steps.map((step) => <li key={step}>{step}</li>)}</ol>;
+function StartPart({ intro, firstDay, everyDay }: GuideContent["start"]) {
+  return (
+    <>
+      {intro.map((text) => <p key={text}>{text}</p>)}
+      <h3>Hari pertama</h3>
+      <GuideSteps steps={firstDay} />
+      <h3>Setiap hari</h3>
+      <GuideSteps steps={everyDay} />
+      <h3>Cara memakai panduan ini</h3>
+      <p>Setiap halaman punya bagiannya sendiri: langkah, arti setiap isian, tombol, dan angka yang tampil. Ketik kata yang ingin
+        kamu ketahui di Cari di panduan. Tombol Panduan di bagian atas layar membuka penjelasan halaman yang sedang kamu lihat.</p>
+    </>
+  );
 }
 
-function GuideTopics({ topics }: { topics: readonly GuideTopic[] }) {
+function TermsPart({ groups }: { groups: readonly GuideTermGroup[] }) {
+  return groups.map(({ title, terms }) => <div key={title}><h3>{title}</h3><GuideDefinitions entries={terms} /></div>);
+}
+
+function QuestionsPart({ questions, open }: { questions: readonly GuideQuestion[]; open: boolean }) {
   return (
     <div className="guide-entries">
-      {topics.map(({ path, label, when, steps, result }) => (
-        <details className="animated-details" key={path}>
-          <summary>{label}</summary>
-          <div className="guide-entry">
-            <p>{when}</p>
-            <GuideSteps steps={steps} />
-            <p><strong>Setelah disimpan.</strong> {result}</p>
-            <Link className="button button--outline" to={path}>Buka menu {label}</Link>
-          </div>
+      {questions.map(({ question, answer }) => (
+        <details className="animated-details" key={question} open={open}>
+          <summary>{question}</summary>
+          <div className="guide-entry"><p>{answer}</p></div>
         </details>
       ))}
     </div>
   );
 }
 
+/** While someone searches, only what fits stays, and it stands open. */
+function guideParts(guide: GuideContent, query: string) {
+  const { termGroups, sections, questions } = searchGuide(guide, query);
+  const searching = query !== "";
+  const parts: { id: string; title: string; content: ReactNode }[] = sections.map(({ id, title, intro, topics }) => ({
+    id, title, content: <>
+      <p>{intro}</p>
+      <div className="guide-entries">{topics.map((topic) => <GuideTopicDetails key={topic.id} topic={topic} open={searching} />)}</div>
+    </>,
+  }));
+  if (termGroups.length) parts.unshift({ id: "istilah", title: "Arti istilah", content: <TermsPart groups={termGroups} /> });
+  if (!searching) {
+    parts.unshift({ id: "mulai", title: "Mulai dari sini", content: <StartPart {...guide.start} /> });
+    parts.push({ id: "contoh", title: "Contoh satu hari", content: <><h3>{guide.example.title}</h3><GuideSteps steps={guide.example.steps} /></> });
+  }
+  if (questions.length) parts.push({ id: "bantuan", title: "Jika ada kendala", content: <QuestionsPart questions={questions} open={searching} /> });
+  return parts;
+}
+
 export function GuidePage({ guide }: { guide: GuideContent }) {
+  const parts = guideParts(guide, useSearchText());
+  useLinkedTopic();
   return (
     <>
       <PageHeading title="Panduan PorsiPas" description={guide.description} />
       <div className="guide-layout">
-        <nav className="panel guide-index" aria-label="Daftar isi panduan">
-          <h2>Daftar isi</h2>
-          <ul>{Object.values(sections).map(({ id, title }) => <li key={id}><a href={`#${id}`}>{title}</a></li>)}</ul>
-        </nav>
+        <div className="panel guide-index">
+          <SearchField label="Cari di panduan" placeholder="Misalnya WMA" />
+          <nav aria-label="Daftar isi panduan">
+            <ul>{parts.map(({ id, title }) => <li key={id}><a href={`#${id}`}>{title}</a></li>)}</ul>
+          </nav>
+        </div>
         <div className="guide-sections">
-          <GuideSection section={sections.start}>
-            <p>{guide.start}</p>
-            <p>{guide.dailyFlow}</p>
-            <Link className="button button--outline" to="/">Buka dasbor</Link>
-          </GuideSection>
-          <GuideSection section={sections.setup}><GuideTopics topics={guide.setup} /></GuideSection>
-          <GuideSection section={sections.operations}><GuideTopics topics={guide.operations} /></GuideSection>
-          <GuideSection section={sections.followUp}><GuideTopics topics={guide.followUp} /></GuideSection>
-          <GuideSection section={sections.example}>
-            <h3>{guide.example.title}</h3>
-            <GuideSteps steps={guide.example.steps} />
-          </GuideSection>
-          <GuideSection section={sections.help}>
-            <div className="guide-entries">
-              {guide.questions.map(({ question, answer }) => (
-                <details className="animated-details" key={question}>
-                  <summary>{question}</summary>
-                  <div className="guide-entry"><p>{answer}</p></div>
-                </details>
-              ))}
-            </div>
-          </GuideSection>
+          {parts.map(({ id, title, content }) => <GuidePart key={id} id={id} title={title}>{content}</GuidePart>)}
+          {parts.length === 0 && <p className="panel" role="status">Tidak ada penjelasan yang cocok. Coba kata lain, misalnya loyang atau stok.</p>}
         </div>
       </div>
     </>
