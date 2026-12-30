@@ -134,8 +134,16 @@ const activity: GuideTopic = {
   label: "Riwayat akun",
   path: "/pengaturan",
   purpose: "Melihat siapa yang masuk, dari perangkat apa, dan data apa yang berubah. Letaknya di bagian bawah halaman Pengaturan.",
-  steps: ["Pilih Semua, Login, Akun, atau Data toko untuk menyaring catatan.", "Baca catatannya dari atas. Yang terbaru tampil lebih dulu."],
-  fields: [{ name: "Jenis riwayat", rule: "Pilih satu", text: "Login berisi masuk dan percobaan yang gagal. Akun berisi pembuatan akun, perubahan email, username, dan kata sandi, serta tindakan admin. Data toko berisi perubahan profil toko, produk, bahan, dan catatan harian." }],
+  steps: [
+    "Pilih Semua, Login, Akun, atau Data toko untuk menyaring catatan.",
+    "Mencari tanggal tertentu? Isi Dari, Sampai, atau keduanya. Untuk melihat satu hari penuh, isi tanggal yang sama di kedua kolom.",
+    "Baca catatannya dari atas. Yang terbaru tampil lebih dulu.",
+  ],
+  fields: [
+    { name: "Jenis riwayat", rule: "Pilih satu", text: "Login berisi masuk dan percobaan yang gagal. Akun berisi pembuatan akun, perubahan email, username, dan kata sandi, serta tindakan admin. Data toko berisi perubahan profil toko, produk, bahan, dan catatan harian." },
+    { name: "Dari", rule: "Opsional", text: "Tanggal pertama yang ingin dilihat, menurut zona waktu toko. Kosongkan untuk melihat catatan sejak awal." },
+    { name: "Sampai", rule: "Opsional, tidak sebelum Dari", text: "Tanggal terakhir yang ingin dilihat. Catatan sepanjang hari itu ikut tampil. Kosongkan untuk melihat sampai catatan terbaru." },
+  ],
   readings: [
     { name: "Dari … menjadi …", text: "Nilai sebelum dan sesudah diubah." },
     { name: "Perangkat dan alamat IP", text: "Peramban, jenis perangkat, dan nomor jaringan yang dipakai. Jika ada yang tidak kamu kenali, segera ganti kata sandi." },

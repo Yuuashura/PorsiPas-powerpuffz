@@ -7,10 +7,56 @@ import type { Page } from "../shared/paging";
 import { findDescription } from "../server/activity/change-log";
 import { describeDevice } from "../server/activity/device";
 import { dayAfter, type OperationDay } from "../shared/operations";
-import { bread, cheese, confirmMorning, expectStatus, signIn, signInSuperadmin, withBakery, type Api } from "./harness";
+import {
+  bread, cheese, confirmMorning, expectStatus, planningBakery, signIn, signInSuperadmin, withBakery, type Api,
+} from "./harness";
 
 const activityOf = async (api: Api, query = "") => (await api.get<Page<Activity>>(`/activity${query}`)).rows;
 const changesOf = (api: Api) => activityOf(api, "?kind=change");
+
+test("activity dates include the whole local day and only the selected shop and kind", () => withBakery(async ({ api, pool }) => {
+  await pool.query(
+    `INSERT INTO account_activity (bakery_id, kind, summary, occurred_at) VALUES
+       ($1, 'change', 'Before', '2026-12-29 16:59:59.999999+00'),
+       ($1, 'change', 'Start',  '2026-12-29 17:00:00+00'),
+       ($1, 'account', 'Email', '2026-12-30 02:00:00+00'),
+       ($1, 'change', 'End',    '2026-12-30 16:59:59.999999+00'),
+       ($1, 'change', 'After',  '2026-12-30 17:00:00+00')`, [planningBakery],
+  );
+  await pool.query(
+    `INSERT INTO account_activity (bakery_id, kind, summary, occurred_at)
+     SELECT id, 'change', 'Other shop', '2026-12-30 02:00:00+00' FROM bakeries WHERE id <> $1`, [planningBakery],
+  );
+  const changes = async (range: string) => (await activityOf(api, `?kind=change&${range}`)).map(({ summary }) => summary);
+  assert.deepEqual(await changes("from=2026-12-30&to=2026-12-30"), ["End", "Start"]);
+  assert.deepEqual(await changes("from=2026-12-30"), ["After", "End", "Start"]);
+  assert.deepEqual(await changes("to=2026-12-30"), ["End", "Start", "Before"]);
+  assert.deepEqual(await changes("from=2026-12-29&to=2026-12-31"), ["After", "End", "Start", "Before"]);
+}, true));
+
+test("the same events follow the shop timezone when the owner changes it", () => withBakery(async ({ api, pool }) => {
+  await pool.query(
+    `INSERT INTO account_activity (bakery_id, kind, summary, occurred_at) VALUES
+       ($1, 'change', 'Midnight in Jayapura', '2026-12-29 15:00:00+00'),
+       ($1, 'change', 'Midnight in Makassar', '2026-12-29 16:00:00+00'),
+       ($1, 'change', 'Midnight in Jakarta',  '2026-12-29 17:00:00+00')`, [planningBakery],
+  );
+  for (const [timezone, expected] of [["Asia/Jakarta", 1], ["Asia/Makassar", 2], ["Asia/Jayapura", 3]] as const) {
+    await pool.query("UPDATE bakeries SET timezone = $1 WHERE id = $2", [timezone, planningBakery]);
+    const rows = await activityOf(api, "?kind=change&from=2026-12-30&to=2026-12-30");
+    assert.equal(rows.length, expected, timezone);
+  }
+}, true));
+
+test("activity history rejects invalid, repeated and reversed dates", () => withBakery(async ({ api }) => {
+  for (const query of [
+    "from=2026-02-29", "to=2026-04-31", "from=2026-12-31&to=2026-12-30",
+    "from=2026-12-29&from=2026-12-30", "to=2026-12-29&to=2026-12-30",
+  ]) {
+    await expectStatus(api, `/activity?${query}`, 400);
+  }
+  await expectStatus(api, "/activity?from=2024-02-29&to=2024-02-29", 200);
+}));
 
 test("every route that changes shop data has a description", async () => {
   const folders = ["server/planning-flow", "server/shift-flow"];
