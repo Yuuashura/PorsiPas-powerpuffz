@@ -9,9 +9,9 @@ Semua pengaturan dibaca dari berkas `.env` di folder proyek. Salin dari [`.env.e
 | `SUPERADMIN_EMAIL`, `SUPERADMIN_PASSWORD` | | Akun pengelola. Kata sandinya 8 sampai 128 karakter |
 | `GMAIL_USER`, `GMAIL_APP_PASSWORD` | | Pengirim kode email |
 | `TRUSTED_PROXIES` | | Jumlah proxy di depan aplikasi. Bawaannya 0 |
-| `VITE_ADMIN_WHATSAPP`, `VITE_ADMIN_EMAIL` | | Kontak yang tampil di beranda untuk semua pengunjung |
+| `VITE_ADMIN_WHATSAPP`, `VITE_ADMIN_EMAIL` | | Kontak awal di beranda. Dipakai sekali saat pengaturan website belum ada di database |
 
-Jalankan ulang aplikasi setelah mengubah `.env`. Dua variabel `VITE_` ditanam ke dalam halaman, jadi versi build perlu `npm run build` lagi.
+Jalankan ulang aplikasi setelah mengubah `.env`. Setelah kontak tersimpan, ubah lewat halaman admin **Pengaturan website**, bukan lewat `.env`.
 
 ## Database
 

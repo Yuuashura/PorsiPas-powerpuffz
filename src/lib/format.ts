@@ -9,6 +9,10 @@ export const formatMoney = (value: number) => `Rp${formatNumber(value)}`;
 export const formatDate = (isoDay: string) => dateFormatter.format(new Date(isoDay));
 export const formatShortDate = (isoDay: string) => shortDateFormatter.format(new Date(isoDay));
 
+/** One day stands alone, and two days are written as "Rab, 30 Des sampai Jum, 1 Jan". */
+export const formatDayRange = (firstDay: string, lastDay: string) =>
+  firstDay === lastDay ? formatShortDate(firstDay) : `${formatShortDate(firstDay)} sampai ${formatShortDate(lastDay)}`;
+
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 
 /** 45 seconds is "0:45" and two hours is "2:00:00". */

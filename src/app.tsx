@@ -63,7 +63,7 @@ export function App() {
   if (!session) return <SignedOutPages session={session} error={error} reload={reloadSession} />;
   if (error) return <WholePageState error={error} retry={reloadSession} />;
   const superadmin = session.role === "superadmin";
-  if (accessPaths.includes(pathname) || (superadmin && pathname !== "/")) return <Navigate to="/" replace />;
+  if (accessPaths.includes(pathname)) return <Navigate to="/" replace />;
   const Workspace = !superadmin && session.operationMode === "planning" ? PlanningWorkspace : ShiftWorkspace;
   return (
     <Suspense fallback={<WholePageState error="" retry={reloadSession} />}>

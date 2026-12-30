@@ -173,14 +173,12 @@
     margin-block: 4px;
   }
 
-  .check-field,
   .plan-acknowledge {
     display: flex;
     align-items: start;
     gap: 10px;
   }
 
-  .check-field input,
   .plan-acknowledge input,
   .batch-option input {
     accent-color: var(--ink);

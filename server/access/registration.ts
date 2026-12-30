@@ -1,11 +1,13 @@
 import type { Router } from "express";
 import type { Pool, PoolClient } from "pg";
 import { usernameProblem } from "../../shared/field-rules";
+import { registrationClosed } from "../../shared/site";
 import { recordQuietly } from "../activity/activity-log";
 import { withTransaction } from "../database";
 import { refuse, sendOperationResult } from "../http";
 import type { SendMail } from "../mailer";
 import { addressGroup, limitRequests } from "../request-limit";
+import { readSiteSettings } from "../site";
 import { existingAccountCodeMail, existingAccountMail, registrationCodeMail } from "./account-mail";
 import { describeDuplicate, emailTaken, findAccount, findRecoverable, insertAccount, reopenAccount, usernameTaken } from "./account-store";
 import { hashPassword, normalizeUsername, parseNewCredentials, sha256, verifyPassword, type Credentials } from "./credentials";
@@ -118,6 +120,8 @@ export function mountRegistration(api: Router, pool: Pool, sendMail: SendMail) {
   api.post("/registration", limitCodes, async (request, response) => {
     const registration = parseRegistration(request.body ?? {});
     if (typeof registration === "string") return refuse(response, registration);
+    // Whoever already has a code may still finish. Only new registrations wait.
+    if (!(await readSiteSettings(pool)).registrationOpen) return sendOperationResult(response, { status: 403, message: registrationClosed });
     return sendOperationResult(response, await startRegistration(pool, sendMail, registration));
   });
   api.post("/registration/resend", limitCodes, async (request, response) => {

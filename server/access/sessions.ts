@@ -88,6 +88,11 @@ export function requireSession(pool: Pool): RequestHandler {
   };
 }
 
+export const requireSuperadmin: RequestHandler = (_request, response, next) => {
+  if (currentSession(response).role === "superadmin") return next();
+  response.status(403).json({ message: "Hanya admin PorsiPas yang bisa membuka bagian ini." });
+};
+
 export const requireBakery: RequestHandler = (_request, response, next) => {
   const session = currentSession(response);
   if (session.role !== "bakery") {

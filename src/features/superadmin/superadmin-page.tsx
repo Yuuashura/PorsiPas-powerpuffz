@@ -1,79 +1,34 @@
-import { useEffect } from "react";
-import type { BakeryAccount } from "../../../shared/accounts";
-import { bakeryNameProblem } from "../../../shared/field-rules";
+import { Navigate, NavLink, Route, Routes } from "react-router-dom";
 import { ActionConfirmationProvider } from "../../components/action-confirmation";
-import { ToastViewport, useToast } from "../../components/action-toast";
+import { ToastViewport } from "../../components/action-toast";
 import { BrandMark } from "../../components/brand-mark";
-import { TextField } from "../../components/form-field";
 import { LogoutButton } from "../../components/logout-button";
-import { PageHeading } from "../../components/page-heading";
-import { PagedList } from "../../components/paged-list";
-import { SearchField, useSearchText } from "../../components/search-field";
-import { SubmitButton } from "../../components/submit-button";
-import { useJsonAction } from "../../components/use-json-action";
-import { usePages, type Pages } from "../../lib/use-pages";
-import { EmailField } from "../access/account-fields";
-import { AccountRow } from "./account-row";
-import { NewPasswordField } from "./new-password-field";
+import { AccountsPage } from "./accounts-page";
+import { WebsitePage } from "./website-page";
 import "./superadmin.css";
 
-function RegisterBakeryForm({ onRegistered }: { onRegistered: () => void }) {
-  const { send, sending } = useJsonAction();
-  const showToast = useToast();
-  return (
-    <form className="panel operation-editor" onSubmit={async (event) => {
-      event.preventDefault();
-      const form = event.currentTarget;
-      const account = await send<{ email: string }>("/api/accounts", Object.fromEntries(new FormData(form)));
-      if (!account) return;
-      form.reset();
-      showToast("success", `Akun ${account.email} sudah bisa dipakai masuk.`);
-      onRegistered();
-    }}>
-      <h2>Daftarkan bakery</h2>
-      <TextField label="Nama bakery" name="name" required rule={bakeryNameProblem} maxLength={100} autoComplete="off" />
-      <EmailField label="Email bakery" autoComplete="off" />
-      <NewPasswordField label="Kata sandi awal" />
-      <SubmitButton sending={sending} busyLabel="Mendaftarkan…">Daftarkan bakery</SubmitButton>
-    </form>
-  );
-}
-
-function AccountList({ list, searching }: { list: Pages<BakeryAccount>; searching: boolean }) {
-  return (
-    <PagedList list={list} label="akun bakery" empty={
-      <p>{searching ? "Tidak ada akun yang cocok. Coba kata lain." : "Belum ada akun. Isi formulir Daftarkan bakery untuk membuat akun pertama."}</p>
-    }>
-      {(accounts) => <ul className="account-list">
-        {accounts.map((account) => <AccountRow key={account.bakeryId} account={account} onChanged={list.reload} />)}
-      </ul>}
-    </PagedList>
-  );
-}
+const websitePath = "/pengaturan-website";
 
 export function SuperadminPage({ email, onLogout }: { email: string; onLogout: () => void }) {
-  const searchText = useSearchText();
-  const list = usePages<BakeryAccount>("/api/accounts", { search: searchText });
-  useEffect(() => { document.title = "Akun bakery · PorsiPas"; }, []);
   return (
     <div className="planning-theme superadmin-layout">
       <ActionConfirmationProvider>
         <a className="skip-link" href="#main-content">Lewati ke konten</a>
         <header className="superadmin-bar">
           <span className="brand"><BrandMark />PorsiPas</span>
+          <nav aria-label="Menu admin">
+            <NavLink to="/" end>Akun bakery</NavLink>
+            <NavLink to={websitePath}>Pengaturan website</NavLink>
+          </nav>
           <span className="superadmin-bar__email">{email}</span>
           <LogoutButton onLogout={onLogout} />
         </header>
         <main className="content workspace-page" id="main-content" tabIndex={-1}>
-          <PageHeading title="Akun bakery" description="Lihat bakery yang mendaftar dan atur siapa yang bisa masuk." />
-          <div className="two-column-layout">
-            <section className="panel">
-              <h2>Akun terdaftar</h2>
-              <SearchField label="Cari akun" placeholder="Nama, email, atau username" />
-              <AccountList list={list} searching={Boolean(searchText)} />
-            </section>
-            <RegisterBakeryForm onRegistered={list.reload} />
-          </div>
+          <Routes>
+            <Route path="/" element={<AccountsPage />} />
+            <Route path={websitePath} element={<WebsitePage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
         </main>
       </ActionConfirmationProvider>
       <ToastViewport />

@@ -51,6 +51,14 @@ export function emailChangedMail(): MailText {
   };
 }
 
+/** Sent to the address the admin moved an account to. */
+export function emailAssignedMail(): MailText {
+  return {
+    subject: "Akun PorsiPas kamu sekarang memakai email ini",
+    text: "Admin PorsiPas memindahkan akun tokomu ke email ini. Masuk memakai email ini dan kata sandi yang sama.\n\nAbaikan email ini jika kamu tidak punya akun PorsiPas.",
+  };
+}
+
 /** Sent instead of a code, so the forms never reveals which addresses already have an account. */
 export function existingAccountMail(): MailText {
   return {

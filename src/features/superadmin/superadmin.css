@@ -16,6 +16,25 @@
   margin: 0;
 }
 
+.superadmin-bar nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+
+.superadmin-bar nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 650;
+}
+
+.superadmin-bar nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 6px;
+}
+
 .superadmin-bar__email {
   margin-inline-start: auto;
   min-width: 0;
@@ -25,6 +44,14 @@
 
 .superadmin-layout .panel:not(.operation-editor) > .stacked-field {
   margin-block: 12px;
+}
+
+.superadmin-layout .panel > form {
+  margin-top: 12px;
+}
+
+.superadmin-layout .panel > h3 {
+  margin: 28px 0 8px;
 }
 
 .account-list {

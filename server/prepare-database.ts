@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import { setTimeout } from "node:timers/promises";
 import type { Pool, PoolClient } from "pg";
 import { ensureSuperadmin, type SuperadminInput } from "./access/superadmin";
+import { ensureSiteSettings } from "./site";
 import { withTransaction } from "./database";
 
 const schemaFile = new URL("../db/schema.sql", import.meta.url);
@@ -82,11 +83,15 @@ function describeProblem(error: unknown) {
   return connectionProblems[errorCode(error)] ?? (error instanceof Error ? error.message : String(error));
 }
 
+/** What .env offers a database that has no superadmin and no website settings yet. */
+type FirstValues = SuperadminInput & { contact?: { whatsapp?: string; email?: string } };
+
 /** Returns the error that is left, or undefined once the database is ready. */
-async function attempt(pool: Pool, superadmin: SuperadminInput, previous?: unknown) {
+async function attempt(pool: Pool, first: FirstValues, previous?: unknown) {
   try {
     console.log(await prepareDatabase(pool));
-    console.log(await ensureSuperadmin(pool, superadmin));
+    console.log(await ensureSuperadmin(pool, first));
+    await ensureSiteSettings(pool, first.contact ?? {});
   } catch (error) {
     const problem = describeProblem(error);
     if (!previous || problem !== describeProblem(previous)) console.error(`Database belum siap. ${problem}`);
@@ -95,16 +100,16 @@ async function attempt(pool: Pool, superadmin: SuperadminInput, previous?: unkno
 }
 
 /** PostgreSQL may start later than the app. The same problem is only reported once. */
-async function keepTrying(pool: Pool, superadmin: SuperadminInput, first: unknown) {
-  let error: unknown = first;
+async function keepTrying(pool: Pool, first: FirstValues, failure: unknown) {
+  let error: unknown = failure;
   // Hosts such as Supabase block an address that keeps sending a wrong password, so that one is not repeated.
   while (error && errorCode(error) !== wrongPassword) {
     await setTimeout(retryMs);
-    error = await attempt(pool, superadmin, error);
+    error = await attempt(pool, first, error);
   }
 }
 
 /** Resolves after the first attempt, so pages can wait for new tables. A failed attempt is repeated in the background. */
-export async function prepareUntilReady(pool: Pool, superadmin: SuperadminInput) {
-  void keepTrying(pool, superadmin, await attempt(pool, superadmin));
+export async function prepareUntilReady(pool: Pool, first: FirstValues) {
+  void keepTrying(pool, first, await attempt(pool, first));
 }

@@ -3,15 +3,13 @@ import { Link, useLocation } from "react-router-dom";
 import { BrandMark } from "../../components/brand-mark";
 import { BreadTray } from "../../components/bread-tray";
 import { DoughText } from "../../components/dough-text";
+import type { SiteSettings } from "../../../shared/site";
+import { useApiData, type ApiData } from "../../lib/api";
 import { dailySteps } from "../../lib/daily-steps";
-import { adminContacts } from "./admin-contacts";
+import { AdminContactList } from "../site/admin-contact-list";
 import { productionExample } from "./production-example";
 import { useSeen } from "./use-seen";
 import "./home.css";
-
-const contacts = adminContacts({
-  whatsapp: import.meta.env.VITE_ADMIN_WHATSAPP, email: import.meta.env.VITE_ADMIN_EMAIL,
-});
 
 const sections = [
   { id: "beranda", label: "Beranda" },
@@ -92,7 +90,7 @@ function DailyFlow() {
   );
 }
 
-function AboutAndContact() {
+function AboutAndContact({ site }: { site: ApiData<SiteSettings> }) {
   const section = useSeen<HTMLDivElement>();
   return (
     <div className="home-about home-reveal" ref={section}>
@@ -104,13 +102,10 @@ function AboutAndContact() {
       </section>
       <section id="kontak">
         <h2>Kontak admin</h2>
-        <p>Hubungi admin jika akunmu dinonaktifkan atau kode verifikasi tidak sampai. Untuk membuat akun,
-          cukup <Link to="/daftar">daftarkan bakery</Link> dengan emailmu.</p>
-        {contacts.length ? (
-          <ul>
-            {contacts.map(({ label, value, href }) => <li key={label}><span>{label}</span><a href={href}>{value}</a></li>)}
-          </ul>
-        ) : <p>Kontak admin belum diisi.</p>}
+        <p>Hubungi admin jika akunmu dinonaktifkan atau kode verifikasi tidak sampai. {site.data?.registrationOpen === false
+          ? "Pendaftaran sedang ditutup, jadi akun baru dibuat lewat admin."
+          : <>Untuk membuat akun, cukup <Link to="/daftar">daftarkan bakery</Link> dengan emailmu.</>}</p>
+        <AdminContactList site={site} />
       </section>
     </div>
   );
@@ -119,6 +114,7 @@ function AboutAndContact() {
 /** The page explains the product, so it stays readable while the session or database is unavailable. */
 export function HomePage({ notice }: { notice?: ReactNode }) {
   const { hash } = useLocation();
+  const site = useApiData<SiteSettings>("/api/site");
   useEffect(() => { document.title = "PorsiPas · Perencanaan produksi bakery"; }, []);
   // The browser looks for the hash target before the session check has rendered this page.
   useEffect(() => { if (hash) document.getElementById(hash.slice(1))?.scrollIntoView(); }, [hash]);
@@ -128,11 +124,12 @@ export function HomePage({ notice }: { notice?: ReactNode }) {
       <a className="skip-link" href="#main-content">Lewati ke konten</a>
       <HomeHeader />
       {notice && <div className="home-notice">{notice}</div>}
+      {site.data?.notice && <p className="home-notice home-notice--admin"><strong>Pemberitahuan.</strong> {site.data.notice}</p>}
       <main id="main-content" tabIndex={-1}>
         <HeroBanner />
         <ProductionExample />
         <DailyFlow />
-        <AboutAndContact />
+        <AboutAndContact site={site} />
       </main>
       <footer className="home-footer">PorsiPas dibuat oleh tim POWERPUFFZ.</footer>
     </div>

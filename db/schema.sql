@@ -83,6 +83,24 @@ CREATE TABLE IF NOT EXISTS superadmins (
   password_hash text NOT NULL
 );
 
+-- One row for the whole website. The admin changes it on the website page.
+CREATE TABLE IF NOT EXISTS site_settings (
+  id boolean PRIMARY KEY DEFAULT true CHECK (id),
+  contact_whatsapp text NOT NULL DEFAULT '',
+  contact_email text NOT NULL DEFAULT '',
+  contact_hours text NOT NULL DEFAULT '',
+  home_notice text NOT NULL DEFAULT '',
+  registration_open boolean NOT NULL DEFAULT true
+);
+
+-- Every shop sees a message from its first to its last day, counted in the time zone of that shop.
+CREATE TABLE IF NOT EXISTS announcements (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  message text NOT NULL,
+  first_day date NOT NULL,
+  last_day date NOT NULL CHECK (last_day >= first_day)
+);
+
 -- A session belongs to either one bakery or the superadmin, never both.
 ALTER TABLE workspace_sessions
   ALTER COLUMN bakery_id DROP NOT NULL,

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import type { Workspace } from "../../shared/workspace";
 import { LogoutButton } from "./logout-button";
+import { NotificationButton } from "./notifications";
 import { WorkspaceAvatar } from "./workspace-avatar";
 import { BrandMark } from "./brand-mark";
 
@@ -98,11 +99,14 @@ function WorkspaceDrawer({ workspace, sections, onLogout }: {
     <>
       <header className="workspace-menu-bar" aria-label="Bilah menu">
         <WorkspaceBrand />
-        <button type="button" className="button button--outline workspace-menu-button" aria-haspopup="dialog"
-          aria-controls="workspace-menu" aria-expanded={open} onClick={show}>
-          <span className="workspace-menu-icon" aria-hidden="true" />
-          Menu
-        </button>
+        <div className="workspace-menu-actions">
+          <NotificationButton />
+          <button type="button" className="button button--outline workspace-menu-button" aria-haspopup="dialog"
+            aria-controls="workspace-menu" aria-expanded={open} onClick={show}>
+            <span className="workspace-menu-icon" aria-hidden="true" />
+            Menu
+          </button>
+        </div>
       </header>
       <dialog ref={drawer} id="workspace-menu" className="workspace-menu-drawer" aria-labelledby="workspace-menu-title"
         closedby="any" onClose={markClosed}>

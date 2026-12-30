@@ -3,6 +3,7 @@ import { Link, useLocation } from "react-router-dom";
 import { formatDate } from "../lib/format";
 import { ActionConfirmationProvider } from "./action-confirmation";
 import { ToastViewport } from "./action-toast";
+import { AnnouncementBanner, NotificationButton, NotificationPanel, NotificationProvider } from "./notifications";
 import { PageErrorBoundary } from "./page-error-boundary";
 
 const guidePath = "/panduan";
@@ -34,7 +35,7 @@ export function WorkspaceShell({ title, theme, businessDate, renderNavigation, t
 
   return (
     <div className={theme ? `app-shell ${theme}` : "app-shell"} data-sidebar-open={sidebarOpen}>
-      <ActionConfirmationProvider>
+      <NotificationProvider><ActionConfirmationProvider>
         <a className="skip-link" href="#main-content">Lewati ke konten</a>
         {renderNavigation(sidebarOpen)}
         <div className="app-main">
@@ -46,16 +47,19 @@ export function WorkspaceShell({ title, theme, businessDate, renderNavigation, t
             </button>
             <div className="topbar__meta">
               {businessDate && <time dateTime={businessDate}>{formatDate(businessDate)}</time>}
+              <NotificationButton />
               <GuideLink isOpen={pathname === guidePath} />
               {topbarActions}
             </div>
           </header>
           <main className="content" id="main-content" tabIndex={-1}>
+            <AnnouncementBanner />
             <div className="workspace-page" key={pathname}><PageErrorBoundary>{children}</PageErrorBoundary></div>
           </main>
         </div>
+        <NotificationPanel />
         <ToastViewport />
-      </ActionConfirmationProvider>
+      </ActionConfirmationProvider></NotificationProvider>
     </div>
   );
 }

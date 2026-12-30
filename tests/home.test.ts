@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { readCodeRequest } from "../src/features/access/code-request";
 import { readSignInState } from "../src/features/access/sign-in-state";
 import { formatCountdown } from "../src/lib/format";
-import { adminContacts } from "../src/features/home/admin-contacts";
+import { adminContacts } from "../src/features/site/admin-contacts";
 import { productionExample } from "../src/features/home/production-example";
 import { emailChangeState, readEmailChange } from "../src/features/workspace/email-change";
 

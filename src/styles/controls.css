@@ -146,6 +146,23 @@
   text-transform: uppercase;
 }
 
+.check-field {
+  display: flex;
+  align-items: start;
+  gap: 10px;
+}
+
+.check-field input {
+  flex: none;
+  accent-color: var(--ink);
+  width: 17px;
+  min-height: 17px;
+}
+
+.check-field small {
+  display: block;
+}
+
 .field-with-action {
   display: grid;
   align-items: center;

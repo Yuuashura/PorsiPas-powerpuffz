@@ -1,0 +1,76 @@
+.button.notification-button {
+  position: relative;
+  min-width: 48px;
+  padding: 8px 10px;
+}
+
+.notification-button__count {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--red);
+  color: var(--on-dark);
+  font-size: 0.8rem;
+  line-height: 20px;
+}
+
+/* Hangs below the bar the button stands in. The bars of a desktop and a phone are equally tall. */
+.notification-panel {
+  position: fixed;
+  inset: 76px var(--gutter) auto auto;
+  width: min(24rem, calc(100% - 24px));
+  max-height: calc(100dvh - 100px);
+  margin: 0;
+  padding: 18px 20px;
+  border: 2px solid var(--line);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  box-shadow: 0 6px 18px var(--float-shadow);
+  color: var(--ink);
+}
+
+.notification-panel ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.notification-panel li {
+  padding: 12px 0;
+}
+
+.notification-panel li + li {
+  border-top: 1px solid var(--line);
+}
+
+.notification-panel__new {
+  color: var(--red);
+  font-size: 0.875rem;
+}
+
+/* Stands above the page and shows the way out of the message on the same line. */
+.announcement {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+  background: var(--amber-bg);
+  color: var(--amber);
+  overflow-wrap: anywhere;
+}
+
+.workspace-menu-actions {
+  display: flex;
+  gap: 12px;
+}
+
+@media (width <= 780px) {
+  .notification-panel {
+    inset-inline-end: 12px;
+  }
+}
