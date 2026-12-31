@@ -67,7 +67,7 @@ export function RecipeFields({ recipe, materials, missingIngredient, change }: {
             change={(edit) => change(recipe.map((item) => item.id === line.id ? { ...item, ...edit } : item))} />
         ))}
       </ul>}
-      <div className="catalog-filters">
+      <div className="button-row">
         <button className="button button--outline" type="button"
           disabled={!unused.length || missingIngredient || recipe.length >= MAX_RECIPE_LINES}
           onClick={() => change([...recipe, newRecipeLine()])}>Tambah baris bahan</button>

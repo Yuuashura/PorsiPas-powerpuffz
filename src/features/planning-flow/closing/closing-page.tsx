@@ -5,14 +5,16 @@ import { PageState } from "../../../components/page-state";
 import { useApiData, type ApiData } from "../../../lib/api";
 import { NoProducts } from "../no-products";
 import { ClosingForm } from "./closing-form";
+import { NextDay } from "./next-day";
 
-function ClosingHeading({ day }: { day?: ClosingData | null }) {
+function ClosingHeading({ day, timezone }: { day?: ClosingData | null; timezone: string }) {
   return (
     <PageHeading title="Tutup hari" description={day?.closed ? "Hari sudah ditutup. Hasil pemilahan sudah tersimpan."
       : "Hitung roti yang tersisa di toko. Cocokkan hasil hitung fisik dengan sisa tercatat untuk tiap produk, lalu pilah rotinya."}
-      actions={day?.closed && <Link className="button button--primary" to={`/laporan?tanggal=${day.businessDate}`}>
-        Lihat laporan hari ini
-      </Link>} />
+      actions={day?.closed && <div className="page-heading__actions">
+        <NextDay closedDate={day.businessDate} timezone={timezone} />
+        <Link className="button button--primary" to={`/laporan?tanggal=${day.businessDate}`}>Lihat laporan hari ini</Link>
+      </div>} />
   );
 }
 
@@ -29,11 +31,11 @@ function ClosingContent({ closing: { data: day, error, loading, reload } }: { cl
   return <ClosingForm key={`${day.businessDate}-${day.closed}`} day={day} error={error} loading={loading} reload={reload} />;
 }
 
-export function ClosingPage() {
+export function ClosingPage({ timezone }: { timezone: string }) {
   const closing = useApiData<ClosingData | null>("/api/closing");
   return (
     <>
-      <ClosingHeading day={closing.data} />
+      <ClosingHeading day={closing.data} timezone={timezone} />
       <ClosingContent closing={closing} />
     </>
   );

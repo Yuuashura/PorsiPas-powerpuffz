@@ -64,6 +64,11 @@
   overflow-wrap: anywhere;
 }
 
+/* Only the message may break anywhere. The word on the button stays whole. */
+.announcement > .text-action {
+  flex: none;
+}
+
 .workspace-menu-actions {
   display: flex;
   gap: 12px;

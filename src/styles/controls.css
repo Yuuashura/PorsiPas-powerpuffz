@@ -71,7 +71,7 @@
   overflow-wrap: anywhere;
 }
 
-.action-dialog > .operation-editor {
+.action-dialog > .form-stack {
   margin-top: 14px;
 }
 

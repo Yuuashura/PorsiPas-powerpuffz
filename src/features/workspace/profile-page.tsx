@@ -19,7 +19,7 @@ import "./profile.css";
 function OpeningHours({ profile }: { profile: BakeryProfile }) {
   const [openingTime, setOpeningTime] = useState(profile.openingTime);
   return (
-    <div className="stage-counts">
+    <div className="field-grid">
       <TextField label="Jam buka" name="opening" type="time" required value={openingTime}
         onChange={(event) => setOpeningTime(event.target.value)} />
       <TextField label="Jam tutup" name="closing" type="time" required defaultValue={profile.closingTime}
@@ -33,7 +33,7 @@ function ProfileForm({ profile, onSaved, planning }: { profile: BakeryProfile; o
   const { send, sending } = useJsonAction();
   const showToast = useToast();
   return (
-    <form className="panel operation-editor" onSubmit={async (event) => {
+    <form className="panel form-stack" onSubmit={async (event) => {
       event.preventDefault();
       const fields = new FormData(event.currentTarget);
       if (!await confirm({
@@ -44,7 +44,7 @@ function ProfileForm({ profile, onSaved, planning }: { profile: BakeryProfile; o
       if (await send<BakeryProfile>("/api/profile", {
         name: fields.get("name"),
         timezone: fields.get("timezone"), openingTime: fields.get("opening"), closingTime: fields.get("closing"),
-        trayCapacity: planning ? Number(fields.get("capacity")) : null,
+        trayCapacity: planning ? Number(fields.get("capacity")) : null, version: profile.version,
       }, "PUT")) {
         showToast("success", "Profil bakery tersimpan.");
         onSaved();
@@ -67,7 +67,7 @@ function ProfileForm({ profile, onSaved, planning }: { profile: BakeryProfile; o
 
 function WorkspaceLinks({ planning, onLogout }: { planning: boolean; onLogout: () => void }) {
   return (
-    <section className="panel operation-editor">
+    <section className="panel form-stack">
       <h2>Ruang kerja</h2>
       <Link className="button button--outline" to="/produk">Atur produk</Link>
       <Link className="button button--outline" to="/persediaan">Cek persediaan bahan</Link>
@@ -94,7 +94,7 @@ export function ProfilePage({ workspace, onChanged, onLogout }: {
       <PageHeading title="Profil bakery" description="Atur identitas toko, akun, dan lihat riwayatnya." />
       {error || !profile ? <PageState error={error} retry={reload} /> : (
         <div className="two-column-layout">
-          <ProfileForm profile={profile} onSaved={refresh} planning={planning} />
+          <ProfileForm profile={profile} onSaved={() => { reload(); refresh(); }} planning={planning} />
           <div className="profile-side">
             <AccountSettings workspace={workspace} onChanged={refresh} />
             <WorkspaceLinks planning={planning} onLogout={onLogout} />

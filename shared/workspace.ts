@@ -18,4 +18,6 @@ export type BakeryProfile = {
   openingTime: string;
   closingTime: string;
   trayCapacity: number | null;
+  /** The profile as the form was opened with. The server refuses the form once the profile has changed. */
+  version?: string;
 };

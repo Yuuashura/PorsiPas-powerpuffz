@@ -17,7 +17,7 @@ function RegisterBakeryForm({ onRegistered }: { onRegistered: () => void }) {
   const { send, sending } = useJsonAction();
   const showToast = useToast();
   return (
-    <form className="panel operation-editor" onSubmit={async (event) => {
+    <form className="panel form-stack" onSubmit={async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
       const account = await send<{ email: string }>("/api/accounts", Object.fromEntries(new FormData(form)));

@@ -186,7 +186,7 @@ const report: GuideTopic = {
   path: "/laporan",
   purpose: "Memeriksa hasil satu hari dan serah terima antarshift. Tidak ada data yang berubah di halaman ini.",
   steps: ["Pilih Tanggal laporan.", "Baca Rekap roti harian, lalu rincian setiap shift di bawahnya."],
-  fields: [{ name: "Tanggal laporan", rule: "Pilih satu", text: "Hanya tanggal yang punya catatan, terbaru di atas." }],
+  fields: [{ name: "Tanggal laporan", rule: "Pilih satu", text: "Hanya tanggal yang punya catatan yang bisa dipilih. Awalnya tampil yang terbaru." }],
   readings: [
     { name: "Dibuat", text: "Roti yang dicatat di Produksi. Rekap harian menjumlahkan semua shift." },
     { name: "Stok fisik", text: "Hitungan dari shift terakhir, bukan jumlah semua shift." },

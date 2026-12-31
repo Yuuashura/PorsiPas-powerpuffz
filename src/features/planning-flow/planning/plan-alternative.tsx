@@ -9,7 +9,7 @@ export function PlanAlternative({ day, selected, apply }: {
 }) {
   const alternative = useMemo(() => recommendAlternative(day), [day]);
   return (
-    <section className="panel" aria-labelledby="plan-alternative-title">
+    <section className="panel form-stack" aria-labelledby="plan-alternative-title">
       <h2 id="plan-alternative-title">Alternatif produksi</h2>
       {alternative ? (
         <>

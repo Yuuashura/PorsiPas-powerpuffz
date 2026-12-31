@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import type { Workspace } from "../../shared/workspace";
+import { GuideLink } from "./guide-link";
 import { LogoutButton } from "./logout-button";
 import { NotificationButton } from "./notifications";
 import { WorkspaceAvatar } from "./workspace-avatar";
@@ -19,7 +20,9 @@ function WorkspaceBrand() {
   );
 }
 
-function WorkspaceLinks({ sections, variant }: { sections: readonly WorkspaceMenuSection[]; variant: "sidebar" | "drawer" }) {
+function WorkspaceLinks({ sections, variant, children }: {
+  sections: readonly WorkspaceMenuSection[]; variant: "sidebar" | "drawer"; children?: ReactNode;
+}) {
   const menu = useRef<HTMLElement>(null);
   const { pathname } = useLocation();
   const inSidebar = variant === "sidebar";
@@ -44,6 +47,7 @@ function WorkspaceLinks({ sections, variant }: { sections: readonly WorkspaceMen
           ))}
         </div>
       ))}
+      {children}
     </nav>
   );
 }
@@ -121,7 +125,10 @@ function WorkspaceDrawer({ workspace, sections, onLogout }: {
             </button>
           </form>
         </div>
-        <WorkspaceLinks sections={sections} variant="drawer" />
+        <WorkspaceLinks sections={sections} variant="drawer">
+          {/* On a desktop the top bar opens the guide. A phone has no top bar, so the drawer keeps it. */}
+          <div className="menu-section"><h3>Bantuan</h3><GuideLink /></div>
+        </WorkspaceLinks>
         <WorkspaceAccount workspace={workspace} onLogout={onLogout} onLogoutConfirmed={() => drawer.current?.close()} />
       </dialog>
     </>

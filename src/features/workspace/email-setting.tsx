@@ -20,7 +20,7 @@ function StepText({ step, children }: { step: number; children: ReactNode }) {
 function StartStep({ keep, children }: { keep: Keep; children: ReactNode }) {
   const { send, sending } = useJsonAction();
   return (
-    <form className="operation-editor" onSubmit={async (event) => {
+    <form className="form-stack" onSubmit={async (event) => {
       event.preventDefault();
       const issued = await send<IssuedCode>("/api/account/email/current");
       if (issued) keep({ proof: null, request: newCodeRequest(issued.token, issued.email) });
@@ -50,7 +50,7 @@ function NewAddressStep({ proof, keep }: { proof: string; keep: Keep }) {
   const expired = refusalOf("proof");
   if (expired) return <StartStep keep={keep}><p role="alert">{expired}</p></StartStep>;
   return (
-    <form className="operation-editor" onInput={clearFailure} onSubmit={async (event) => {
+    <form className="form-stack" onInput={clearFailure} onSubmit={async (event) => {
       event.preventDefault();
       const email = String(new FormData(event.currentTarget).get("email")).trim();
       const issued = await send<{ token: string }>("/api/account/email", { email, proof });

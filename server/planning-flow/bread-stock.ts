@@ -71,29 +71,20 @@ export async function readMorningLots(client: PoolClient, { bakeryId, date, code
   return [...stored, ...entered];
 }
 
-export async function storeMorningLots(client: PoolClient, { bakeryId, date, code }: ProductDay, lots: BreadLot[]) {
-  for (const lot of lots.filter(({ availableUnits }) => availableUnits > 0)) {
+/** Also keeps a lot without bread, because a corrected morning count can bring the bread back. */
+export async function storeLots(client: PoolClient, { bakeryId, date, code }: ProductDay, lots: BreadLot[]) {
+  for (const lot of lots) {
     await client.query(
       `INSERT INTO bread_lots (bakery_id, business_date, product_code, id, origin_date, origin_at, source, available_units, unit_cost_idr)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       ON CONFLICT (bakery_id, business_date, product_code, id) DO UPDATE SET available_units = EXCLUDED.available_units`,
       [bakeryId, date, code, lot.id, lot.originDate, lot.originAt, lot.source, lot.availableUnits, lot.unitCostIdr],
     );
   }
 }
 
-/** Moves the bread of one sale from its `previous` lots to `portions`. */
-export async function saveSalePortions(
-  client: PoolClient, { bakeryId, date, code }: ProductDay, saleId: string, { portions, previous = [] }: { portions: LotPortion[]; previous?: LotPortion[] },
-) {
-  const previousUnits = new Map(previous.map(({ lotId, units }) => [lotId, units]));
-  const nextUnits = new Map(portions.map(({ lotId, units }) => [lotId, units]));
-  for (const id of new Set([...previousUnits.keys(), ...nextUnits.keys()])) {
-    await client.query(
-      `UPDATE bread_lots SET available_units = available_units + $5
-       WHERE bakery_id = $1 AND business_date = $2 AND product_code = $3 AND id = $4`,
-      [bakeryId, date, code, id, (previousUnits.get(id) ?? 0) - (nextUnits.get(id) ?? 0)],
-    );
-  }
+/** Notes where the bread of one sale came from. The lots themselves stay as they are. */
+export async function saveSaleSources(client: PoolClient, { bakeryId, date, code }: ProductDay, saleId: string, portions: LotPortion[]) {
   await client.query("DELETE FROM sale_lot_sources WHERE bakery_id = $1 AND business_date = $2 AND sale_id = $3", [bakeryId, date, saleId]);
   await client.query(
     `INSERT INTO sale_lot_sources (bakery_id, business_date, sale_id, product_code, lot_id, units)
@@ -103,9 +94,26 @@ export async function saveSalePortions(
   );
 }
 
+/** Moves the bread of one sale from its `previous` lots to `portions`. */
+export async function saveSalePortions(
+  client: PoolClient, productDay: ProductDay, saleId: string, { portions, previous = [] }: { portions: LotPortion[]; previous?: LotPortion[] },
+) {
+  const { bakeryId, date, code } = productDay;
+  const previousUnits = new Map(previous.map(({ lotId, units }) => [lotId, units]));
+  const nextUnits = new Map(portions.map(({ lotId, units }) => [lotId, units]));
+  for (const id of new Set([...previousUnits.keys(), ...nextUnits.keys()])) {
+    await client.query(
+      `UPDATE bread_lots SET available_units = available_units + $5
+       WHERE bakery_id = $1 AND business_date = $2 AND product_code = $3 AND id = $4`,
+      [bakeryId, date, code, id, (previousUnits.get(id) ?? 0) - (nextUnits.get(id) ?? 0)],
+    );
+  }
+  await saveSaleSources(client, productDay, saleId, portions);
+}
+
 export async function readSales(database: Pool | PoolClient, { bakeryId, date, code }: ProductDay, saleId?: string) {
   const { rows } = await database.query<RecordedSale>(
-    `SELECT s.id, s.units, s.recorded_at AS "recordedAt",
+    `SELECT s.id, s.units, s.recorded_at AS "recordedAt", s.origin_chosen AS "originChosen",
             COALESCE(r.stockout_at >= s.recorded_at, false) AS "precedesStockout",
             jsonb_agg(jsonb_build_object('lotId', source.lot_id, 'units', source.units) ORDER BY source.lot_id) AS portions
      FROM sale_entries s JOIN sale_lot_sources source
@@ -114,7 +122,7 @@ export async function readSales(database: Pool | PoolClient, { bakeryId, date, c
        ON (r.bakery_id, r.business_date, r.product_code) = (s.bakery_id, s.business_date, s.product_code)
      WHERE s.bakery_id = $1 AND s.business_date = $2 AND s.product_code = $3
        AND ($4::uuid IS NULL OR s.id = $4)
-     GROUP BY s.id, s.units, s.recorded_at, r.stockout_at ORDER BY s.recorded_at DESC, s.id`,
+     GROUP BY s.id, s.units, s.recorded_at, s.origin_chosen, r.stockout_at ORDER BY s.recorded_at DESC, s.id`,
     [bakeryId, date, code, saleId ?? null],
   );
   return rows;
@@ -134,6 +142,7 @@ export function changeSaleSources(pool: Pool, productDay: ProductDay, id: string
     const lots = restorePortions(await readBreadLots(client, bakeryId, date, code), sale.portions);
     if (!validPortions(lots, portions, sale.units)) return dayError(409, "Asal roti melampaui stok atau jumlah penjualan berubah.");
     await saveSalePortions(client, productDay, id, { portions, previous: sale.portions });
+    await client.query("UPDATE sale_entries SET origin_chosen = true WHERE bakery_id = $1 AND business_date = $2 AND id = $3", [bakeryId, date, id]);
     return { status: 200 };
   });
 }

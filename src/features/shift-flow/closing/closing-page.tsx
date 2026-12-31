@@ -1,5 +1,5 @@
 import { useRef, type SubmitEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import type { MaterialStock } from "../../../../shared/inventory";
 import type { ProductionDashboard, ShiftEnding, ShiftInfo, ShiftProduct, ShiftSubmission } from "../../../../shared/shifts";
 import { useConfirmAction } from "../../../components/action-confirmation";
@@ -9,6 +9,7 @@ import { OutdatedNotice, PageState } from "../../../components/page-state";
 import { QuantityField } from "../../../components/quantity-field";
 import { SubmitButton } from "../../../components/submit-button";
 import { useApiData } from "../../../lib/api";
+import { usePageNavigate } from "../../../lib/page-navigate";
 import { formatNumber } from "../../../lib/format";
 import { useJsonAction } from "../../../components/use-json-action";
 import { StockCountRow, stockCountFieldNames } from "./stock-count-row";
@@ -17,11 +18,11 @@ const usageFieldName = (materialCode: string) => `usage-${materialCode}`;
 
 function UsageFields({ materials }: { materials: MaterialStock[] }) {
   return (
-    <section className="panel operation-editor">
+    <section className="panel form-stack">
       <h2>Pemakaian bahan hari ini</h2>
       {materials.length ? <>
         <p className="muted">Isi 0 untuk bahan yang tidak dipakai.</p>
-        <div className="stage-counts">
+        <div className="field-grid">
           {materials.map((material) => <QuantityField key={material.code}
             label={`${material.name} (gram)`} hint={`Stok tercatat ${formatNumber(material.stockGrams)} g`}
             name={usageFieldName(material.code)} max={material.stockGrams} />)}
@@ -70,7 +71,7 @@ function ShiftForm({ dashboard, shift, ending, materials, reload }: ShiftFormPro
   const { send, sending, failed, clearFailure } = useJsonAction();
   const showToast = useToast();
   const requestId = useRef<string>(null);
-  const navigate = useNavigate();
+  const leadTo = usePageNavigate();
   const { businessDate, products } = dashboard;
   const { question, consequence, confirmLabel, saved } = endings[ending];
   const isDayClosing = ending === "closing";
@@ -84,13 +85,13 @@ function ShiftForm({ dashboard, shift, ending, materials, reload }: ShiftFormPro
     if (await send(`/api/shifts/${businessDate}/${shift.shiftNumber}/end`, submission)) {
       reload();
       showToast("success", saved);
-      navigate(isDayClosing ? `/laporan?date=${businessDate}` : "/");
+      leadTo(isDayClosing ? `/laporan?date=${businessDate}` : "/");
     }
   }
 
   return (
     <form className="operation-flow" onSubmit={submit} aria-busy={sending}>
-      <section className="panel operation-editor">
+      <section className="panel form-stack">
         <h2>Stok fisik shift {shift.shiftNumber} (buah)</h2>
         {products.length ? products.map((item) =>
           <StockCountRow key={item.product.code} item={item} isDayClosing={isDayClosing} />)
@@ -100,7 +101,7 @@ function ShiftForm({ dashboard, shift, ending, materials, reload }: ShiftFormPro
       {failed && <div><button className="text-action" type="button" onClick={() => { clearFailure(); reload(); }}>
         Muat ulang data
       </button></div>}
-      <div className="closing-footer operation-footer">
+      <div className="page-actions operation-footer">
         <Link className="button button--outline" to="/">Kembali ke dasbor</Link>
         <SubmitButton sending={sending}>{confirmLabel}</SubmitButton>
       </div>

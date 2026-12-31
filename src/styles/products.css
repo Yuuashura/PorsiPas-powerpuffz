@@ -317,13 +317,13 @@
   width: min(100%, 303px);
 }
 
-.catalog-filters {
+.button-row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.catalog-filters [aria-pressed="true"] {
+.button-row [aria-pressed="true"] {
   background: var(--tint);
 }
 
@@ -431,11 +431,11 @@
     width: 100%;
   }
 
-  .catalog-toolbar > .catalog-filters {
+  .catalog-toolbar > .button-row {
     width: 100%;
   }
 
-  .catalog-toolbar > .catalog-filters > .button {
+  .catalog-toolbar > .button-row > .button {
     flex: 1;
     padding-inline: 6px;
     font-size: 14px;

@@ -7,6 +7,7 @@ import type { SiteSettings } from "../../../shared/site";
 import { useApiData, type ApiData } from "../../lib/api";
 import { dailySteps } from "../../lib/daily-steps";
 import { AdminContactList } from "../site/admin-contact-list";
+import { BreadDoodles } from "./bread-doodles";
 import { productionExample } from "./production-example";
 import { useSeen } from "./use-seen";
 import "./home.css";
@@ -37,6 +38,7 @@ function HomeHeader() {
 function HeroBanner() {
   return (
     <section className="home-hero" id="beranda">
+      <BreadDoodles breads={["croissant", "wheat", "bagel", "bun", "slice", "baguette"]} />
       <div className="home-hero__text">
         <h1>Berapa roti yang perlu dibuat hari ini?</h1>
         <p>PorsiPas membantu pemilik bakery menghitungnya dari catatan penjualan, stok pagi, kapasitas oven, dan bahan yang ada.
@@ -56,6 +58,7 @@ function ProductionExample() {
   const section = useSeen<HTMLElement>();
   return (
     <section className="home-example home-reveal" id="contoh" ref={section}>
+      <BreadDoodles breads={["baguette", "wheat"]} />
       <div>
         <h2>Contoh hitungan Unyil Cokelat</h2>
         <p>Angka penjualan dan stok ini contoh. Hasilnya dihitung dengan rumus yang sama seperti di aplikasi.</p>
@@ -80,6 +83,7 @@ function DailyFlow() {
   const section = useSeen<HTMLElement>();
   return (
     <section className="home-flow home-reveal" id="alur" ref={section}>
+      <BreadDoodles breads={["croissant"]} />
       <h2>Satu hari di PorsiPas</h2>
       <ol>
         {dailySteps.map(({ path, label, detail }) => <li key={path}><strong>{label}</strong><span>{detail}</span></li>)}
@@ -94,6 +98,7 @@ function AboutAndContact({ site }: { site: ApiData<SiteSettings> }) {
   const section = useSeen<HTMLDivElement>();
   return (
     <div className="home-about home-reveal" ref={section}>
+      <BreadDoodles breads={["wheat"]} />
       <section id="tentang">
         <h2>Tentang PorsiPas</h2>
         <p>PorsiPas dibuat untuk pemilik dan pengelola UMKM bakery yang memanggang rotinya sendiri. Setiap bakery punya ruang kerja

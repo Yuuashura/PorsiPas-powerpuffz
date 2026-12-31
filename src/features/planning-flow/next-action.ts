@@ -1,4 +1,4 @@
-import type { DashboardData } from "../../../shared/contracts";
+import type { DashboardData } from "../../../shared/dashboard";
 import { dailySteps } from "../../lib/daily-steps";
 
 export function bakerySetupSteps(setup: DashboardData["setup"]) {

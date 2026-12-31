@@ -3,7 +3,6 @@ import {
   isStockGrams, stockAfterAdjustment, type MaterialStock, type StockAdjustment, type StockMovement,
 } from "../shared/inventory";
 import { withBakeryTransaction } from "./database";
-import { readProductionDayStatus } from "./shift-flow/shifts";
 
 const movementFields = `a.id, a.material_code AS "materialCode", a.kind, a.note,
   a.before_grams AS "beforeGrams", a.after_grams AS "afterGrams", a.cost_per_kg_idr AS "costPerKgIdr", a.recorded_at AS "recordedAt"`;
@@ -47,6 +46,18 @@ export async function registerMaterial(pool: Pool, bakeryId: string, material: M
   return Boolean(inserted.rowCount);
 }
 
+/** The day a shop is working on: its newest day, its open shift, or today when neither has begun. */
+async function readBusinessDate(client: PoolClient, bakeryId: string) {
+  const { rows: [{ businessDate }] } = await client.query<{ businessDate: string }>(
+    `SELECT COALESCE(
+       (SELECT max(business_date) FROM production_days WHERE bakery_id = b.id AND b.operation_mode = 'planning'),
+       (SELECT max(business_date) FROM production_shifts WHERE bakery_id = b.id AND ended_at IS NULL),
+       (now() AT TIME ZONE b.timezone)::date
+     )::text AS "businessDate" FROM bakeries b WHERE b.id = $1`, [bakeryId],
+  );
+  return businessDate;
+}
+
 async function readSavedAdjustment(client: PoolClient, bakeryId: string, adjustmentId: string) {
   const { rows } = await client.query<Omit<StockMovement, "materialName">>(
     `SELECT ${movementFields} FROM material_stock_adjustments a WHERE a.bakery_id = $1 AND a.id = $2`,
@@ -84,11 +95,7 @@ export function adjustMaterialStock(pool: Pool, bakeryId: string, adjustment: St
     if (!isStockGrams(resultingStockGrams)) return { status: 400, message: "Stok akhir melebihi batas pencatatan." };
     if (resultingStockGrams === material.stockGrams) return { status: 400, message: "Jumlah stok belum berubah." };
 
-    const { rows: [planningDay] } = await client.query<{ businessDate: string | null }>(
-      `SELECT max(d.business_date)::text AS "businessDate" FROM production_days d
-       JOIN bakeries b ON b.id = d.bakery_id WHERE b.id = $1 AND b.operation_mode = 'planning'`, [bakeryId],
-    );
-    const businessDate = planningDay.businessDate ?? (await readProductionDayStatus(client, bakeryId)).businessDate;
+    const businessDate = await readBusinessDate(client, bakeryId);
     await client.query(
       `INSERT INTO material_stock_adjustments (bakery_id, id, material_code, kind, before_grams, after_grams, note, business_date, cost_per_kg_idr)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,

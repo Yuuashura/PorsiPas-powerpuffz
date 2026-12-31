@@ -15,7 +15,17 @@ export const screenSection: GuideSection = {
         { name: "Menu", text: "Di komputer, menu ada di kiri dan bisa disembunyikan lewat Sembunyikan menu. Di HP, pilih Menu di bagian atas." },
         { name: "Tanggal di bagian atas", text: "Tanggal kerja yang sedang dicatat, bukan selalu tanggal kalender. Tanggal ini tampil di layar lebar." },
         { name: "Lonceng notifikasi", text: "Di sebelah tombol Panduan, atau di sebelah Menu pada HP. Angkanya menunjukkan pengumuman admin yang belum dibaca. Pengumuman yang masih berlaku bisa dibaca lagi di sini." },
-        { name: "Panduan", text: "Tombol di bagian atas membuka penjelasan halaman yang sedang kamu lihat, di tab baru supaya isian tidak hilang. Di HP, panduan ada di Menu dan terbuka di tab yang sama, jadi simpan isianmu dulu." },
+        { name: "Panduan", text: "Tombol di bagian atas membuka penjelasan halaman yang sedang kamu lihat, di tab baru supaya isian tidak hilang. Di HP, tombolnya ada di Menu dan juga membuka tab baru." },
+      ],
+    },
+    {
+      id: "kalender",
+      label: "Memilih tanggal",
+      purpose: "Semua tanggal dipilih dari kalender yang sama.",
+      readings: [
+        { name: "Hari yang pudar", text: "Tidak bisa dipilih, misalnya karena belum terjadi atau tidak punya catatan." },
+        { name: "Lingkaran kuning", text: "Hari yang akan dipilih kalau kamu menekan Enter. Lingkaran garis menandai pilihanmu sekarang, dan angka merah bergaris bawah adalah hari ini." },
+        { name: "Dengan keyboard", text: "Tombol panah memindahkan hari, Page Up dan Page Down memindahkan bulan, Enter memilih, dan Esc menutup tanpa mengubah tanggal." },
       ],
     },
     {

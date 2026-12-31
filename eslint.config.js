@@ -32,6 +32,8 @@ export default tseslint.config(
   { files: ["server/activity/**"], rules: keepOut("src", "access") },
   { files: ["src/features/planning-flow/**"], rules: keepOut("server", "shift-flow") },
   { files: ["src/features/shift-flow/**"], rules: keepOut("server", "planning-flow") },
+  // What stands directly in server/ serves both modes. Only the API joins them.
+  { files: ["server/*.ts"], ignores: ["server/api.ts"], rules: keepOut("src", "planning-flow", "shift-flow") },
   { files: ["server/planning-flow/**"], rules: keepOut("src", "shift-flow") },
   { files: ["server/shift-flow/**"], rules: keepOut("src", "planning-flow") },
 );

@@ -4,7 +4,7 @@ import { MAX_RECORDED_UNIT_COUNT } from "../../../../shared/counts";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
 import { QuantityField } from "../../../components/quantity-field";
-import { SubmitButton } from "../../../components/submit-button";
+import { SendButton, SubmitButton } from "../../../components/submit-button";
 import { formatDate, formatLocalTime, formatNumber } from "../../../lib/format";
 import { useJsonAction } from "../../../components/use-json-action";
 
@@ -57,9 +57,7 @@ function DeleteSale({ sale, date, checkLater, onDeleted }: {
   }
 
   return (
-    <button type="button" className="button button--outline" disabled={sending} onClick={remove}>
-      {sending ? "Menghapus…" : "Hapus penjualan"}
-    </button>
+    <SendButton sending={sending} busyLabel="Menghapus…" onSend={remove}>Hapus penjualan</SendButton>
   );
 }
 
@@ -77,9 +75,9 @@ function CorrectSale({ sale, lots, endpoint, reload, timezone, children }: {
     : `Jumlah semua asal harus ${formatNumber(sale.units)} roti. Sekarang ${formatNumber(total)}.`;
   const time = formatLocalTime(sale.recordedAt, timezone);
   return (
-    <details className="material-setup animated-details">
+    <details className="fold animated-details">
       <summary>{time} · {formatNumber(sale.units)} roti</summary>
-      <form className="operation-editor" onSubmit={async (event) => {
+      <form className="form-stack" onSubmit={async (event) => {
         event.preventDefault();
         if (!validPortions(restored, portions, sale.units)) return;
         if (!await confirm({
@@ -115,7 +113,8 @@ export function SaleCorrections({ data, endpoint, reload, timezone, ...deletion 
       <h2>Koreksi penjualan</h2>
       <p className="muted">Pilih penjualan untuk menyesuaikan asal rotinya, atau hapus jika salah catat.</p>
       {data.sales.map((sale, laterSales) => (
-        <CorrectSale key={sale.id} sale={sale} lots={data.lots} endpoint={endpoint} reload={reload} timezone={timezone}>
+        // A form that starts again when another device moved the bread of this sale.
+        <CorrectSale key={`${sale.id} ${JSON.stringify(sale.portions)}`} sale={sale} lots={data.lots} endpoint={endpoint} reload={reload} timezone={timezone}>
           {/* Later sales keep the lots they were given, which can differ from what FIFO would pick without this sale. */}
           <DeleteSale sale={sale} checkLater={laterSales > 0 && data.lots.length > 1} {...deletion} />
         </CorrectSale>

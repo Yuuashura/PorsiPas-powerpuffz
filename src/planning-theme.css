@@ -115,7 +115,7 @@
     border-radius: 0;
   }
 
-  :is(.panel, .state-panel, .product-card, .action-dialog) {
+  :is(.panel, .state-panel, .product-card, .action-dialog, .date-field__panel) {
     border-width: 2px;
     border-radius: var(--sketch-panel);
   }
@@ -128,7 +128,7 @@
     border-width: 0;
   }
 
-  .stacked-field .search-select__button {
+  .stacked-field .dropdown__button {
     border-width: 2px;
     border-radius: 0;
   }
@@ -217,6 +217,10 @@
     color: var(--ink);
   }
 
+  .last-day {
+    margin-top: 18px;
+  }
+
   .production-summary dt {
     font-size: 0.95rem;
   }
@@ -235,7 +239,7 @@
     color: var(--amber);
   }
 
-  .catalog-filters [aria-pressed="true"] {
+  .button-row [aria-pressed="true"] {
     color: var(--surface);
     background: var(--ink);
   }
@@ -251,7 +255,7 @@
       min-width: 0;
     }
 
-    .stage-counts {
+    .field-grid {
       grid-template-columns: minmax(0, 1fr);
     }
 

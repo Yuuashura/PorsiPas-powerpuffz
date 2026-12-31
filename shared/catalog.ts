@@ -32,9 +32,11 @@ export function estimateRecipeCostIdr(recipe: RecipeLine[], materials: PricedMat
   const prices = new Map(materials.map(({ code, costPerKgIdr }) => [code, costPerKgIdr]));
   return materialCostIdr(recipe.map(({ materialCode, gramsPerTray }) => ({ grams: gramsPerTray, costPerKgIdr: prices.get(materialCode) })));
 }
-export type CatalogProduct = Product & { unitsPerTray: number; recipe: RecipeLine[]; stockUnit: ProcessedStockUnit | null };
+export type CatalogProduct = Product & { unitsPerTray: number; recipe: RecipeLine[]; stockUnit: ProcessedStockUnit | null; version: string };
 export type PlanningCatalogData = { products: CatalogProduct[]; materials: PricedMaterial[] };
 export type PlanningProductInput = ProductInput & {
   unitsPerTray: number; recipe: RecipeLine[]; openingUnits: number;
   openingCostIdr: number | null; stockUnit: ProcessedStockUnit | null;
+  /** The product as the form was opened with. The server refuses the form once the product has changed. */
+  version?: string;
 };

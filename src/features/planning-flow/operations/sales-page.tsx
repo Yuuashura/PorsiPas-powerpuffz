@@ -8,6 +8,7 @@ import { OutdatedNotice, PageState } from "../../../components/page-state";
 import { productRow, SelectionTable } from "../../../components/selection-table";
 import { useApiData } from "../../../lib/api";
 import { formatNumber } from "../../../lib/format";
+import { useStockRefresh } from "../../../lib/stock-refresh";
 import { NoProducts } from "../no-products";
 import { SaleEditor, StockoutEditor } from "./sale-editors";
 import { SaleCorrections } from "./sale-sources";
@@ -88,18 +89,23 @@ function ActiveSale({ day, product, refresh, timezone, returnFocus }: SelectedSa
   const [deletions, setDeletions] = useState(0);
   const endpoint = `/api/operation-days/${day.businessDate}/sale-sources/${encodeURIComponent(product.code)}`;
   const { data, error, reload } = useApiData<SaleSources>(endpoint);
+  useStockRefresh(reload);
+
+  function reread() {
+    reload();
+    refresh();
+  }
 
   function saved(status: string) {
     showToast("success", status);
-    reload();
-    refresh();
+    reread();
   }
 
   return (
     <>
       {product.availableUnits === 0 || (editingStockout && product.stockout) ? (
-        <StockoutEditor date={day.businessDate} product={product} onSaved={saved} />
-      ) : <SaleEditor key={deletions} date={day.businessDate} product={product} onSaved={saved} lots={data?.lots ?? []} timezone={timezone} />}
+        <StockoutEditor date={day.businessDate} product={product} onSaved={saved} onRefused={reread} />
+      ) : <SaleEditor key={deletions} date={day.businessDate} product={product} onSaved={saved} onRefused={reread} lots={data?.lots ?? []} timezone={timezone} />}
       <StockoutReview product={product} editing={editingStockout} toggle={() => setEditingStockout(!editingStockout)} />
       {data && <SaleCorrections data={data} endpoint={endpoint} reload={reload} timezone={timezone}
         date={day.businessDate} onDeleted={(message) => {
@@ -122,7 +128,7 @@ function SalesDay({ day, refresh, timezone }: { day: OperationDay; refresh: () =
         <StockTable day={day} selectedCode={product.code} select={setSelectedCode} />
         <SelectedSale key={product.code} day={day} product={product} refresh={refresh} timezone={timezone} />
       </div>
-      <div className="closing-footer operation-footer">
+      <div className="page-actions operation-footer">
         <Link className="button button--outline" to="/">Kembali ke dasbor</Link>
         <Link className="button button--primary" to="/tutup-hari">Ke tutup hari</Link>
       </div>

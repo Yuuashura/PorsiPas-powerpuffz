@@ -1,0 +1,114 @@
+.calendar__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.button.calendar__turn {
+  width: 44px;
+  padding: 0;
+}
+
+.calendar__title {
+  overflow: hidden;
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+/* The month comes in from the side it lies on. */
+.calendar__title > span {
+  --slide-from: 28px;
+
+  display: block;
+}
+
+.calendar__title > [data-forward="false"] {
+  --slide-from: -28px;
+}
+
+.calendar {
+  width: 100%;
+  margin-top: 8px;
+  table-layout: fixed;
+  text-align: center;
+}
+
+.calendar th {
+  padding-block: 4px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+
+.calendar td {
+  padding: 1px;
+}
+
+.calendar td > button {
+  width: 100%;
+  min-height: 40px;
+  border-radius: 50%;
+  color: var(--ink);
+}
+
+.calendar td[data-outside="true"] > button {
+  color: var(--muted);
+}
+
+.calendar td > button[aria-current="date"] {
+  color: var(--red);
+  font-weight: 800;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.calendar td[aria-selected="true"] > button {
+  box-shadow: inset 0 0 0 2px var(--ink);
+  font-weight: 800;
+}
+
+.calendar td > button[aria-disabled="true"] {
+  opacity: 0.4;
+}
+
+.calendar td > button[tabindex="0"] {
+  background: var(--butter);
+}
+
+.calendar td > button:focus-visible {
+  outline-offset: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .calendar td > button:not([aria-disabled="true"], [tabindex="0"]):hover {
+    background: var(--tint);
+  }
+}
+
+/* One shared marker glides to the day of the keyboard. Browsers without anchor positioning colour the day itself. */
+@supports (anchor-name: --calendar-day) and (top: anchor(top)) {
+  .calendar {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .calendar td > button[tabindex="0"] {
+    anchor-name: --calendar-day;
+    background: transparent;
+  }
+
+  .calendar::before {
+    position: absolute;
+    z-index: -1;
+    position-anchor: --calendar-day;
+    inset: anchor(top, 0%) anchor(right, 100%) anchor(bottom, 100%) anchor(left, 0%);
+    border: 2px solid var(--ink);
+    border-radius: 58% 42% 52% 48% / 46% 56% 44% 54%;
+    background: var(--butter);
+    content: "";
+  }
+}

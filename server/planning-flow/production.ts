@@ -127,14 +127,9 @@ async function storeStage(client: PoolClient, bakeryId: string, date: string, { 
     );
   }
   await client.query(
-    `UPDATE daily_product_results SET produced_units = produced_units + $4,
-       unit_cost_idr = CASE
-         WHEN $4 = 0 THEN unit_cost_idr
-         WHEN remaining_units = 0 OR unit_cost_idr = $5 THEN $5
-         ELSE NULL
-       END
+    `UPDATE daily_product_results SET produced_units = produced_units + $4
      WHERE bakery_id = $1 AND business_date = $2 AND product_code = $3`,
-    [bakeryId, date, stage.productCode, stage.units, unitCostIdr],
+    [bakeryId, date, stage.productCode, stage.units],
   );
 }
 

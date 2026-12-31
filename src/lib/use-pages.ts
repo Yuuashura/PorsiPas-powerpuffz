@@ -42,16 +42,12 @@ export function useTypedFilter(name: string) {
   if (field.key !== key) setField({ key, text: typing ? field.text : search.get(name) ?? "" });
   return {
     text: field.text,
-    /** The list waits until the text is ready to be asked for. */
-    type(text: string, ready = true) {
+    type(text: string) {
       setField({ key, text });
-      if (ready) setFilter(name, text.trim());
+      setFilter(name, text.trim());
     },
   };
 }
-
-/** 2026 is typed as 0002, 0020 and 0202 first, and those are dates as well. */
-export const isWholeDay = (day: string) => /^(?:[1-9]\d{3}-\d{2}-\d{2})?$/.test(day);
 
 export function usePages<Row>(url: string, filters: Record<string, string | null | undefined> = {}) {
   const { page, openPage } = useListAddress();

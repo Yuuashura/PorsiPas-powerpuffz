@@ -25,7 +25,7 @@ function AccountForm({ change: { submit, sending, refusalOf, clearFailure }, sub
   change: ReturnType<typeof useAccountChange>; submitLabel: string; children: ReactNode;
 }) {
   return (
-    <form className="operation-editor" onInput={clearFailure} onSubmit={submit}>
+    <form className="form-stack" onInput={clearFailure} onSubmit={submit}>
       {children}
       <PasswordField label="Kata sandi sekarang" name="currentPassword" refusal={refusalOf("currentPassword")} />
       <SubmitButton sending={sending} busyLabel="Memproses…">{submitLabel}</SubmitButton>

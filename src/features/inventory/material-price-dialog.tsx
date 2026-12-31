@@ -13,7 +13,7 @@ export function MaterialPriceDialog({ material, onSaved, onClose }: {
   return (
     <FormDialog title={`Ubah harga ${name}`} onClose={onClose}
       intro={costPerKgIdr == null ? "Harga belum diisi." : `Harga sekarang ${formatMoney(costPerKgIdr)} per kg. Harga baru dipakai untuk perhitungan biaya berikutnya.`}>
-      <form className="operation-editor" onSubmit={async (event) => {
+      <form className="form-stack" onSubmit={async (event) => {
         event.preventDefault();
         const price = Number(new FormData(event.currentTarget).get("price"));
         if (await send(`/api/inventory/materials/${encodeURIComponent(code)}/price`, { costPerKgIdr: price }, "PUT")) onSaved(`Harga ${name} diperbarui.`);

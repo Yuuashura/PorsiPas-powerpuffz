@@ -6,7 +6,7 @@ import { useToast } from "../../components/action-toast";
 import { PageHeading } from "../../components/page-heading";
 import { OutdatedNotice, PageState } from "../../components/page-state";
 import { useApiData } from "../../lib/api";
-import { notifyMaterialStockChange } from "../../lib/material-stock-change";
+import { notifyStockChange } from "../../lib/stock-refresh";
 import { useJsonAction } from "../../components/use-json-action";
 import { MaterialPriceDialog } from "./material-price-dialog";
 import { MaterialTable, type MaterialAction } from "./material-table";
@@ -37,7 +37,7 @@ function InventoryWorkspace({ materials, reload, timezone, planning }: {
   function saved(status: string) {
     // The answer can come late, when another form is open already. That one stays.
     setAction((current) => current === action ? null : current);
-    notifyMaterialStockChange();
+    notifyStockChange();
     showToast("success", status);
     reload();
     history.list.reload();
@@ -57,7 +57,7 @@ function InventoryWorkspace({ materials, reload, timezone, planning }: {
       </div>
       {material && (action?.kind === "price" ? <MaterialPriceDialog material={material} onSaved={saved} onClose={close} />
         : <StockAdjustmentDialog material={material} planning={planning} reload={reload} onSaved={saved} onClose={close} />)}
-      <div className="closing-footer operation-footer">
+      <div className="page-actions operation-footer">
         <Link className="button button--outline" to="/produk">Lihat katalog</Link>
         <Link className="button button--primary" to={planning ? "/rencana-produksi" : "/laporan"}>
           {planning ? "Kembali ke rencana produksi" : "Buka laporan"}

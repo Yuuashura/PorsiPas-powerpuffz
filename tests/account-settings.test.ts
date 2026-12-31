@@ -60,6 +60,9 @@ test("a login that overlaps a password change does not open the account with the
     assert.equal(answeredEarly, false, "the login waits for the change");
     await change.query("COMMIT");
     assert.equal((await login).status, 401);
+    const { rowCount } = await pool.query(
+      "SELECT 1 FROM account_activity JOIN workspace_accounts USING (bakery_id) WHERE email = $1 AND summary = 'Masuk'", [account.email]);
+    assert.equal(rowCount, 0, "the owner does not read that someone got in");
   } finally {
     change.release();
   }

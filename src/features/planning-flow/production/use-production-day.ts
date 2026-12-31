@@ -1,9 +1,9 @@
 import type { ProductionDay } from "../../../../shared/production";
 import { useApiData } from "../../../lib/api";
-import { useMaterialStockRefresh } from "../../../lib/material-stock-change";
+import { useStockRefresh } from "../../../lib/stock-refresh";
 
 export function useProductionDay() {
   const production = useApiData<ProductionDay | null>("/api/production");
-  useMaterialStockRefresh(production.reload);
+  useStockRefresh(production.reload);
   return production;
 }

@@ -26,6 +26,8 @@ const dashboard: GuideTopic = {
     { name: "Roti terjual dan siap dijual", text: "Penjualan hari ini, dan roti yang masih bisa dijual sekarang." },
     { name: "Stok olahan", text: "Sisa produk olahan dalam satuannya masing-masing." },
     { name: "Langkah berikutnya", text: "Penanda langkah yang disarankan di Alur hari ini." },
+    { name: "Hari terakhir", text: "Hasil hari terakhir yang sudah ditutup: bagian permintaan yang terpenuhi, sisa roti, dan yang dibuang." },
+    { name: "Permintaan terpenuhi, Sisa roti, Dibuang", text: "Hasil hari ini. Menggantikan tiga angka rencana setelah hari ditutup." },
   ],
 };
 
@@ -38,18 +40,25 @@ const morning: GuideTopic = {
     "Isi Layak jual dengan jumlah yang masih pantas dijual.",
     "Pilih tombol Konfirmasi. Jika ada roti yang tidak layak, periksa lagi jumlahnya di pertanyaan yang muncul, lalu pilih Konfirmasi stok pagi.",
     "Aplikasi langsung membuka Perkiraan permintaan.",
+    "Ternyata salah hitung? Buka lagi halaman ini, pilih Ubah hitungan di roti itu, isi Layak jual yang benar, lalu pilih Simpan hitungan.",
   ],
   fields: [{
     name: "Layak jual", rule: "Wajib, 0 sampai angka Catatan tutup",
-    text: "Roti yang masih layak dijual hari ini. Kolomnya sudah terisi angka Catatan tutup, jadi hitung rotinya dulu dan ubah angkanya jika berbeda. Isi 0 jika tidak ada. Selisihnya keluar dari stok dan masuk laporan limbah.",
+    text: "Roti yang masih layak dijual hari ini. Kolomnya sudah terisi angka Catatan tutup, jadi hitung rotinya dulu dan ubah angkanya jika berbeda. Isi 0 jika tidak ada. Selisihnya keluar dari stok dan masuk laporan limbah. Di Ubah hitungan, angka terkecilnya mengikuti roti yang sudah terjual.",
   }],
+  buttons: [
+    { name: "Ubah hitungan", text: "Membetulkan satu roti yang sudah dikonfirmasi, selama hari belum ditutup. Stok, limbah, biaya, dan kebutuhan produksinya dihitung ulang. Tombolnya tidak ada jika angkanya memang tidak bisa lain, misalnya Catatan tutupnya 0 atau semua roti simpanan sudah terjual." },
+  ],
   readings: [
     { name: "Catatan tutup", text: "Roti yang disimpan saat tutup hari terakhir. Untuk produk baru, angkanya dari Jumlah roti yang sudah ada." },
     { name: "Perlu diperiksa", text: "Stok pagi produk itu belum dikonfirmasi, jadi rotinya belum bisa dijual atau direncanakan." },
-    { name: "Terkonfirmasi", text: "Stok pagi sudah tersimpan dan terkunci." },
+    { name: "Terkonfirmasi", text: "Stok pagi sudah tersimpan. Angkanya masih bisa dibetulkan sampai hari ditutup." },
   ],
   notes: [
-    "Semua angka terkunci setelah dikonfirmasi. Hitung dulu sebelum menekan tombolnya.",
+    "Setelah hari ditutup, angkanya terkunci supaya laporannya tidak berubah.",
+    "Hitungan diturunkan, padahal roti paginya sudah tercatat terjual? Aplikasi menganggap yang terjual itu roti dari produksi hari ini.",
+    "Hitungan dinaikkan? Catatan stok habis roti itu ikut dihapus, karena rotinya ternyata masih ada. Permintaan yang belum terpenuhi yang sudah kamu isi tetap dihitung.",
+    "Rencana yang sudah disimpan tidak berubah sendiri. Buka Rencana produksi untuk menyesuaikan loyangnya.",
     "Produk yang ditambahkan di tengah hari juga perlu diperiksa di sini. Untuk produk baru, selisihnya hanya membetulkan stok awal dan tidak dihitung limbah.",
   ],
 };
@@ -67,7 +76,7 @@ const forecast: GuideTopic = {
   fields: [
     { name: "Pilih produk", rule: "Pilih satu", text: "Produk yang riwayat dan perkiraannya ingin dilihat. Ketik sebagian nama atau kodenya di Cari nama atau kode supaya tidak perlu menggulir. Pindah produk menghapus isian yang belum disimpan." },
     { name: "Perkiraan permintaan", rule: `Wajib, ${breadCount} roti`, text: "Taksiranmu untuk satu hari penuh. Jangan dikurangi stok, karena aplikasi yang menguranginya. Berlaku untuk hari ini saja." },
-    { name: "Tanggal operasional", rule: "Wajib, sebelum hari ini", text: "Tanggal toko buka di masa lalu. Tanggal yang sudah tercatat di aplikasi ditolak. Mengisi ulang tanggal riwayat awal menggantikan angka lamanya." },
+    { name: "Tanggal operasional", rule: "Wajib, sebelum hari ini", text: "Tanggal toko buka di masa lalu. Tanggal yang sudah tercatat di aplikasi ditolak, dan satu tanggal hanya bisa dipilih di satu catatan. Mengisi ulang tanggal riwayat awal menggantikan angka lamanya." },
     { name: "Terjual (roti)", rule: `Wajib, ${breadCount}`, text: "Roti produk ini yang terjual pada tanggal itu." },
     { name: "Stok habis", rule: "Opsional", text: "Centang jika roti ini habis sebelum toko tutup pada tanggal itu." },
     { name: "Permintaan tambahan (opsional)", rule: "Opsional", text: "Muncul setelah Stok habis dicentang. Isi roti yang masih dicari pembeli. Isi 0 jika yakin tidak ada, kosongkan jika tidak tahu." },
@@ -104,7 +113,7 @@ const plan: GuideTopic = {
     "Pilih Simpan draf. Rencana semua produk tersimpan sekaligus.",
   ],
   fields: [
-    { name: "Pilihan loyang", rule: "Pilih satu", text: "Loyang selalu dihitung penuh. Perlu 79 roti dan satu loyang berisi 12 berarti 6 loyang (72 roti) atau 7 loyang (84 roti). Yang lebih sedikit terpilih lebih dulu. Jika jumlahnya pas, hanya ada satu pilihan." },
+    { name: "Pilihan loyang", rule: "Pilih satu", text: "Loyang selalu dihitung penuh. Perlu 79 roti dan satu loyang berisi 12 berarti 6 loyang (72 roti) atau 7 loyang (84 roti). Yang lebih banyak terpilih lebih dulu supaya permintaan terpenuhi. Pilih yang lebih sedikit jika sisa roti lebih kamu hindari. Jika jumlahnya pas, hanya ada satu pilihan." },
     { name: "Loyang yang akan dibuat", rule: `Wajib, 0 sampai ${formatNumber(MAX_PLANNED_TRAYS)}`, text: "Loyang yang masih akan dibuat mulai sekarang, belum termasuk yang sudah dicatat dapur. Isi 0 jika produk ini tidak dibuat hari ini." },
     { name: "Simpan sebagai draf meski bahan belum cukup atau resep belum lengkap.", rule: "Wajib dicentang jika muncul", text: "Persetujuan bahwa rencana disimpan walau bahannya belum cukup. Persetujuan ini tidak berlaku untuk oven yang penuh." },
   ],
@@ -120,15 +129,16 @@ const plan: GuideTopic = {
     { name: "Surplus, atau roti di atas perkiraan", text: "Roti yang mungkin bersisa jika pembeli sesuai perkiraan." },
     { name: "Permintaan tercukupi", text: "Jumlahnya pas dengan perkiraan." },
     { name: "Terpenuhi", text: "Berapa roti dari perkiraan yang bisa dilayani, dijumlahkan untuk semua produk. Jika Roti Cokelat lebih 5 dan Roti Keju kurang 5, tetap dihitung kurang 5." },
-    { name: "Akan dibuat, telah dipakai, kapasitas harian", text: "Loyang baru untuk semua roti, loyang yang sudah dicatat dapur, dan batas oven. Jumlah dua angka pertama tidak boleh melebihi yang ketiga." },
+    { name: "Akan dibuat, telah dipakai, Oven terpakai", text: "Loyang baru untuk semua roti, loyang yang sudah dicatat dapur, dan jumlah keduanya dibanding batas oven." },
     { name: "Kebutuhan bahan gabungan", text: "Berat tiap bahan untuk semua roti yang memakainya, dibandingkan dengan stok. Tulisan Kurang menunjukkan berapa gram yang belum ada." },
     { name: "Alternatif produksi", text: "Muncul jika bahan, resep, atau oven tidak cukup untuk pilihanmu. Aplikasi mencari jumlah loyang lain yang paling banyak melayani pembeli, lalu yang sisanya paling sedikit. Usulannya ditulis dari pilihanmu menjadi jumlah yang baru." },
-    { name: "Jumlah melampaui kapasitas", text: "Total loyang lebih banyak dari kapasitas oven. Kurangi dulu sebelum menyimpan." },
+    { name: "Loyangnya melebihi kapasitas oven", text: "Kurangi dulu jumlah loyangnya sebelum menyimpan." },
+    { name: "Rencana ini belum bisa dibuat semua", text: "Ada bahan yang kurang atau resep yang belum diisi. Angka terpenuhi di bawahnya baru berlaku jika semuanya bisa dibuat." },
     { name: "Ditutup", text: "Rencana produk itu sudah dihentikan dan tidak bisa diubah lagi hari ini." },
   ],
   notes: [
     "Menyimpan draf belum mengurangi bahan dan belum menambah stok roti.",
-    "Produk yang belum kamu buka ikut tersimpan dengan pilihan loyang yang lebih sedikit. Lihat kolom Loyang di tabel sebelum memilih Simpan draf.",
+    "Produk yang belum kamu buka ikut tersimpan dengan pilihan loyang yang lebih banyak. Lihat kolom Loyang di tabel sebelum memilih Simpan draf.",
     "Draf bisa diubah selama hari dan rencana produknya belum ditutup, misalnya menambah loyang saat pembeli lebih ramai. Loyang yang sudah dicatat dapur tidak bisa dikurangi.",
     "Pilihan yang belum disimpan hilang saat pindah halaman, kecuali lewat Perbarui stok bahan.",
   ],

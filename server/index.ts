@@ -27,10 +27,11 @@ if (production) {
 }
 
 const port = Number(process.env.PORT ?? 5173);
-const server = app.listen(port, "127.0.0.1", () => {
+// Express calls this once, also when the port is taken.
+app.listen(port, "127.0.0.1", (error) => {
+  if (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
   console.log(`PorsiPas siap di http://127.0.0.1:${port}`);
-});
-server.once("error", (error) => {
-  console.error(error.message);
-  process.exit(1);
 });

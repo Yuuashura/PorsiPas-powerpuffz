@@ -1,9 +1,10 @@
 import { useSearchParams } from "react-router-dom";
 import type { ProductionReport, ReportProduct, ReportShift } from "../../../shared/shifts";
+import { DateSelect } from "../../components/date-field";
 import { PageHeading } from "../../components/page-heading";
 import { ReportState } from "../../components/page-state";
 import { useApiData } from "../../lib/api";
-import { formatDate, formatNumber } from "../../lib/format";
+import { formatNumber } from "../../lib/format";
 import { formatDryingResult } from "./drying-result";
 
 function BreadTable({ products }: { products: ReportProduct[] }) {
@@ -70,18 +71,6 @@ function DayDetails({ day }: { day: ProductionReport["day"] }) {
   );
 }
 
-function ReportDate({ dates, value, change }: { dates: string[]; value: string; change: (date: string) => void }) {
-  return (
-    <label className="stacked-field">
-      Tanggal laporan
-      <select value={value} onChange={(event) => change(event.target.value)}>
-        {!dates.includes(value) && <option value={value}>Pilih tanggal</option>}
-        {dates.map((date) => <option key={date} value={date}>{formatDate(date)}</option>)}
-      </select>
-    </label>
-  );
-}
-
 export function ReportsPage() {
   const [search, setSearch] = useSearchParams();
   const date = search.get("date");
@@ -89,8 +78,7 @@ export function ReportsPage() {
   return (
     <>
       <PageHeading title="Laporan produksi" description="Hasil pembuatan roti, hitungan shift, pemakaian bahan, dan hasil olahan."
-        actions={!!report?.dates.length && <ReportDate dates={report.dates} value={date ?? report.dates[0]}
-          change={(chosen) => setSearch({ date: chosen })} />} />
+        actions={!!report?.dates.length && <DateSelect label="Tanggal laporan" dates={report.dates} asked={date} onChange={(day) => setSearch({ date: day })} />} />
       {error || loading || !report ? <ReportState error={error} retry={reload} dated={date !== null} /> : <DayDetails day={report.day} />}
     </>
   );

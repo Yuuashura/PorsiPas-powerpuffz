@@ -1,9 +1,12 @@
 import type { OperationDay } from "../../../../shared/operations";
 import { useApiData } from "../../../lib/api";
+import { useStockRefresh } from "../../../lib/stock-refresh";
 import { useJsonAction } from "../../../components/use-json-action";
 
 export function useOperationDay() {
-  return useApiData<OperationDay | null>("/api/operation-days/current");
+  const day = useApiData<OperationDay | null>("/api/operation-days/current");
+  useStockRefresh(day.reload);
+  return day;
 }
 
 export function useOperationWrite(businessDate: string) {

@@ -7,8 +7,7 @@ import { MAX_STOCK_GRAMS } from "../shared/inventory";
 import { QuantityField } from "../src/components/quantity-field";
 import { assessAdjustment, newAdjustment } from "../src/features/inventory/adjustment-draft";
 import { markedChoice, matchesSearch } from "../src/lib/search";
-import { isWholeDay } from "../src/lib/use-pages";
-import { tidyDigits, wholeNumberProblem } from "../src/lib/whole-number";
+import { tidyDigits, typeNumber, wholeNumberProblem } from "../src/lib/whole-number";
 import type { ProductInput } from "../shared/catalog";
 import { assessRecipe, newRecipeLine, planningProductInput } from "../src/features/planning-flow/catalog/product-draft";
 
@@ -91,10 +90,6 @@ test("the arrow keys stop at both ends of a list, and Enter always takes somethi
   assert.equal(markedChoice([], "ROTI"), undefined);
 });
 
-test("a date is only asked for once its year is complete", () => {
-  assert.deepEqual(["", "2026-12-30", "0002-12-30", "0020-12-30", "0202-12-30", "20266-12-30"].map(isWholeDay), [true, true, false, false, false, false]);
-});
-
 test("a number field takes digits within its limits and names what is wrong", () => {
   const limits = { min: 1, max: 1500, required: true };
   for (const accepted of ["1", "1500"]) assert.equal(wholeNumberProblem(accepted, limits), "", accepted);
@@ -109,8 +104,28 @@ test("a digit typed behind a zero replaces it, and a pasted number loses its spa
   assert.deepEqual(["03", "0", "00", "", " 12 ", "105", "0a"].map(tidyDigits), ["3", "0", "0", "", "12", "105", "0a"]);
 });
 
-test("scrolling and arrow keys cannot change a number, because no field is a browser number field", () => {
+/** Presses one key after another, the way a field sees it. `<` is the Backspace key. */
+function typeKeys(keys: string, max = 100_000_000) {
+  const start = { text: "", refusal: "", wrongCharacter: false };
+  return [...keys].reduce((typed, key) => typeNumber(typed, key === "<" ? typed.text.slice(0, -1) : typed.text + key, { min: 0, max }), start);
+}
+
+test("a refused comma or dot takes the digits behind it along, so no other number is saved", () => {
+  for (const [keys, text] of [["12.000,00", "12"], ["1,5", "1"], ["0,5", "0"], ["2.5", "2"], ["1a2", "1"]]) {
+    const typed = typeKeys(keys);
+    assert.equal(typed.text, text, keys);
+    assert.match(typed.refusal, /^Tulis bilangan bulat/, keys);
+  }
+  assert.deepEqual([typeKeys("1,<25").text, typeKeys("1,<25").refusal], ["25", ""], "erasing starts again");
+  assert.deepEqual([typeKeys("-5").text, typeKeys("-5").refusal !== ""], ["5", true], "the minus stays named while its digit is typed");
+  assert.deepEqual([typeKeys("132", 12).text, typeKeys("13", 12).refusal], ["12", "Maksimal 12."], "a digit too many is only left out");
+  assert.equal(typeKeys("05").text, "5");
+  assert.equal(typeKeys("2,50", 21).text, "2", "a digit above the limit does not end the refusal");
+  assert.equal(typeNumber(typeKeys("40."), "120", { min: 0, max: 500 }).text, "120", "another number over the whole field is a new start");
+});
+
+test("scrolling and arrow keys cannot change a number, and every date is picked in the same calendar", () => {
   const markup = renderToStaticMarkup(createElement(QuantityField, { label: "Jumlah", max: 500, defaultValue: 12 }));
   assert.match(markup, /<input[^>]* type="text" inputMode="numeric"[^>]* value="12"/);
-  for (const file of globSync("src/**/*.tsx")) assert.doesNotMatch(readFileSync(file, "utf8"), /type=\W*number/, file);
+  for (const file of globSync("src/**/*.tsx")) assert.doesNotMatch(readFileSync(file, "utf8"), /type=\W*(?:number|date)\b/, file);
 });

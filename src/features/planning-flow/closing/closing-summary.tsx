@@ -13,7 +13,7 @@ const countedUnits = [
 
 export function ClosingCounts({ items }: { items: ClosingItem[] }) {
   return <DayCounts counts={countedUnits.map(({ key, ...count }) =>
-    ({ ...count, units: items.reduce((total, item) => total + item[key], 0) }))} />;
+    ({ ...count, value: `${formatNumber(items.reduce((total, item) => total + item[key], 0))} roti` }))} />;
 }
 
 export function ClosingSummary({ units, wasteCostIdr, items }: { units: Allocation; wasteCostIdr: number | null; items: ClosingItem[] }) {

@@ -56,10 +56,12 @@ function storeSuperadminSession(pool: Pool, token: string, { superadminEmail }: 
   );
 }
 
-export async function beginSession(pool: Pool, request: Request, response: Response, owner: SessionOwner) {
+/** `onOpened` runs once the session exists and before the answer, so a refused sign-in is never noted as a successful one. */
+export async function beginSession(pool: Pool, request: Request, response: Response, owner: SessionOwner, onOpened?: () => Promise<void>) {
   const token = randomBytes(32).toString("hex");
   const { rowCount } = await ("bakeryId" in owner ? storeBakerySession(pool, token, owner) : storeSuperadminSession(pool, token, owner));
   if (!rowCount) return response.status(401).json({ message: "Akun ini baru saja berubah. Masuk lagi." });
+  await onOpened?.();
   response.cookie(cookieName, token, {
     httpOnly: true, sameSite: "strict", secure: request.secure, path: "/", maxAge: sessionDays * 86_400_000,
   });

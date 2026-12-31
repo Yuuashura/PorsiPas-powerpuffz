@@ -1,8 +1,8 @@
 import type { Pool, PoolClient } from "pg";
-import { openableDays, unfitUnits, type DayProduct, type MorningCount, type OperationDay } from "../../shared/operations";
-import { fifoCostIdr, removePortions, takeFifo, validPortions } from "../../shared/bread-stock";
+import { openableDays, type DayProduct, type OperationDay } from "../../shared/operations";
+import { takeFifo, validPortions } from "../../shared/bread-stock";
 import { photoUrl } from "../catalog";
-import { ensureLegacyLot, readBreadLots, readMorningLots, readSales, saveSalePortions, storeMorningLots } from "./bread-stock";
+import { ensureLegacyLot, readBreadLots, readSales, saveSalePortions } from "./bread-stock";
 import { dayBefore, dayClosed, dayError, requestedDay, withLockedDay, withOpenDay, type ProductDay } from "./day-transaction";
 
 /** A product without a row for the day before has an opening stock that staff typed in, not bread that was stored. */
@@ -41,46 +41,12 @@ export async function readOperationDay(
 
 const saved = { status: 200 };
 
-/** The oldest bread is the first to be unfit, the same order that closing uses for discarded bread. */
-async function confirmMorningProduct(client: PoolClient, productDay: ProductDay, product: DayProduct, fitUnits: number) {
-  const { bakeryId, date, code } = productDay;
-  const { openingUnits } = product;
-  const lots = await readMorningLots(client, productDay, openingUnits);
-  await client.query(
-    `UPDATE daily_product_results SET morning_units = $4, morning_waste_cost_idr = $5, morning_confirmed_at = now()
-     WHERE bakery_id = $1 AND business_date = $2 AND product_code = $3`,
-    [bakeryId, date, code, fitUnits, fifoCostIdr(lots, unfitUnits(product, fitUnits))],
-  );
-  await storeMorningLots(client, productDay, removePortions(lots, takeFifo(lots, openingUnits - fitUnits)));
-}
-
-export function confirmMorning(pool: Pool, bakeryId: string, date: string, counts: MorningCount[]) {
-  return withOpenDay(pool, bakeryId, date, async (client) => {
-    const day = await readOperationDay(client, bakeryId, date);
-    const unitsByCode = new Map(counts.map(({ productCode, units }) => [productCode, units]));
-    if (!day || unitsByCode.size !== counts.length || day.products.length !== counts.length
-      || day.products.some(({ code }) => !unitsByCode.has(code))) {
-      return dayError(409, "Daftar produk berubah. Muat ulang halaman, lalu periksa setiap produk.");
-    }
-
-    const changed = day.products.find(({ code, morningConfirmed, morningUnits }) =>
-      morningConfirmed && unitsByCode.get(code) !== morningUnits);
-    if (changed) return dayError(409, `Stok pagi ${changed.name} sudah dikonfirmasi. Muat ulang data.`);
-    const tooMany = day.products.find(({ code, openingUnits }) => (unitsByCode.get(code) ?? 0) > openingUnits);
-    if (tooMany) return dayError(400, `Jumlah layak jual ${tooMany.name} melebihi stok yang disimpan.`);
-
-    for (const product of day.products.filter(({ morningConfirmed }) => !morningConfirmed)) {
-      await confirmMorningProduct(client, { bakeryId, date, code: product.code }, product, unitsByCode.get(product.code) ?? 0);
-    }
-    return saved;
-  });
-}
-
-async function readSalesProduct(client: PoolClient, { bakeryId, date, code }: ProductDay, action: "penjualan" | "stok habis") {
+/** Reads a product whose morning stock was confirmed. Without that number nothing about its stock can be decided. */
+export async function readCheckedProduct(client: PoolClient, { bakeryId, date, code }: ProductDay, action: string) {
   const day = await readOperationDay(client, bakeryId, date);
   const product = day?.products.find((item) => item.code === code);
   if (!product) return dayError(404, "Produk tidak ditemukan pada hari ini.");
-  if (!product.morningConfirmed) return dayError(409, `Konfirmasi stok pagi sebelum mencatat ${action}.`);
+  if (!product.morningConfirmed) return dayError(409, `Konfirmasi stok pagi sebelum ${action}.`);
   return product;
 }
 
@@ -108,7 +74,7 @@ export function recordSale(pool: Pool, bakeryId: string, date: string, sale: Sal
     const previous = await findSale(client, bakeryId, date, id);
     if (previous) return answerRepeatedSale(previous, sale);
     if (closed) return dayClosed();
-    const product = await readSalesProduct(client, productDay, "penjualan");
+    const product = await readCheckedProduct(client, productDay, "mencatat penjualan");
     if ("status" in product) return product;
     if (units > product.availableUnits) return dayError(409, `Stok siap jual tersisa ${product.availableUnits} roti.`);
     const lots = await readBreadLots(client, bakeryId, date, productCode);
@@ -168,7 +134,7 @@ export function cancelSale(pool: Pool, bakeryId: string, date: string, id: strin
 export function recordStockout(pool: Pool, productDay: ProductDay, unmetUnits: number | null) {
   const { bakeryId, date, code } = productDay;
   return withOpenDay(pool, bakeryId, date, async (client) => {
-    const product = await readSalesProduct(client, productDay, "stok habis");
+    const product = await readCheckedProduct(client, productDay, "mencatat stok habis");
     if ("status" in product) return product;
     if (product.availableUnits > 0 && !product.stockout) return dayError(409, "Produk masih punya stok siap jual.");
 

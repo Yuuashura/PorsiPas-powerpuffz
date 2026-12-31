@@ -13,6 +13,7 @@ Karya tim POWERPUFFZ untuk lomba Clean Code INFORMIND FEST Vol. II, subtema EKRA
 
 ## Fitur
 
+- **Stok pagi.** Roti simpanan diperiksa sebelum dijual. Hitungan yang salah bisa dibetulkan per roti sampai hari ditutup, beserta stok, limbah, dan biayanya.
 - **Perkiraan permintaan.** Rata-rata tertimbang (WMA) memberi bobot lebih besar pada hari terbaru, dengan rata-rata biasa (SMA) sebagai pembanding. Selama catatan belum tujuh hari, perkiraan diisi sendiri.
 - **Rencana produksi.** Kalau kebutuhan tidak pas satu loyang, kedua pilihan ditampilkan beserta kekurangan atau surplusnya. Kapasitas oven dan bahan gabungan semua produk ikut diperiksa. Saat bahan kurang, aplikasi menawarkan rencana lain yang tetap mendahulukan permintaan.
 - **Produksi bertahap.** Setiap tahap mencatat roti yang jadi dan bahan yang benar-benar terpakai. Stok bahan, roti siap jual, dan biaya berubah bersama atau batal bersama.
@@ -20,7 +21,7 @@ Karya tim POWERPUFFZ untuk lomba Clean Code INFORMIND FEST Vol. II, subtema EKRA
 - **Tutup hari.** Sisa roti dibagi menjadi simpan, olah, alihkan, dan buang. Hari baru bisa ditutup setelah jumlahnya cocok untuk setiap produk.
 - **Laporan.** Rencana dibanding hasil, bahan terpakai, biaya roti yang dibuang, dan perkembangan tujuh hari terakhir. Sisa yang turun baru dihitung sebagai kemajuan kalau permintaan tetap terpenuhi.
 - **Akun toko.** Daftar dengan kode email, lupa kata sandi, ganti email dengan dua kode, dan riwayat perubahan yang bisa disaring per tanggal.
-- **Pengelola.** Superadmin mengatur akun, kontak di beranda, pendaftaran, dan pengumuman untuk semua toko tanpa bisa membuka data toko.
+- **Pengelola.** Superadmin mengatur akun, kontak di beranda, pendaftaran, dan pengumuman untuk semua toko. Halamannya tidak menampilkan data operasional toko.
 - **Panduan.** Setiap halaman dan isian dijelaskan di dalam aplikasi dan bisa dicari.
 
 | Rencana produksi | Laporan harian |
@@ -150,13 +151,13 @@ Isi angka di kolom tengah, lalu cocokkan dengan kolom kanan.
 | **Persediaan bahan** | Tepung 20.000 g seharga Rp12.000/kg, gula 5.000 g seharga Rp16.000/kg, cokelat 1.500 g seharga Rp90.000/kg | |
 | **Produk & resep** | Unyil Cokelat, 12 roti per loyang, resep 400 g tepung + 120 g cokelat + 60 g gula, stok awal 5. Tambahkan juga Puding Roti berjenis **Olahan** dengan satuan bungkus | |
 | **Periksa stok pagi** | 4 roti layak jual | Stok siap jual 4 |
-| **Perkiraan permintaan** | Riwayat tujuh hari: 71, 74, 77, 80, 83, 86, 89 | WMA 83, SMA 80 |
-| **Rencana produksi** | Pilih 7 loyang | Perlu 79 roti. 6 loyang kurang 7, 7 loyang surplus 5 |
+| **Perkiraan permintaan** | Riwayat tujuh hari, dari yang terlama sampai kemarin: 71, 74, 77, 80, 83, 86, 89 | WMA 83, SMA 80 |
+| **Rencana produksi** | 7 loyang, sudah terpilih lebih dulu | Perlu 79 roti. 6 loyang kurang 7, 7 loyang surplus 5 |
 | **Produksi hari ini** | 7 loyang, jadi 82 roti | Bahan berkurang, stok siap jual 86 |
 | **Catat penjualan** | 76 roti | Sisa 10 |
 | **Tutup hari** | Simpan 4, olah 3 menjadi Puding Roti, alihkan 1, buang 2 | Biaya terbuang Rp2.828 |
 | **Olahan sisa** | 3 roti menjadi 2 bungkus | Stok olahan 2 bungkus |
-| **Laporan harian** | | Rencana 84, jadi 82, terjual 76, sisa 10 |
+| **Laporan harian** | | Rencana 84, stok pagi 4, jadi 82, terjual 76, sisa 10. Terpenuhi 100% |
 
 Asal setiap angka dijelaskan di [cara menghitung](./docs/perhitungan.md). Petunjuk tiap langkah juga ada di menu **Panduan** dalam aplikasi.
 
@@ -201,7 +202,7 @@ npm test
 npm run build
 ```
 
-- **Lint** memuat aturan TypeScript dan seluruh aturan React Hooks. Kompleksitas fungsi dibatasi 10, kedalaman 3, dan panjang 50 baris. Lint juga menolak impor yang melanggar batas folder, misalnya mode perencanaan yang mengambil kode mode shift.
+- **Lint** memuat aturan TypeScript dan aturan React Hooks yang disarankan (`recommended`). Kompleksitas fungsi dibatasi 10, kedalaman 3, dan panjang 50 baris. Lint juga menolak impor yang melanggar batas folder, misalnya mode perencanaan yang mengambil kode mode shift.
 - **Tes** memakai `node:test`. Tes API membuat skema sementara di database `DATABASE_URL` lalu menghapusnya, jadi penggunanya perlu izin membuat skema. Pakai database terpisah kalau isi database aplikasi penting.
 - **[PorsiPas CI](./.github/workflows/ci.yml)** menjalankan semuanya dengan Node.js 24 dan PostgreSQL 18 pada setiap pull request dan setiap perubahan di `main`.
 
@@ -221,3 +222,6 @@ Kode PorsiPas memakai [lisensi MIT](./LICENSE). Bahan dari luar:
 - Huruf [Atkinson Hyperlegible Next](https://fontsource.org/fonts/atkinson-hyperlegible-next) dan [Bricolage Grotesque](https://fontsource.org/fonts/bricolage-grotesque) memakai lisensi SIL OFL 1.1.
 - Foto roti di `src/assets/` dibuat dengan AI dari OpenAI. Nama toko dan angka pada gambar di halaman ini hanya contoh.
 - Notifikasi ditulis sendiri dengan melihat [Alert Toast oleh LaviKatiyar](https://21st.dev/@lavikatiyar/components/alert-toast) sebagai referensi tampilan.
+- Kalender ditulis sendiri dengan melihat [Glass Date Picker oleh deepraj21](https://21st.dev/@deepraj21/components/glass-date-picker) sebagai referensi perilaku.
+- Gerak buka tutup menu pilihan ditulis sendiri dengan melihat [Morphing Language Selector oleh abushaidislam7](https://21st.dev/@abushaidislam7/components/gemini-code-1790431091111) sebagai referensi.
+- Sebagian kode, tes, dan dokumen disusun dengan bantuan AI, yaitu Claude dari Anthropic dan Codex dari OpenAI. Commit yang dibantu Claude mencantumkannya sebagai co-author.

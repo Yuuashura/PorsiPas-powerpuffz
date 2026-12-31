@@ -1,33 +1,25 @@
-import { compareOutcomes, fulfilment, type DayOutcome } from "../../../../shared/reports";
+import { compareOutcomes, type DayOutcome } from "../../../../shared/reports";
 import { formatNumber, formatShortDate } from "../../../lib/format";
 import { QuantityCell } from "../quantity-cell";
-
-const percentage = new Intl.NumberFormat("id-ID", { style: "percent", maximumFractionDigits: 0 });
+import { describeServed } from "./served";
 
 function describeSurplus(change: number) {
   if (change === 0) return "Sisa roti sama dengan hari sebelumnya.";
   return `Sisa roti ${change < 0 ? "berkurang" : "bertambah"} ${formatNumber(Math.abs(change))} dibanding hari sebelumnya.`;
 }
 
-const servedAsWell = "Permintaan terpenuhi sebaik hari sebelumnya.";
-const verdicts: Record<ReturnType<typeof compareOutcomes>["verdict"], string> = {
-  better: servedAsWell,
-  "same-or-more": servedAsWell,
-  "less-served": "Bagian permintaan yang terpenuhi turun. Periksa perkiraan dan jumlah loyangnya.",
+const services: Record<ReturnType<typeof compareOutcomes>["service"], string> = {
+  more: "Bagian permintaan yang terpenuhi naik.",
+  same: "Permintaan terpenuhi sebaik hari sebelumnya.",
+  less: "Bagian permintaan yang terpenuhi turun. Periksa perkiraan dan jumlah loyangnya.",
   unknown: "Pemenuhannya belum bisa dibandingkan, karena salah satu harinya tanpa pembeli atau permintaannya tidak diketahui.",
 };
 
-function describeServed(day: DayOutcome) {
-  const served = fulfilment(day);
-  if (served !== null) return percentage.format(served);
-  return day.incomplete ? "Tidak diketahui" : "Tidak ada pembeli";
-}
-
 function Verdict({ current, previous }: { current: DayOutcome; previous: DayOutcome }) {
-  const { surplusChange, verdict } = compareOutcomes(current, previous);
+  const { surplusChange, service, better } = compareOutcomes(current, previous);
   return (
-    <p className={`notice section-note${verdict === "better" ? " notice--success" : ""}`}>
-      {describeSurplus(surplusChange)} {verdicts[verdict]}
+    <p className={`notice section-note${better ? " notice--success" : ""}`}>
+      {describeSurplus(surplusChange)} {services[service]}
     </p>
   );
 }

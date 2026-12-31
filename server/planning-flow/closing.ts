@@ -46,6 +46,7 @@ export async function readClosing(
                 'variety', p.variety, 'photoIndex', p.photo_index, 'photoUrl', ${photoUrl}),
               'morningUnits', r.morning_units, 'producedUnits', r.produced_units, 'soldUnits', r.sold_units,
               'morningConfirmed', r.morning_confirmed_at IS NOT NULL,
+              'demandUnknown', r.stockout_at IS NOT NULL AND r.unmet_units IS NULL,
               'openingUnits', r.opening_units, 'carriedOver', ${carriedOver}, 'morningWasteCostIdr', r.morning_waste_cost_idr,
               'remainingUnits', r.remaining_units,
               'unitCostIdr', r.unit_cost_idr,
