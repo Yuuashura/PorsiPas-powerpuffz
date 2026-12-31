@@ -1,17 +1,21 @@
+import type { ComponentPropsWithoutRef } from "react";
 import { Link } from "react-router-dom";
+import { BreadDoodle, type BreadName } from "./bread-doodles";
 
 type LoadState = { error: string; retry: () => void };
 
-export function PageState({ error, retry }: LoadState) {
-  if (!error) {
-    return <p className="state-panel" role="status">Memuat data…</p>;
-  }
+/** Stands where a page or a list has nothing to show. The drawing only keeps the text company. */
+export function StatePanel({ bread = "slice", children, ...panel }: { bread?: BreadName } & ComponentPropsWithoutRef<"div">) {
+  return <div className="state-panel" {...panel}><BreadDoodle bread={bread} /><div>{children}</div></div>;
+}
 
+export function PageState({ error, retry }: LoadState) {
+  if (!error) return <StatePanel bread="bun" role="status">Memuat data…</StatePanel>;
   return (
-    <div className="state-panel" role="alert">
+    <StatePanel role="alert">
       <p>{error}</p>
       <button className="button button--outline" type="button" onClick={retry}>Coba lagi</button>
-    </div>
+    </StatePanel>
   );
 }
 
@@ -35,5 +39,5 @@ export function OutdatedNotice({ error, retry }: LoadState) {
 }
 
 export function PageNotFound() {
-  return <div className="state-panel"><h1>Halaman tidak ditemukan</h1><Link to="/">Kembali ke dasbor</Link></div>;
+  return <StatePanel><h1>Halaman tidak ditemukan</h1><Link to="/">Kembali ke dasbor</Link></StatePanel>;
 }

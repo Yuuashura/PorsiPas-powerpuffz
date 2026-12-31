@@ -1,15 +1,19 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-// These components bring their styles along, which only the build understands.
-registerHooks({ load: (url, context, next) => url.endsWith(".css") ? { format: "module", source: "", shortCircuit: true } : next(url, context) });
+// These components bring their styles and photos along, which only the build understands.
+registerHooks({ load: (url, context, next) => /\.(css|webp)$/.test(url) ? { format: "module", source: "export default ''", shortCircuit: true } : next(url, context) });
+const { BreadShop } = await import("../src/components/bread-shop");
 const { Calendar } = await import("../src/components/calendar");
 const { DateField, DateSelect } = await import("../src/components/date-field");
 const { SearchSelectField } = await import("../src/components/search-select");
 const { NotificationPanel, NotificationProvider } = await import("../src/components/notifications");
+const { PageState } = await import("../src/components/page-state");
 
 const choices = [{ value: "TEPUNG", label: "Tepung terigu", detail: "TEPUNG" }, { value: "GULA", label: "Gula pasir", detail: "GULA" }];
 const materialField = (value: string) => renderToStaticMarkup(createElement(SearchSelectField, {
@@ -61,4 +65,17 @@ test("the notifications do not claim that there are none before the server has a
   const markup = renderToStaticMarkup(createElement(NotificationProvider, null, createElement(NotificationPanel)));
   assert.match(markup, /Memuat pengumuman/);
   assert.doesNotMatch(markup, /Belum ada pengumuman/);
+});
+
+test("the breads stay silent for screen readers, which only meet the text and the button that stops the motion", () => {
+  assert.match(renderToStaticMarkup(createElement(BreadShop)),
+    /^<div class="bread-shop"[^>]*><p [^>]*aria-hidden="true">[^<]*<\/p><div [^>]*aria-hidden="true">.*<\/div><button [^>]*aria-label="Jeda gerak etalase"[^>]*><\/button><\/div>$/);
+  assert.match(renderToStaticMarkup(createElement(PageState, { error: "", retry: () => undefined })),
+    /^<div class="state-panel" role="status"><svg [^>]*aria-hidden="true">.*<\/svg><div>Memuat data…<\/div><\/div>$/);
+});
+
+test("only the shelves with their pause button and the waiting sign move without an end", () => {
+  const styles = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith(".css"));
+  const endless = styles.flatMap((path) => [...readFileSync(join("src", path), "utf8").matchAll(/animation[^;]*\binfinite\b/g)].map(() => basename(path)));
+  assert.deepEqual(endless.sort(), ["bread-shop.css", "bread-shop.css", "bread-shop.css", "motion.css"]);
 });

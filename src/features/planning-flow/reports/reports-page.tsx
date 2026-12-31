@@ -5,7 +5,7 @@ import { closingActions, type ClosingItem } from "../../../../shared/closing";
 import { OperationalChart } from "../../../components/operational-chart";
 import { DateSelect } from "../../../components/date-field";
 import { PageHeading } from "../../../components/page-heading";
-import { ReportState } from "../../../components/page-state";
+import { ReportState, StatePanel } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
 import { useApiData } from "../../../lib/api";
 import { formatMoney, formatNumber } from "../../../lib/format";
@@ -116,7 +116,7 @@ function summarize({ day, outcomes, recentDays, failedBatchCostIdr }: DayReport,
 }
 
 function DayResults({ report }: { report: DayReport | null }) {
-  if (!report) return <p className="state-panel">Belum ada laporan untuk tanggal ini.</p>;
+  if (!report) return <StatePanel>Belum ada laporan untuk tanggal ini.</StatePanel>;
   const { day, planned, outcomes, processedBatches, processedExits, recentDays, failedBatchCostIdr } = report;
   const waste = dailyWaste(report);
   const remaining = day.items.reduce((sum, item) => sum + item.remainingUnits, 0);

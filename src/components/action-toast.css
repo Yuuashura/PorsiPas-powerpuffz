@@ -12,9 +12,8 @@
 .action-toast {
   --toast-accent: var(--blue-dark);
 
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 44px;
-  align-items: start;
+  display: flex;
+  align-items: flex-start;
   gap: 6px;
   padding: 12px 8px 12px 15px;
   border: 1px solid var(--line);
@@ -38,6 +37,16 @@
   --toast-accent: #795310;
 }
 
+.action-toast > .bread-doodle {
+  width: 40px;
+  margin: 8px 8px 0 0;
+}
+
+.action-toast__text {
+  flex: 1;
+  min-width: 0;
+}
+
 .action-toast strong {
   color: var(--toast-accent);
 }
@@ -54,6 +63,8 @@
 
 .action-toast__close {
   display: grid;
+  flex: none;
+  inline-size: 44px;
   min-block-size: 44px;
   place-items: center;
   border-radius: inherit;

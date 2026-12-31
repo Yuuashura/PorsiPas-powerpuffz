@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { BreadDoodle } from "./bread-doodles";
 import "./action-toast.css";
 
 type ToastTone = "success" | "error" | "warning" | "info";
@@ -85,7 +86,8 @@ function ToastCard({ toast, dismiss }: { toast: ToastMessage; dismiss: (id: numb
     <div className="action-toast" data-tone={tone}
       onPointerEnter={() => setHovered(true)} onPointerLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}>
-      <div aria-hidden="true">
+      {tone === "success" && <BreadDoodle bread="bun" />}
+      <div className="action-toast__text" aria-hidden="true">
         <strong>{toastLabels[tone]}</strong>
         <p>{text}</p>
       </div>

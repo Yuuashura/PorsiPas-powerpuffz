@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import type { ProductionDashboard, ShiftProduct } from "../../../shared/shifts";
 import { shiftStatus } from "./shift-status";
 import { DashboardHeading } from "../../components/dashboard-heading";
+import { StatePanel } from "../../components/page-state";
 import { ProductCard } from "../../components/product-card";
 import { formatDate, formatNumber } from "../../lib/format";
 
@@ -39,7 +40,7 @@ export function Dashboard({ data: dashboard }: { data: ProductionDashboard }) {
         </div>
         {products.length ? <div className="product-grid">
           {products.map((item) => <ProductionProductCard key={item.product.code} item={item} />)}
-        </div> : <p className="state-panel">Tambahkan jenis roti dari menu <Link to="/produk">Produk</Link>.</p>}
+        </div> : <StatePanel>Tambahkan jenis roti dari menu <Link to="/produk">Produk</Link>.</StatePanel>}
       </section>
       {pendingBatches > 0 && <div className="notice dashboard-follow-up">
         <Link to="/roti-kering">Buka antrean roti kering</Link>

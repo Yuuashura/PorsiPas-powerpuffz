@@ -248,10 +248,6 @@
   color: var(--surface);
 }
 
-.dashboard-banner:not(:has(.dashboard-banner__breads)) {
-  grid-template-columns: minmax(0, 1fr);
-}
-
 .dashboard-banner h1 {
   font-size: clamp(1.7rem, 3.4vw, 2.5rem);
   font-weight: 750;
@@ -279,6 +275,10 @@
   flex: 0 1 7.5rem;
   min-width: 0;
   aspect-ratio: 1;
+}
+
+.dashboard-banner > .bread-shelf {
+  --bread-size: 52px;
 }
 
 .product-photo img.uploaded-photo {
@@ -388,6 +388,10 @@
 
   .dashboard-banner__breads > .product-photo {
     flex-basis: 5.5rem;
+  }
+
+  .dashboard-banner > .bread-shelf {
+    --bread-size: 38px;
   }
 }
 
