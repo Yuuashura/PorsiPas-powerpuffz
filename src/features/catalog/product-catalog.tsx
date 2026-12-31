@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import type { Product } from "../../../shared/contracts";
 import { PageHeading } from "../../components/page-heading";
-import { PageState } from "../../components/page-state";
+import { PageState, StatePanel } from "../../components/page-state";
 import { useApiData } from "../../lib/api";
 import { ProductBrowser } from "./product-browser";
 
@@ -21,5 +21,5 @@ export function ProductCatalog<Item extends Product>({ title, description, descr
 }
 
 export function ProductNotFound() {
-  return <p className="state-panel">Produk tidak ditemukan. <Link to="/produk">Buka katalog</Link></p>;
+  return <StatePanel>Produk tidak ditemukan. <Link to="/produk">Buka katalog</Link></StatePanel>;
 }

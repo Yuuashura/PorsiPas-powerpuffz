@@ -4,6 +4,7 @@ import type { DryingBatch } from "../../../shared/shifts";
 import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
 import { PageHeading } from "../../components/page-heading";
+import { StatePanel } from "../../components/page-state";
 import { PagedList } from "../../components/paged-list";
 import { QuantityField } from "../../components/quantity-field";
 import { SubmitButton } from "../../components/submit-button";
@@ -59,7 +60,7 @@ export function DryingPage() {
     <>
       <PageHeading title="Roti kering" description="Catat jumlah bungkus dari setiap pengolahan sisa roti." />
       <PagedList list={list} label="roti kering" empty={
-        <p className="state-panel">Belum ada antrean. Pilih sisa roti saat <Link to="/ganti-shift">ganti shift</Link> atau <Link to="/tutup-hari">tutup hari</Link>.</p>
+        <StatePanel>Belum ada antrean. Pilih sisa roti saat <Link to="/ganti-shift">ganti shift</Link> atau <Link to="/tutup-hari">tutup hari</Link>.</StatePanel>
       }>
         {(batches) => <div className="operation-flow">{batches.map((batch) => <BatchCard key={batch.id} batch={batch} onSaved={list.reload} />)}</div>}
       </PagedList>

@@ -5,7 +5,7 @@ import type { ProductionDashboard, ShiftEnding, ShiftInfo, ShiftProduct, ShiftSu
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
 import { PageHeading } from "../../../components/page-heading";
-import { OutdatedNotice, PageState } from "../../../components/page-state";
+import { OutdatedNotice, PageState, StatePanel } from "../../../components/page-state";
 import { QuantityField } from "../../../components/quantity-field";
 import { SubmitButton } from "../../../components/submit-button";
 import { useApiData } from "../../../lib/api";
@@ -123,12 +123,12 @@ function ClosingForm({ dashboard, shift, reload }: ShiftFormProps) {
 
 function InactiveShift({ closed }: { closed: boolean }) {
   return (
-    <div className="state-panel">
+    <StatePanel>
       <p>{closed ? "Hari produksi sudah ditutup." : "Belum ada shift aktif."}</p>
       <Link className="button button--outline" to={closed ? "/laporan" : "/produksi"}>
         {closed ? "Buka laporan" : "Buka produksi"}
       </Link>
-    </div>
+    </StatePanel>
   );
 }
 

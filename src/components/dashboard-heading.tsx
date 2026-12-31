@@ -1,10 +1,11 @@
 import { Link } from "react-router-dom";
 import type { Product } from "../../shared/contracts";
+import { BreadShelf } from "./bread-doodles";
 import { ProductPhoto } from "./product-photo";
 
 const shownBreads = 3;
 
-/** Opens the day: what is scheduled, how it looks and which step comes next. */
+/** Opens the day: what is scheduled, how it looks and which step comes next. A shelf of drawings fills in until a bread is scheduled. */
 export function DashboardHeading({ title, description, nextAction, products }: {
   title: string;
   description: string;
@@ -22,9 +23,9 @@ export function DashboardHeading({ title, description, nextAction, products }: {
           <Link className="button button--outline" to="/panduan">Buka panduan</Link>
         </div>
       </div>
-      {pictured.length > 0 && <div className="dashboard-banner__breads" aria-hidden="true">
+      {pictured.length ? <div className="dashboard-banner__breads" aria-hidden="true">
         {pictured.map((product) => <ProductPhoto key={product.code} product={product} />)}
-      </div>}
+      </div> : <BreadShelf />}
     </header>
   );
 }

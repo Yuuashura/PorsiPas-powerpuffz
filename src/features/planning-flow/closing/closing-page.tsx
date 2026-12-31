@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import type { ClosingData } from "../../../../shared/closing";
 import { PageHeading } from "../../../components/page-heading";
-import { PageState } from "../../../components/page-state";
+import { PageState, StatePanel } from "../../../components/page-state";
 import { useApiData, type ApiData } from "../../../lib/api";
 import { NoProducts } from "../no-products";
 import { ClosingForm } from "./closing-form";
@@ -23,10 +23,10 @@ function ClosingContent({ closing: { data: day, error, loading, reload } }: { cl
   if (day === undefined || (error && !day)) return <PageState error={error} retry={reload} />;
   if (!day) return <NoProducts>Tambahkan produk roti sebelum menutup hari.</NoProducts>;
   if (!day.closed && day.items.some((item) => !item.morningConfirmed)) return (
-    <div className="state-panel">
+    <StatePanel>
       <h2>Konfirmasi stok pagi sebelum menutup hari</h2>
       <Link className="button button--primary" to="/stok-pagi">Periksa stok pagi</Link>
-    </div>
+    </StatePanel>
   );
   return <ClosingForm key={`${day.businessDate}-${day.closed}`} day={day} error={error} loading={loading} reload={reload} />;
 }

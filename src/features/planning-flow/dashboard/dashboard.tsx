@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import type { DashboardData } from "../../../../shared/dashboard";
 import { DashboardHeading } from "../../../components/dashboard-heading";
+import { StatePanel } from "../../../components/page-state";
 import { ProductCard } from "../../../components/product-card";
 import { formatDate, formatNumber } from "../../../lib/format";
 import { DailyFlowGuide } from "../daily-flow-guide";
@@ -61,7 +62,7 @@ function PlannedBreads({ products, closedDate }: { products: DashboardData["prod
             </p>
           </ProductCard>)}
         </div>
-      ) : <p className="state-panel">Belum ada produk dalam rencana produksi hari ini.</p>}
+      ) : <StatePanel bread="baguette">Belum ada produk dalam rencana produksi hari ini.</StatePanel>}
     </section>
   );
 }

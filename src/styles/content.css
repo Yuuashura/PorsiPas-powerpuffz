@@ -22,6 +22,24 @@
   font-size: 16px;
 }
 
+/* The shelf only takes what the text leaves. It carries the gap beside it itself, so a hidden shelf costs the text nothing. */
+.page-heading > .bread-shelf {
+  flex: 1;
+  align-self: flex-end;
+  max-width: 25rem;
+  margin-inline: auto -18px;
+}
+
+.page-heading > .bread-shelf > div {
+  margin-inline-end: 18px;
+}
+
+@container page (width < 640px) {
+  .page-heading > .bread-shelf {
+    display: none;
+  }
+}
+
 .page-heading__back {
   display: inline-flex;
   align-items: center;
@@ -117,8 +135,29 @@
   background: var(--surface);
 }
 
-.state-panel > * + * {
+.state-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+}
+
+.state-panel > .bread-doodle {
+  width: 52px;
+  max-height: 52px;
+}
+
+.state-panel > div {
+  flex: 1 1 min(100%, 12rem);
+}
+
+.state-panel > div > * + * {
   margin-top: 12px;
+}
+
+/* A link on a line of its own keeps its distance. One inside a sentence stays in the line. */
+.state-panel > div > :is(h1, p) + a:not(.button) {
+  display: inline-block;
 }
 
 /* A link inside a sentence shows that it is one, also to people who cannot tell the colours apart. */
@@ -335,7 +374,7 @@
 
 /* The bar of a phone stays on top, so a form that is scrolled to starts below it. */
 .two-column-layout > .panel {
-  scroll-margin-top: 84px;
+  scroll-margin-top: 98px;
 }
 
 .two-column-layout .panel > p {
@@ -345,6 +384,11 @@
 }
 
 @media (width <= 780px) {
+  /* A phone needs the room for the first field. */
+  .page-heading > .bread-shelf {
+    display: none;
+  }
+
   .page-heading {
     flex-wrap: wrap;
     gap: 12px;

@@ -4,7 +4,7 @@ import type { MaterialStock } from "../../../shared/inventory";
 import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
 import { PageHeading } from "../../components/page-heading";
-import { OutdatedNotice, PageState } from "../../components/page-state";
+import { OutdatedNotice, PageState, StatePanel } from "../../components/page-state";
 import { useApiData } from "../../lib/api";
 import { notifyStockChange } from "../../lib/stock-refresh";
 import { useJsonAction } from "../../components/use-json-action";
@@ -52,7 +52,7 @@ function InventoryWorkspace({ materials, reload, timezone, planning }: {
     <div className="operation-flow">
       <div className="inventory-layout">
         {materials.length ? <MaterialTable materials={materials} planning={planning} open={open} />
-          : <p className="state-panel">Belum ada bahan baku di persediaan.</p>}
+          : <StatePanel bread="wheat">Belum ada bahan baku di persediaan.</StatePanel>}
         <MovementHistory history={history} timezone={timezone} />
       </div>
       {material && (action?.kind === "price" ? <MaterialPriceDialog material={material} onSaved={saved} onClose={close} />

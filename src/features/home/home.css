@@ -92,9 +92,8 @@
   gap: clamp(28px, 5vw, 76px);
   align-items: center;
   min-height: min(43rem, calc(92svh - var(--header-height)));
-  padding: clamp(36px, 5vw, 72px) var(--home-gutter);
+  padding: calc(var(--awning-height) + clamp(28px, 4vw, 56px)) var(--home-gutter) clamp(36px, 5vw, 64px);
   border-bottom: 2px solid var(--line);
-  overflow: clip;
   background: var(--butter);
 }
 
@@ -102,12 +101,6 @@
   max-width: 52ch;
   margin-top: 22px;
   font-size: 1.125rem;
-}
-
-/* The tray runs past the page edge, like one that is still being pulled out of the oven. */
-.home-hero > .bread-tray {
-  width: 116%;
-  rotate: -4deg;
 }
 
 .home-actions {
@@ -294,17 +287,16 @@
 }
 
 @media (width <= 780px) {
+  /* The sign above the shelves and the button below them need some room of their own. */
   .home-hero {
+    row-gap: 54px;
     min-height: 0;
+    padding-bottom: 60px;
   }
 
   .home-hero,
   .home-example {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .home-hero > .bread-tray {
-    width: 108%;
   }
 }
 

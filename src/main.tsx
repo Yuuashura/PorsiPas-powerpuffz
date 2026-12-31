@@ -11,6 +11,7 @@ import { PageErrorBoundary } from "./components/page-error-boundary";
 import "./styles/tailwind.css";
 import "./styles/base.css";
 import "./styles/shell.css";
+import "./styles/awning.css";
 import "./styles/content.css";
 import "./styles/controls.css";
 import "./styles/products.css";

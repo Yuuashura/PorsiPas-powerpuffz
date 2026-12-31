@@ -7,7 +7,7 @@ import { useToast } from "../../components/action-toast";
 import { SelectField } from "../../components/form-field";
 import { PageHeading } from "../../components/page-heading";
 import { PagedList } from "../../components/paged-list";
-import { PageState } from "../../components/page-state";
+import { PageState, StatePanel } from "../../components/page-state";
 import { QuantityField } from "../../components/quantity-field";
 import { SubmitButton } from "../../components/submit-button";
 import { useApiData } from "../../lib/api";
@@ -109,7 +109,7 @@ export function ProcessedStockPage() {
           <section className="form-stack" aria-labelledby="processed-batches">
             <h2 id="processed-batches">Antrean dan hasil olahan</h2>
             {(date || batch) && <Link to="/roti-kering">Tampilkan semua olahan</Link>}
-            <PagedList list={list} label="olahan" empty={<p className="state-panel">Belum ada olahan untuk ditampilkan.</p>}>
+            <PagedList list={list} label="olahan" empty={<StatePanel>Belum ada olahan untuk ditampilkan.</StatePanel>}>
               {(batches) => batches.map((item) => <BatchCard key={item.id} batch={item} onSaved={saved} />)}
             </PagedList>
           </section>

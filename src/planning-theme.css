@@ -34,6 +34,9 @@
   --on-dark-muted: #efe5cc;
   --done: #426348;
   --done-on-dark: #c4e0bd;
+  --awning: var(--crust);
+  --doodle-line: var(--crust);
+  --doodle-fill: color-mix(in srgb, var(--butter) 42%, var(--surface));
 
   background: var(--page);
   color: var(--ink);

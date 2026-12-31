@@ -1,7 +1,7 @@
 /* The drawings lie between the background of their section and its text. */
 :is(.home-hero, .home-example, .home-flow, .home-about) {
-  --doodle-line: var(--crust);
-  --doodle-fill: color-mix(in srgb, var(--butter) 42%, var(--surface));
+  /* The free room beside the text, less a little air on both sides. */
+  --margin-room: calc((100vw - 1180px) / 2 - 26px);
 
   position: relative;
   isolation: isolate;
@@ -13,32 +13,21 @@
   --doodle-fill: transparent;
 }
 
-.bread-doodles {
+.home-doodles {
   position: absolute;
   z-index: -1;
   inset: 0;
   pointer-events: none;
 }
 
-.bread-doodles > svg {
+.home-doodles > .bread-doodle {
   position: absolute;
-  overflow: visible;
-  fill: none;
-  stroke: var(--doodle-line);
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 3.5;
-}
-
-.bread-doodles__shape {
-  fill: var(--doodle-fill);
-  fill-rule: evenodd;
 }
 
 .home-hero [data-bread="croissant"] {
-  top: 4%;
-  left: 1.5%;
-  width: clamp(80px, 8vw, 156px);
+  top: calc(var(--awning-height) + 7%);
+  left: 12px;
+  width: min(var(--margin-room), 150px);
   rotate: -14deg;
 }
 
@@ -50,7 +39,7 @@
 }
 
 .home-hero [data-bread="bagel"] {
-  top: 5%;
+  top: calc(var(--awning-height) + 4%);
   left: 47%;
   width: clamp(60px, 6vw, 116px);
   rotate: 10deg;
@@ -64,15 +53,15 @@
 }
 
 .home-hero [data-bread="slice"] {
-  top: 5%;
-  right: 2%;
-  width: clamp(64px, 6vw, 116px);
+  top: 34%;
+  right: 8px;
+  width: min(var(--margin-room), 116px);
   rotate: 14deg;
 }
 
 .home-hero [data-bread="baguette"] {
-  right: 2%;
-  bottom: 3%;
+  right: 6%;
+  bottom: 1%;
   width: clamp(110px, 10vw, 196px);
   rotate: -6deg;
 }
@@ -105,8 +94,9 @@
   rotate: -10deg;
 }
 
-/* The numbers reach the edge of the text here, so the drawing beside them needs a wide margin. */
+/* These three stand beside the text, so they need a wide margin. */
 @media (width < 1340px) {
+  .home-hero :is([data-bread="croissant"], [data-bread="slice"]),
   .home-example [data-bread="wheat"] {
     display: none;
   }
@@ -114,15 +104,8 @@
 
 /* A phone has no margin to draw in, so only the corners that stay empty keep a drawing. */
 @media (width <= 780px) {
-  .home-hero > .bread-doodles > :not([data-bread="slice"]),
-  :is(.home-example, .home-about) > .bread-doodles {
+  :is(.home-hero, .home-example, .home-about) > .home-doodles {
     display: none;
-  }
-
-  .home-hero [data-bread="slice"] {
-    top: auto;
-    right: 14px;
-    bottom: 73vw;
   }
 
   .home-flow [data-bread="croissant"] {
@@ -132,12 +115,11 @@
   }
 }
 
+/* Every drawing lands, sways for a moment and comes to rest within five seconds. */
 @media (prefers-reduced-motion: no-preference) {
-  .home-hero > .bread-doodles > svg {
-    animation: photo-lands 420ms cubic-bezier(0.25, 0.9, 0.35, 1.1) 220ms backwards;
-  }
-
-  .home-hero > .bread-doodles > :nth-child(even) {
-    animation-delay: 320ms;
+  .home-hero > .home-doodles > .bread-doodle {
+    animation:
+      photo-lands 420ms cubic-bezier(0.25, 0.9, 0.35, 1.1) calc(220ms + var(--order) * 60ms) backwards,
+      doodle-sways 1.2s ease-in-out calc(700ms + var(--order) * 80ms) 3;
   }
 }

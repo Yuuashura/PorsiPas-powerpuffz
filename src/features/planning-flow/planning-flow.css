@@ -33,6 +33,21 @@
     font-size: 0.9rem;
   }
 
+  /* Without a shelf beside the title, as on a phone, the step brings its own bread. */
+  .daily-step-position > .bread-doodle {
+    width: 38px;
+    max-height: 34px;
+    margin-inline-start: auto;
+  }
+
+  @media (width > 780px) {
+    @container page (width >= 640px) {
+      .daily-step-position > .bread-doodle {
+        display: none;
+      }
+    }
+  }
+
   .daily-step-position a {
     display: inline-flex;
     align-items: center;
@@ -70,16 +85,29 @@
 
   .daily-flow-guide__steps {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    grid-template-columns: repeat(var(--step-columns, 1), minmax(0, 1fr));
     gap: 6px 12px;
     margin: 10px 0 0;
     padding: 0;
     list-style: none;
   }
 
+  /* Six steps fill two rows of three or three rows of two, so no row ends half empty. */
+  @container page (width >= 500px) {
+    .daily-flow-guide__steps {
+      --step-columns: 2;
+    }
+  }
+
+  @container page (width >= 832px) {
+    .daily-flow-guide__steps {
+      --step-columns: 3;
+    }
+  }
+
   .daily-flow-guide__steps a {
     display: grid;
-    grid-template-columns: 1.5rem minmax(0, 1fr);
+    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
     align-items: start;
     gap: 8px;
     min-height: 44px;
@@ -110,6 +138,12 @@
   .daily-flow-guide__number {
     text-align: center;
     font-weight: 700;
+  }
+
+  .daily-flow-guide__steps .bread-doodle {
+    align-self: center;
+    width: 40px;
+    max-height: 40px;
   }
 
   .closing-mobile-label {

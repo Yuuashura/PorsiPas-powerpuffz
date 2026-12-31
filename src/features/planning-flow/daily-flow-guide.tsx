@@ -1,5 +1,9 @@
 import { Link } from "react-router-dom";
+import { BreadDoodle, type BreadName } from "../../components/bread-doodles";
 import { dailySteps } from "../../lib/daily-steps";
+
+/** One drawing for each daily step, in the same order. */
+const stepBreads: BreadName[] = ["bun", "wheat", "croissant", "baguette", "bagel", "slice"];
 
 export function DailyFlowGuide({ nextPath, closed }: { nextPath: string; closed: boolean }) {
   // A closed day has no step left, although the page of the last step also starts the next day.
@@ -17,6 +21,7 @@ export function DailyFlowGuide({ nextPath, closed }: { nextPath: string; closed:
                 <strong>{label}</strong><small>{detail}</small>
                 {path === currentPath && <small className="daily-flow-guide__next">Langkah berikutnya</small>}
               </span>
+              <BreadDoodle bread={stepBreads[index]} />
             </Link>
           </li>
         ))}
@@ -32,6 +37,7 @@ export function DailyStepPosition({ pathname }: { pathname: string }) {
     <nav className="daily-step-position" aria-label="Posisi dalam alur harian">
       <Link to="/">Alur hari ini</Link>
       <span>Langkah {index + 1} dari {dailySteps.length}</span>
+      <BreadDoodle bread={stepBreads[index]} />
     </nav>
   );
 }

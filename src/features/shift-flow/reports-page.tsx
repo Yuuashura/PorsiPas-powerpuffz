@@ -2,7 +2,7 @@ import { useSearchParams } from "react-router-dom";
 import type { ProductionReport, ReportProduct, ReportShift } from "../../../shared/shifts";
 import { DateSelect } from "../../components/date-field";
 import { PageHeading } from "../../components/page-heading";
-import { ReportState } from "../../components/page-state";
+import { ReportState, StatePanel } from "../../components/page-state";
 import { useApiData } from "../../lib/api";
 import { formatNumber } from "../../lib/format";
 import { formatDryingResult } from "./drying-result";
@@ -30,7 +30,7 @@ function describeEnding({ ending, endedAt }: ReportShift) {
 }
 
 function DayDetails({ day }: { day: ProductionReport["day"] }) {
-  if (!day) return <p className="state-panel">Belum ada catatan untuk tanggal ini.</p>;
+  if (!day) return <StatePanel>Belum ada catatan untuk tanggal ini.</StatePanel>;
   return (
     <div className="operation-flow">
       <section className="panel">
