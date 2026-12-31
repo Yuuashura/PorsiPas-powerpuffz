@@ -66,7 +66,7 @@ Satu loyang berisi 12 roti, jadi 79 tidak pas. PorsiPas menampilkan pembulatan k
 | 6 loyang | 72 | 76 | Kurang 7 roti |
 | 7 loyang | 84 | 88 | Surplus 5 roti |
 
-Staf memilih salah satu atau mengisi sendiri jumlahnya. Kebutuhan bahan dijumlahkan dari semua produk sebelum dibandingkan dengan stok, karena beberapa roti memakai tepung yang sama. Jumlah loyang dari semua produk juga tidak boleh melewati kapasitas oven sehari.
+Yang terpilih lebih dulu adalah pembulatan ke atas, karena permintaan didahulukan. Staf bisa memilih yang lain atau mengisi sendiri jumlahnya. Kebutuhan bahan dijumlahkan dari semua produk sebelum dibandingkan dengan stok, karena beberapa roti memakai tepung yang sama. Jumlah loyang dari semua produk juga tidak boleh melewati kapasitas oven sehari.
 
 Kalau bahan atau oven tidak cukup, PorsiPas mencari kombinasi loyang yang memenuhi permintaan sebanyak mungkin. Kalau ada beberapa yang sama baik, dipilih yang surplusnya paling kecil. Pencarian berhenti setelah 50.000 langkah, dan halaman memberi tahu kalau hasilnya belum tentu yang terbaik.
 
@@ -87,13 +87,13 @@ Biaya dihitung saat tahap produksi dikonfirmasi, dari bahan yang benar-benar ter
 biaya per roti = 115.920 / 82 = 1.413,66, dibulatkan menjadi Rp1.414
 ```
 
-Angka ini disimpan bersama lot rotinya. Harga bahan yang berubah besok tidak mengubah biaya hari ini. Bahan yang belum punya harga membuat biayanya **belum lengkap**, bukan Rp0.
+Angka ini disimpan bersama lot rotinya. Harga bahan yang berubah besok tidak mengubah biaya hari ini. Produksi tidak bisa dikonfirmasi selama ada bahan tanpa harga. Stok awal yang biayanya dikosongkan membuat biaya limbahnya **belum lengkap**, bukan Rp0. Loyang yang gagal seluruhnya tidak punya roti yang menanggung biayanya, jadi biayanya tampil sendiri di laporan.
 
 Kode: [`shared/production.ts`](../shared/production.ts)
 
 ## Roti mana yang keluar lebih dulu
 
-Setiap tahap produksi menjadi satu lot. Penjualan mengambil lot tertua lebih dulu (FIFO). Stok awal hari itu selalu dianggap lebih tua daripada roti yang dibuat pada hari yang sama. Kalau roti yang diambil ternyata dari lot lain, staf bisa mengoreksi asalnya tanpa mengubah jumlah terjual.
+Setiap tahap produksi menjadi satu lot. Penjualan mengambil lot tertua lebih dulu (FIFO). Stok awal hari itu selalu dianggap lebih tua daripada roti yang dibuat pada hari yang sama. Kalau roti yang diambil ternyata dari lot lain, staf bisa mengoreksi asalnya tanpa mengubah jumlah terjual. Kalau hitungan stok pagi dibetulkan, FIFO dihitung ulang untuk penjualan hari itu, kecuali yang asalnya sudah dipilih staf.
 
 Kode: [`shared/bread-stock.ts`](../shared/bread-stock.ts)
 

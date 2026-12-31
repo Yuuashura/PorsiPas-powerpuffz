@@ -38,7 +38,7 @@ Supabase juga menyajikan tabel lewat web API publik. Aplikasi menyalakan Row Lev
 
 ## Superadmin
 
-Superadmin dibuat dari `.env` saat database masih kosong. Untuk mengganti email atau kata sandinya, ubah `.env` lalu jalankan:
+Superadmin dibuat dari `.env` saat aplikasi dinyalakan dan belum ada superadmin. Untuk mengganti email atau kata sandinya, ubah `.env` lalu jalankan:
 
 ```sh
 npm run db:setup

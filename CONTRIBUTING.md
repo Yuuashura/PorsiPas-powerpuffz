@@ -13,8 +13,10 @@ DATABASE_URL=postgresql://postgres:KATA_SANDI@127.0.0.1:5432/porsipas_uji npm te
 Di PowerShell:
 
 ```powershell
-$env:DATABASE_URL = "postgresql://postgres:KATA_SANDI@127.0.0.1:5432/porsipas_uji"; npm test
+$env:DATABASE_URL = "postgresql://postgres:KATA_SANDI@127.0.0.1:5432/porsipas_uji"; npm test; Remove-Item Env:DATABASE_URL
 ```
+
+Baris itu menghapus `DATABASE_URL` lagi setelah tes. Tanpa itu, `npm run dev` di jendela yang sama akan membuka database uji yang kosong.
 
 ## Mengirim perubahan
 
