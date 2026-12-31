@@ -1,0 +1,143 @@
+/* The drawings lie between the background of their section and its text. */
+:is(.home-hero, .home-example, .home-flow, .home-about) {
+  --doodle-line: var(--crust);
+  --doodle-fill: color-mix(in srgb, var(--butter) 42%, var(--surface));
+
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+}
+
+.home-about {
+  --doodle-line: var(--butter);
+  --doodle-fill: transparent;
+}
+
+.bread-doodles {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+}
+
+.bread-doodles > svg {
+  position: absolute;
+  overflow: visible;
+  fill: none;
+  stroke: var(--doodle-line);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3.5;
+}
+
+.bread-doodles__shape {
+  fill: var(--doodle-fill);
+  fill-rule: evenodd;
+}
+
+.home-hero [data-bread="croissant"] {
+  top: 4%;
+  left: 1.5%;
+  width: clamp(80px, 8vw, 156px);
+  rotate: -14deg;
+}
+
+.home-hero [data-bread="wheat"] {
+  bottom: -3%;
+  left: 1.5%;
+  width: clamp(38px, 4.4vw, 88px);
+  rotate: 10deg;
+}
+
+.home-hero [data-bread="bagel"] {
+  top: 5%;
+  left: 47%;
+  width: clamp(60px, 6vw, 116px);
+  rotate: 10deg;
+}
+
+.home-hero [data-bread="bun"] {
+  bottom: 5%;
+  left: 40%;
+  width: clamp(70px, 6.6vw, 128px);
+  rotate: -8deg;
+}
+
+.home-hero [data-bread="slice"] {
+  top: 5%;
+  right: 2%;
+  width: clamp(64px, 6vw, 116px);
+  rotate: 14deg;
+}
+
+.home-hero [data-bread="baguette"] {
+  right: 2%;
+  bottom: 3%;
+  width: clamp(110px, 10vw, 196px);
+  rotate: -6deg;
+}
+
+.home-example [data-bread="baguette"] {
+  bottom: clamp(44px, 6vw, 84px);
+  left: var(--home-gutter);
+  width: clamp(120px, 14vw, 210px);
+  rotate: -8deg;
+}
+
+.home-example [data-bread="wheat"] {
+  top: 12%;
+  right: 1.5%;
+  width: clamp(38px, 4.4vw, 88px);
+  rotate: -12deg;
+}
+
+.home-flow [data-bread="croissant"] {
+  right: var(--home-gutter);
+  bottom: clamp(24px, 4vw, 56px);
+  width: clamp(96px, 10vw, 156px);
+  rotate: 8deg;
+}
+
+.home-about [data-bread="wheat"] {
+  right: 1.5%;
+  bottom: -4%;
+  width: clamp(38px, 4.4vw, 88px);
+  rotate: -10deg;
+}
+
+/* The numbers reach the edge of the text here, so the drawing beside them needs a wide margin. */
+@media (width < 1340px) {
+  .home-example [data-bread="wheat"] {
+    display: none;
+  }
+}
+
+/* A phone has no margin to draw in, so only the corners that stay empty keep a drawing. */
+@media (width <= 780px) {
+  .home-hero > .bread-doodles > :not([data-bread="slice"]),
+  :is(.home-example, .home-about) > .bread-doodles {
+    display: none;
+  }
+
+  .home-hero [data-bread="slice"] {
+    top: auto;
+    right: 14px;
+    bottom: 73vw;
+  }
+
+  .home-flow [data-bread="croissant"] {
+    top: 4px;
+    bottom: auto;
+    width: 52px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-hero > .bread-doodles > svg {
+    animation: photo-lands 420ms cubic-bezier(0.25, 0.9, 0.35, 1.1) 220ms backwards;
+  }
+
+  .home-hero > .bread-doodles > :nth-child(even) {
+    animation-delay: 320ms;
+  }
+}
