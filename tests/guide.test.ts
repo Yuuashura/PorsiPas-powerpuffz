@@ -19,7 +19,7 @@ const read = (file: string) => readFileSync(file, "utf8");
 
 /** The words above a field. A label that depends on the mode names both, and one that names a product or material is left out. */
 function fieldLabels(source: string) {
-  const labels = [...source.matchAll(/<(?:(?:Text|Quantity|Select|SearchSelect|Password|Email|Username|Search|Day)Field|SearchSelect|ListFilter)\b[^>]*?\blabel=("[^"]+"|\{[^}]+\})/g)];
+  const labels = [...source.matchAll(/<(?:(?:Text|Quantity|Select|SearchSelect|Password|Email|Username|Search|Date)Field|SearchSelect|DateSelect|ListFilter)\b[^>]*?\blabel=("[^"]+"|\{[^}]+\})/g)];
   return labels.flatMap(([, label]) => [...label.matchAll(/"([A-Z][^"]+)"/g)].map(([, text]) => text));
 }
 

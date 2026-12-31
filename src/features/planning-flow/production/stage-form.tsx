@@ -2,10 +2,11 @@ import { useState, type SubmitEvent } from "react";
 import { Link } from "react-router-dom";
 import { MAX_RECORDED_UNIT_COUNT } from "../../../../shared/counts";
 import type { ProductionProduct } from "../../../../shared/production";
+import { useConfirmAction } from "../../../components/action-confirmation";
 import { QuantityField } from "../../../components/quantity-field";
 import { SubmitButton } from "../../../components/submit-button";
 import { formatMoney, formatNumber } from "../../../lib/format";
-import { notifyMaterialStockChange } from "../../../lib/material-stock-change";
+import { notifyStockChange } from "../../../lib/stock-refresh";
 import { useOperationWrite } from "../operations/use-operation-day";
 import { assessStage, newStage } from "./stage-draft";
 
@@ -45,13 +46,20 @@ function StageMaterials({ product, assessment: { fields, usesNothing }, sending,
   );
 }
 
-export function StageForm({ product, date, remainingTrays, onSaved }: {
+export type StageOutcome = {
+  /** `finished` means that no tray of this bread is left. */
+  onSaved: (message: string, finished: boolean) => void;
+  /** The day changed elsewhere, so the page has to read it again. */
+  onRefused: () => void;
+};
+
+export function StageForm({ product, date, remainingTrays, onSaved, onRefused }: StageOutcome & {
   product: ProductionProduct;
   date: string;
   remainingTrays: number;
-  onSaved: (message: string) => void;
 }) {
   const { save, sending } = useOperationWrite(date);
+  const confirm = useConfirmAction();
   const [draft, setDraft] = useState(newStage);
   const assessment = assessStage(product, remainingTrays, draft);
   const { payload, capacity, missingSetup } = assessment;
@@ -60,17 +68,23 @@ export function StageForm({ product, date, remainingTrays, onSaved }: {
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!payload || sending) return;
-    if (!await save("production-stage", payload)) return;
-    notifyMaterialStockChange();
+    const units = formatNumber(payload.units);
+    if (!await confirm({
+      title: `Catat ${units} ${product.name} dari ${formatNumber(payload.trays)} loyang?`,
+      description: "Stok roti dan bahan langsung berubah. Tahap yang sudah dicatat tidak bisa diubah atau dihapus.",
+      confirmLabel: "Catat tahap",
+    })) return;
+    if (!await save("production-stage", payload)) return onRefused();
+    notifyStockChange();
     setDraft(newStage());
-    onSaved(`Tahap tersimpan. ${formatNumber(payload.units)} ${product.name} ditambahkan ke stok siap jual.`);
+    onSaved(`Tahap tersimpan. ${units} ${product.name} ditambahkan ke stok siap jual.`, payload.trays === remainingTrays);
   }
 
   return (
-    <form className="operation-editor" onSubmit={submit} aria-busy={sending}>
+    <form className="form-stack" onSubmit={submit} aria-busy={sending}>
       <fieldset>
         <legend className="sr-only">Hasil dan pemakaian tahap ini</legend>
-        <div className="stage-counts">
+        <div className="field-grid">
           <QuantityField label="Loyang tahap ini" min={1} max={remainingTrays} readOnly={sending}
             value={draft.trays} onChange={(event) => setDraft({ ...draft, trays: event.target.value })} />
           <QuantityField label="Tambahan roti jadi" readOnly={sending} max={Math.min(capacity || MAX_RECORDED_UNIT_COUNT, MAX_RECORDED_UNIT_COUNT)}

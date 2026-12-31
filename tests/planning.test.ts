@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filledPortions, restorePortions, type BreadLot } from "../shared/bread-stock";
+import { filledPortions, replaySales, restorePortions, type BreadLot } from "../shared/bread-stock";
 import { estimateRecipeCostIdr } from "../shared/catalog";
-import { historyDateProblem, readHistory } from "../src/features/planning-flow/forecast/history-draft";
+import { isFreeDay, readHistory } from "../src/features/planning-flow/forecast/history-draft";
+import { assessCorrection, canCorrect, correctionProblem, morningCounts } from "../src/features/planning-flow/operations/morning-draft";
 import { assessStage, newStage } from "../src/features/planning-flow/production/stage-draft";
 import { assessPlan, currentSelection, planBasis, startPlan } from "../src/features/planning-flow/planning/plan-draft";
 import { forecastDemand } from "../shared/forecast";
 import { MAX_RECORDED_UNIT_COUNT } from "../shared/counts";
 import { compareOutcomes, type DayOutcome } from "../shared/reports";
-import { unfitUnits } from "../shared/operations";
+import { morningCountLimits, stockoutAfterCount, unfitUnits } from "../shared/operations";
 import {
   bakingTarget, batchChoices, batchOutcome, productionNeed, recommendAlternative, summarizePlan, traysLeft,
 } from "../shared/planning";
@@ -25,11 +26,28 @@ test("recipe estimates only use valid grams per tray", () => {
   }
 });
 
+const lot = (id: string, availableUnits: number): BreadLot =>
+  ({ id, originDate: "2026-12-30", originAt: "2026-12-30T01:00:00Z", source: "production", availableUnits, unitCostIdr: null });
+
 test("a correction only counts bread from lots that can still be chosen", () => {
-  const soldOut = (id: string): BreadLot => ({ id, originDate: "2026-12-30", originAt: "2026-12-30T01:00:00Z", source: "production", availableUnits: 0, unitCostIdr: null });
-  const shown = restorePortions([soldOut("A"), soldOut("B")], [{ lotId: "A", units: 4 }]).filter(({ availableUnits }) => availableUnits > 0);
+  const shown = restorePortions([lot("A", 0), lot("B", 0)], [{ lotId: "A", units: 4 }]).filter(({ availableUnits }) => availableUnits > 0);
   assert.deepEqual(filledPortions(shown, new Map([["A", 2], ["B", 2]])), [{ lotId: "A", units: 2 }]);
   assert.deepEqual(filledPortions(shown, new Map([["A", 0]])), []);
+});
+
+test("sales take the oldest bread again, except where staff chose an origin that still holds enough", () => {
+  const sales = [
+    { id: "first", units: 5, portions: [{ lotId: "A", units: 5 }], originChosen: false },
+    { id: "still possible", units: 4, portions: [{ lotId: "morning", units: 4 }], originChosen: true },
+    { id: "chosen", units: 2, portions: [{ lotId: "B", units: 2 }], originChosen: true },
+    { id: "chosen, but gone", units: 5, portions: [{ lotId: "morning", units: 5 }], originChosen: true },
+  ];
+  const { left, moved } = replaySales([lot("morning", 6), lot("A", 12), lot("B", 12)], sales);
+  assert.deepEqual(moved, [
+    { id: "first", portions: [{ lotId: "morning", units: 2 }, { lotId: "A", units: 3 }] },
+    { id: "chosen, but gone", portions: [{ lotId: "A", units: 5 }] },
+  ]);
+  assert.deepEqual(left.map(({ availableUnits }) => availableUnits), [0, 4, 10]);
 });
 
 function product(code: string, unitsPerTray: number, forecastUnits: number, gramsPerTray: number): ProductionProduct {
@@ -101,8 +119,8 @@ test("simulation compares surplus and fulfillment independently against SMA and 
     return { businessDate: "2026-12-08", soldUnits, demandUnits, incomplete: false, surplusUnits: produced - soldUnits, wasteUnits: 0 };
   };
   for (const baseline of [producedUnits.sma, producedUnits.lastProduction]) {
-    assert.equal(compareOutcomes(sellTo(106, producedUnits.wma), sellTo(106, baseline)).verdict, "better");
-    assert.equal(compareOutcomes(sellTo(115, producedUnits.wma), sellTo(115, baseline)).verdict, "less-served");
+    assert.equal(compareOutcomes(sellTo(106, producedUnits.wma), sellTo(106, baseline)).better, true);
+    assert.equal(compareOutcomes(sellTo(115, producedUnits.wma), sellTo(115, baseline)).service, "less");
   }
 });
 
@@ -110,8 +128,9 @@ test("returning from inventory preserves only same-day choices and refreshes sho
   const bread = product("A", 12, 25, 600);
   const day = { businessDate: "2026-12-12", closed: false, trayCapacity: 3, stages: [], products: [bread] };
   const pending = { businessDate: day.businessDate, activeCode: "A", selection: { A: 3 }, basis: planBasis(day) };
-  assert.deepEqual(startPlan(day, null, pending).selection, { A: 3 });
-  assert.deepEqual(startPlan({ ...day, businessDate: "2026-12-13" }, null, pending).selection, { A: 2 });
+  const smaller = { ...pending, selection: { A: 1 } };
+  assert.deepEqual(startPlan(day, null, smaller).selection, { A: 1 });
+  assert.deepEqual(startPlan({ ...day, businessDate: "2026-12-13" }, null, smaller).selection, { A: 3 }, "a new day starts with enough trays for the demand");
   const { warning, ready } = assessPlan(day, pending.selection, null);
   assert.ok(warning);
   assert.equal(ready, false);
@@ -137,7 +156,7 @@ test("a plan changed on another page or device replaces the choice that was made
   ] };
   assert.deepEqual(currentSelection(later, choices), { A: 4, B: 0, C: 9 });
   assert.deepEqual(startPlan(later, null, choices).selection, { A: 4, B: 0, C: 9 });
-  assert.deepEqual(currentSelection({ ...later, businessDate: "2026-12-13" }, choices), { A: 4, B: 0, C: 6 });
+  assert.deepEqual(currentSelection({ ...later, businessDate: "2026-12-13" }, choices), { A: 4, B: 0, C: 7 });
 });
 
 test("saving names every lowered plan and every needed product left at 0 trays", () => {
@@ -176,6 +195,38 @@ test("the kitchen target counts only trays that can still be baked", () => {
 test("only stored bread that fails the morning check is waste", () => {
   assert.equal(unfitUnits({ openingUnits: 5, carriedOver: true }, 3), 2);
   assert.equal(unfitUnits({ openingUnits: 40, carriedOver: false }, 4), 0);
+});
+
+test("a corrected morning count covers what was sold, and says what it does to a stock-out", () => {
+  const morning = { openingUnits: 12, morningUnits: 10, producedUnits: 24, soldUnits: 30, stockout: false, unmetUnits: null };
+  assert.deepEqual(morningCountLimits(morning), { min: 6, max: 12 });
+  assert.deepEqual(morningCountLimits({ ...morning, soldUnits: 5 }), { min: 0, max: 12 });
+  assert.deepEqual([12, 8, 6].map((units) => stockoutAfterCount(morning, units)), ["cleared", "kept", "noted"]);
+  assert.deepEqual([0, 1, 9].map((unmetUnits) => stockoutAfterCount({ ...morning, unmetUnits }, 12)), ["cleared", "kept", "kept"], "typed buyers stay");
+  assert.equal(stockoutAfterCount({ ...morning, stockout: true, unmetUnits: 3 }, 6), "kept", "the answer of the staff is not asked again");
+  assert.equal(stockoutAfterCount({ ...morning, producedUnits: 0, soldUnits: 0 }, 0), "kept", "nobody looked for bread that was never there");
+});
+
+test("a correction shows at once in the morning list, while a number that is still being typed stays", () => {
+  const confirmed = { ...product("A", 12, 83, 1), openingUnits: 12, morningUnits: 10 };
+  const added = { ...product("B", 12, 83, 1), openingUnits: 5, morningConfirmed: false };
+  const day = { businessDate: "2026-12-31", closed: false, products: [confirmed, added] };
+  assert.deepEqual(morningCounts(day, {}), { A: "10", B: "5" });
+  assert.deepEqual(morningCounts(day, { A: "3", B: "" }), { A: "10", B: "" });
+});
+
+test("a correction is offered while another number is possible, and tells what it leads to", () => {
+  const morning = { ...product("A", 12, 83, 1), openingUnits: 12, morningUnits: 10, producedUnits: 24, soldUnits: 30, availableUnits: 4 };
+  const day = { businessDate: "2026-12-31", closed: false, products: [morning] };
+  const soldOut = { ...morning, morningUnits: 12, producedUnits: 0, soldUnits: 12, availableUnits: 0 };
+  assert.deepEqual([morning, { ...morning, morningConfirmed: false }, soldOut].map((bread) => canCorrect(day, bread)), [true, false, false]);
+  assert.equal(canCorrect({ ...day, closed: true }, morning), false);
+
+  assert.match(correctionProblem(morning, "5"), /Minimal 6/);
+  assert.match(correctionProblem(morning, "10"), /sama/);
+  assert.deepEqual(["", "5", "10"].map((quantity) => assessCorrection(morning, quantity)), [null, null, null]);
+  assert.deepEqual(assessCorrection(morning, "6"), { units: 6, availableUnits: 0, wasteUnits: 6, stockout: "noted" });
+  assert.deepEqual(assessCorrection(morning, "12"), { units: 12, availableUnits: 6, wasteUnits: 0, stockout: "cleared" });
 });
 
 test("a chosen number of trays reports its own shortage or surplus, also past the forecast", () => {
@@ -235,14 +286,10 @@ test("production tells a missing setup apart from fields the staff can still fil
   assert.equal(assessStage(bread, 2, draft).missingSetup, true);
 });
 
-test("history dates name the row that repeats, comes too late or has a mistyped year", () => {
-  const today = "2026-12-28";
-  assert.equal(historyDateProblem("", [], today), "");
-  assert.equal(historyDateProblem("2026-12-27", ["2026-12-26"], today), "");
-  assert.match(historyDateProblem(today, [], today), /sebelum hari operasional/);
-  assert.match(historyDateProblem("2027-01-01", [], today), /sebelum hari operasional/);
-  assert.match(historyDateProblem("0026-12-20", [], today), /tahunnya/);
-  assert.match(historyDateProblem("2026-12-26", ["2026-12-26"], today), /sudah diisi/);
+test("a day that one history row has taken is no longer free for the others", () => {
+  const dates = ["2026-12-26", "", "2026-12-20"];
+  assert.deepEqual([0, 1, 2].map((rowId) => isFreeDay("2026-12-26", dates, rowId)), [true, false, false]);
+  assert.equal(isFreeDay("2026-12-21", dates, 1), true);
 });
 
 test("history keeps an unknown shortfall apart from a known zero", () => {

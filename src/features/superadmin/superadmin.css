@@ -42,7 +42,7 @@
   font-size: 0.875rem;
 }
 
-.superadmin-layout .panel:not(.operation-editor) > .stacked-field {
+.superadmin-layout .panel:not(.form-stack) > .stacked-field {
   margin-block: 12px;
 }
 

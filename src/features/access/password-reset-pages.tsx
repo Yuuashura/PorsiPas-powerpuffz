@@ -16,7 +16,7 @@ export function ForgotPasswordPage() {
   return (
     <AccessLayout title="Buat kata sandi baru" intro="Tulis email akunmu. Kami kirim kode untuk mengganti kata sandinya."
       help={<p>Sudah ingat? <Link to="/masuk">Kembali ke halaman Masuk</Link></p>}>
-      <form className="operation-editor" onSubmit={async (event) => {
+      <form className="form-stack" onSubmit={async (event) => {
         event.preventDefault();
         const email = String(new FormData(event.currentTarget).get("email")).trim();
         const issued = await send<{ token: string }>("/api/password-reset", { email });

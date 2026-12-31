@@ -20,6 +20,24 @@ export function unfitUnits({ openingUnits, carriedOver }: Pick<DayProduct, "open
   return carriedOver ? openingUnits - fitUnits : 0;
 }
 
+/** Nobody can have sold bread that was not there, or counted more than was stored. */
+export function morningCountLimits({ openingUnits, producedUnits, soldUnits }: Pick<DayProduct, "openingUnits" | "producedUnits" | "soldUnits">) {
+  return { min: Math.max(0, soldUnits - producedUnits), max: openingUnits };
+}
+
+/**
+ * Bread that turns up later means that the shop had not sold out. Buyers who left without bread, as noted by staff, stay noted.
+ * A lower count can mean that the shop did sell out, without anyone noting it. What is noted already stays.
+ */
+export function stockoutAfterCount(
+  { morningUnits, producedUnits, soldUnits, stockout, unmetUnits }: Pick<DayProduct, "morningUnits" | "producedUnits" | "soldUnits" | "stockout" | "unmetUnits">,
+  units: number,
+) {
+  if (units > morningUnits) return unmetUnits ? "kept" : "cleared";
+  const soldOut = soldUnits > 0 && units + producedUnits === soldUnits;
+  return soldOut && !stockout ? "noted" : "kept";
+}
+
 export type OperationDay = {
   businessDate: string;
   closed: boolean;
@@ -28,11 +46,19 @@ export type OperationDay = {
 
 export type MorningCount = { productCode: string; units: number };
 
-export function dayAfter(businessDate: string) {
-  const day = new Date(businessDate);
-  day.setUTCDate(day.getUTCDate() + 1);
-  return day.toISOString().slice(0, 10);
+/** A day that exists, written as 2026-12-30. */
+export function isBusinessDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return false;
+  const businessDate = new Date(value);
+  return Number.isFinite(businessDate.getTime()) && businessDate.toISOString().slice(0, 10) === value;
 }
+
+export const addDays = (day: string, count: number) => new Date(Date.parse(day) + count * 86_400_000).toISOString().slice(0, 10);
+
+export const dayAfter = (businessDate: string) => addDays(businessDate, 1);
+
+/** The date a shop reads on its own wall calendar. */
+export const todayIn = (timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(new Date());
 
 /** After a closed day comes the next one, or today when the shop did not open in between. ISO dates sort as text. */
 export function openableDays(closedDate: string, today: string) {

@@ -1,6 +1,6 @@
 import { Suspense, useState } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
-import type { DashboardData } from "../../../shared/contracts";
+import type { DashboardData } from "../../../shared/dashboard";
 import type { Workspace } from "../../../shared/workspace";
 import { PageNotFound, PageState } from "../../components/page-state";
 import { WorkspaceSidebar } from "../../components/workspace-sidebar";
@@ -37,21 +37,19 @@ const menuSections = [
     ["/", "Dasbor hari ini"], ...dailySteps.map(({ path, label }) => [path, label]), ["/roti-kering", "Olahan sisa"],
   ] },
   { label: "Evaluasi", links: [["/laporan", "Laporan harian"]] },
-  { label: "Bantuan", links: [["/panduan", "Panduan"]] },
 ];
 
 function PlanningNavigation({ workspace, dashboard, sidebarOpen, onLogout }: {
   workspace: Workspace; dashboard?: DashboardData; sidebarOpen: boolean; onLogout: () => void;
 }) {
-  const [setup, operations, evaluation, help] = menuSections.map(({ label, links }) => ({
+  const [setup, operations, evaluation] = menuSections.map(({ label, links }) => ({
     label,
     links: links.map(([path, name]) => ({ path, label: name, completed: path === "/stok-pagi" && dashboard?.morningConfirmed })),
   }));
 
-  // On a desktop the top bar opens the guide. A phone has no top bar, so the drawer keeps it.
   return (
     <WorkspaceSidebar workspace={workspace} sidebarOpen={sidebarOpen} desktopSections={[setup, operations, evaluation]}
-      mobileSections={[operations, setup, evaluation, help]} onLogout={onLogout} />
+      mobileSections={[operations, setup, evaluation]} onLogout={onLogout} />
   );
 }
 
@@ -86,7 +84,7 @@ export function PlanningWorkspace({ workspace, onSessionChange, onLogout }: {
           onInventoryVisit={setPendingPlan} clearPending={() => setPendingPlan(null)} />} />
         <Route path="/produksi" element={<ProductionPage />} />
         <Route path="/penjualan" element={<SalesPage timezone={workspace.timezone} />} />
-        <Route path="/tutup-hari" element={<ClosingPage />} />
+        <Route path="/tutup-hari" element={<ClosingPage timezone={workspace.timezone} />} />
         <Route path="/roti-kering" element={<ProcessedStockPage />} />
         <Route path="/laporan" element={<ReportsPage />} />
         <Route path="/panduan" element={<Suspense fallback={<PageState error="" retry={reload} />}><Guide /></Suspense>} />

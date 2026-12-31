@@ -11,9 +11,10 @@ import { formatNumber } from "../../../lib/format";
 import { FifoPreview } from "./sale-sources";
 import { useOperationWrite } from "./use-operation-day";
 
-type SaleEditorProps = { date: string; product: DayProduct; onSaved: (message: string) => void };
+/** `onRefused` reads the stock again, because a refusal means that another device was faster. */
+type SaleEditorProps = { date: string; product: DayProduct; onSaved: (message: string) => void; onRefused: () => void };
 
-export function SaleEditor({ date, product, onSaved, lots, timezone }: SaleEditorProps & { lots: BreadLot[]; timezone: string }) {
+export function SaleEditor({ date, product, onSaved, onRefused, lots, timezone }: SaleEditorProps & { lots: BreadLot[]; timezone: string }) {
   const [quantity, setQuantity] = useState("");
   const [id, setId] = useState(() => crypto.randomUUID());
   const { save, sending } = useOperationWrite(date);
@@ -23,15 +24,14 @@ export function SaleEditor({ date, product, onSaved, lots, timezone }: SaleEdito
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!valid || sending) return;
-    if (await save("sales", { id, productCode: product.code, units })) {
-      setId(crypto.randomUUID());
-      setQuantity("");
-      onSaved(`${formatNumber(units)} ${product.name} tercatat terjual.`);
-    }
+    if (!await save("sales", { id, productCode: product.code, units })) return onRefused();
+    setId(crypto.randomUUID());
+    setQuantity("");
+    onSaved(`${formatNumber(units)} ${product.name} tercatat terjual.`);
   }
 
   return (
-    <form className="operation-editor" onSubmit={submit} aria-busy={sending}>
+    <form className="form-stack" onSubmit={submit} aria-busy={sending}>
       <h2>Catat penjualan</h2>
       <ProductIdentity product={product} />
       <QuantityField label="Jumlah terjual" unit="roti" min={1} max={Math.min(product.availableUnits, MAX_RECORDED_UNIT_COUNT)}
@@ -53,7 +53,7 @@ function MoreTrays({ product }: { product: DayProduct }) {
   </p>;
 }
 
-export function StockoutEditor({ date, product, onSaved }: SaleEditorProps) {
+export function StockoutEditor({ date, product, onSaved, onRefused }: SaleEditorProps) {
   const [quantity, setQuantity] = useState(product.unmetUnits?.toString() ?? "");
   const { save, sending } = useOperationWrite(date);
   const confirm = useConfirmAction();
@@ -69,13 +69,12 @@ export function StockoutEditor({ date, product, onSaved }: SaleEditorProps) {
         : `Catatan akan memuat ${formatNumber(unmetUnits)} roti yang permintaannya belum terpenuhi.`,
       confirmLabel: "Simpan catatan",
     })) return;
-    if (await save("stockout", { productCode: product.code, unmetUnits })) {
-      onSaved(`Catatan stok habis ${product.name} tersimpan.`);
-    }
+    if (await save("stockout", { productCode: product.code, unmetUnits })) onSaved(`Catatan stok habis ${product.name} tersimpan.`);
+    else onRefused();
   }
 
   return (
-    <form className="operation-editor" onSubmit={submit} aria-busy={sending}>
+    <form className="form-stack" onSubmit={submit} aria-busy={sending}>
       <h2>Catat stok habis</h2>
       <ProductIdentity product={product} />
       <QuantityField label="Permintaan yang belum terpenuhi" unit="roti" max={MAX_RECORDED_UNIT_COUNT} required={false}

@@ -31,14 +31,14 @@ async function writePlan(client: PoolClient, bakeryId: string, date: string, { p
     if (!product || !isPlanDecision(product, trays)) continue;
     const plannedTrays = usedTrays + trays;
     await client.query(
-      `INSERT INTO production_plan (bakery_id, business_date, product_code, morning_units, planned_trays, units_per_tray)
-       VALUES ($1, $2, $3, $4, $5, $6)
+      `INSERT INTO production_plan (bakery_id, business_date, product_code, planned_trays, units_per_tray)
+       VALUES ($1, $2, $3, $4, $5)
        ON CONFLICT (bakery_id, business_date, product_code)
-       DO UPDATE SET morning_units = EXCLUDED.morning_units, planned_trays = EXCLUDED.planned_trays,
+       DO UPDATE SET planned_trays = EXCLUDED.planned_trays,
          units_per_tray = CASE WHEN EXCLUDED.planned_trays > 0
            THEN COALESCE(production_plan.units_per_tray, EXCLUDED.units_per_tray) END`,
       // A plan of 0 trays has no batch size to preserve, so a corrected yield still applies when trays are added.
-      [bakeryId, date, productCode, product.morningUnits, plannedTrays, plannedTrays > 0 ? product.unitsPerTray : null],
+      [bakeryId, date, productCode, plannedTrays, plannedTrays > 0 ? product.unitsPerTray : null],
     );
   }
 }

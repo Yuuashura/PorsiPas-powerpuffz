@@ -15,7 +15,9 @@ export function PagedList<Row>({ list, label, empty, children }: {
   if (error || !data) return <PageState error={error} retry={reload} />;
   const { rows, page, pages } = data;
 
+  /** At both ends the button stays in reach of the keyboard, but leads nowhere. */
   function turnTo(next: number) {
+    if (next < 1 || next > pages) return;
     openPage(next);
     top.current?.scrollIntoView();
   }
@@ -24,9 +26,9 @@ export function PagedList<Row>({ list, label, empty, children }: {
       {children(rows)}
       {rows.length === 0 && <ListMotion>{empty}</ListMotion>}
       {pages > 1 && <nav className="pagination" aria-label={`Halaman ${label}`}>
-        <button className="button button--outline" type="button" disabled={page === 1} onClick={() => turnTo(page - 1)}>Sebelumnya</button>
+        <button className="button button--outline" type="button" aria-disabled={page === 1} onClick={() => turnTo(page - 1)}>Sebelumnya</button>
         <p role="status">Halaman {page} dari {pages}</p>
-        <button className="button button--outline" type="button" disabled={page === pages} onClick={() => turnTo(page + 1)}>Berikutnya</button>
+        <button className="button button--outline" type="button" aria-disabled={page === pages} onClick={() => turnTo(page + 1)}>Berikutnya</button>
       </nav>}
     </div>
   );

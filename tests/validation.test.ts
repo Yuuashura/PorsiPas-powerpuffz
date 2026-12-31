@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
+import type { PlanningCatalogData } from "../shared/catalog";
 import type { MaterialStock } from "../shared/inventory";
 import type { OperationDay } from "../shared/operations";
 import type { ProductionDay } from "../shared/production";
@@ -96,6 +97,19 @@ test("input that no longer matches the saved rows asks for a reload", () => with
   await expectReason(api, "/catalog", 409, /Muat ulang/, {
     code: "PIA", name: "Bentrok", kind: "Manis", variety: "", unitsPerTray: 8, openingUnits: 0, openingCostIdr: null, recipe: [],
   });
+}, true));
+
+test("a form that was opened before another change does not undo that change", () => withBakery(async ({ api }) => {
+  const profile = await api.get<BakeryProfile>("/profile");
+  await expectStatus(api, "/profile", 200, { ...profile, trayCapacity: 40 }, "PUT");
+  await expectReason(api, "/profile", 409, /berubah sejak formulir dibuka/, { ...profile, closingTime: "21:00" }, "PUT");
+  assert.equal((await api.get<BakeryProfile>("/profile")).trayCapacity, 40);
+
+  const read = async () => (await api.get<PlanningCatalogData>("/catalog")).products.find(({ code }) => code === bread);
+  const opened = { ...await read(), openingUnits: 0, openingCostIdr: null };
+  await expectStatus(api, `/catalog/${bread}`, 200, { ...opened, recipe: [{ materialCode: "ADONAN", gramsPerTray: 700 }] }, "PUT");
+  await expectReason(api, `/catalog/${bread}`, 409, /berubah sejak formulir dibuka/, { ...opened, variety: "Isi lumer" }, "PUT");
+  assert.deepEqual((await read())?.recipe, [{ materialCode: "ADONAN", gramsPerTray: 700 }]);
 }, true));
 
 test("text that PostgreSQL cannot store is a refused input, not a database outage", () => withBakery(async ({ api }) => {

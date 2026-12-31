@@ -1,47 +1,47 @@
 import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { traysLeft } from "../../../../shared/planning";
-import { productionBalance, type ProductionDay, type ProductionProduct } from "../../../../shared/production";
+import type { ProductionDay, ProductionProduct } from "../../../../shared/production";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
 import { PageHeading } from "../../../components/page-heading";
 import { OutdatedNotice, PageState } from "../../../components/page-state";
 import { ProductIdentity } from "../../../components/product-identity";
+import { SendButton } from "../../../components/submit-button";
 import { formatNumber } from "../../../lib/format";
 import { NoProducts } from "../no-products";
 import { useOperationWrite } from "../operations/use-operation-day";
 import { BakingTarget, TargetTable } from "./baking-target";
-import { StageForm } from "./stage-form";
+import { StageForm, type StageOutcome } from "./stage-form";
 import { useProductionDay } from "./use-production-day";
 
-function ClosePlan({ product, date, remaining, onSaved }: {
-  product: ProductionProduct; date: string; remaining: number; onSaved: (message: string) => void;
-}) {
+/** Bread of the plan that never came out of the oven. */
+function unbakedUnits({ plan, unitsPerTray, producedUnits }: ProductionProduct) {
+  return plan ? Math.max(0, plan.plannedTrays * unitsPerTray - producedUnits) : 0;
+}
+
+function ClosePlan({ product, date, onSaved, onRefused }: StageOutcome & { product: ProductionProduct; date: string }) {
   const confirm = useConfirmAction();
   const { save, sending } = useOperationWrite(date);
 
   async function closePlan() {
     if (!await confirm({
       title: `Tutup rencana ${product.name}?`,
-      description: `${formatNumber(remaining)} roti yang belum jadi akan dicatat sebagai selisih rencana. Loyang produk ini tidak bisa ditambah lagi hari ini.`,
+      description: `${formatNumber(unbakedUnits(product))} roti yang belum jadi akan dicatat sebagai selisih rencana. Loyang produk ini tidak bisa ditambah lagi hari ini.`,
       confirmLabel: "Tutup rencana",
     })) return;
-    if (await save("production-close", { productCode: product.code })) onSaved(`Rencana ${product.name} ditutup.`);
+    if (await save("production-close", { productCode: product.code })) onSaved(`Rencana ${product.name} ditutup.`, true);
+    else onRefused();
   }
 
-  return (
-    <button type="button" className="button button--outline" disabled={sending} onClick={closePlan}>
-      {sending ? "Menutup rencana…" : "Tutup rencana"}
-    </button>
-  );
+  return <SendButton sending={sending} busyLabel="Menutup rencana…" onSend={closePlan}>Tutup rencana</SendButton>;
 }
 
-type EditorProps = {
-  day: ProductionDay; product: ProductionProduct; onSaved: (message: string) => void;
-};
+type EditorProps = StageOutcome & { day: ProductionDay; product: ProductionProduct };
 
-function ActivePlanControls({ product, day, onSaved, balance }: EditorProps & { balance: ReturnType<typeof productionBalance> }) {
-  if (balance.remainingTrays === 0) return (
+function ActivePlanControls({ product, day, ...outcome }: EditorProps) {
+  const remainingTrays = traysLeft(day, product);
+  if (remainingTrays === 0) return (
     <div className="notice">
       <p>{product.plan?.plannedTrays ? "Semua loyang pada rencana sudah dicatat." : "Rencana hari ini 0 loyang."}</p>
       <Link to={`/rencana-produksi?produk=${encodeURIComponent(product.code)}`}>Tambah loyang</Link>
@@ -49,8 +49,8 @@ function ActivePlanControls({ product, day, onSaved, balance }: EditorProps & { 
   );
   return (
     <>
-      <StageForm product={product} date={day.businessDate} remainingTrays={balance.remainingTrays} onSaved={onSaved} />
-      <ClosePlan product={product} date={day.businessDate} remaining={balance.remainingUnits} onSaved={onSaved} />
+      <StageForm product={product} date={day.businessDate} remainingTrays={remainingTrays} {...outcome} />
+      <ClosePlan product={product} date={day.businessDate} {...outcome} />
     </>
   );
 }
@@ -59,15 +59,15 @@ function EditorPanel({ product, title, children }: { product: ProductionProduct;
   return <section className="panel production-editor"><h2>{title}</h2><ProductIdentity product={product} />{children}</section>;
 }
 
-function ProductionEditor({ day, product, onSaved }: EditorProps) {
+function ProductionEditor(props: EditorProps) {
+  const { day, product } = props;
   const { plan } = product;
-  const balance = plan && productionBalance(plan, product.unitsPerTray, product.producedUnits);
   const nextStage = "Konfirmasi tahap berikutnya";
   if (day.closed || plan?.closed) {
     return (
       <EditorPanel product={product} title={nextStage}>
         <div className="notice"><h3>Rencana ditutup</h3>
-          {balance && <p>{formatNumber(balance.remainingUnits)} roti tidak terealisasi.</p>}</div>
+          {plan && <p>{formatNumber(unbakedUnits(product))} roti tidak terealisasi.</p>}</div>
       </EditorPanel>
     );
   }
@@ -78,7 +78,7 @@ function ProductionEditor({ day, product, onSaved }: EditorProps) {
       </EditorPanel>
     );
   }
-  if (!balance) {
+  if (!plan) {
     return (
       <EditorPanel product={product} title="Buat rencana produksi">
         <Link className="button button--outline" to={`/rencana-produksi?produk=${encodeURIComponent(product.code)}`}>Bandingkan pilihan batch</Link>
@@ -86,8 +86,8 @@ function ProductionEditor({ day, product, onSaved }: EditorProps) {
     );
   }
   return (
-    <EditorPanel product={product} title={balance.remainingTrays === 0 ? "Tidak ada loyang tersisa" : nextStage}>
-      <ActivePlanControls product={product} day={day} onSaved={onSaved} balance={balance} />
+    <EditorPanel product={product} title={traysLeft(day, product) === 0 ? "Tidak ada loyang tersisa" : nextStage}>
+      <ActivePlanControls {...props} />
     </EditorPanel>
   );
 }
@@ -110,20 +110,27 @@ function StageHistory({ day: { stages, products } }: { day: ProductionDay }) {
 }
 
 function ProductionWorkspace({ day, refresh, productCode }: { day: ProductionDay; refresh: () => void; productCode: string | null }) {
-  const [selectedCode, setSelectedCode] = useState(productCode
-    ?? day.products.find((product) => traysLeft(day, product) > 0)?.code ?? day.products[0].code);
+  const waitingCode = (finishedCode?: string) => day.products.find((bread) => bread.code !== finishedCode && traysLeft(day, bread) > 0)?.code;
+  const [chosenCode, setChosenCode] = useState(productCode ?? waitingCode());
   const showToast = useToast();
-  const product = day.products.find(({ code }) => code === selectedCode) ?? day.products[0];
+  const product = day.products.find(({ code }) => code === chosenCode) ?? day.products[0];
+
+  function saved(status: string, finished: boolean) {
+    showToast("success", status);
+    // A finished bread makes room for the next one that waits for the oven.
+    if (finished) setChosenCode(waitingCode(product.code) ?? product.code);
+    refresh();
+  }
 
   return (
     <div className="operation-flow">
       <BakingTarget day={day} product={product} />
       <div className="two-column-layout">
-        <TargetTable day={day} selected={product} onSelect={setSelectedCode} />
-        <ProductionEditor key={product.code} day={day} product={product} onSaved={(status) => { showToast("success", status); refresh(); }} />
+        <TargetTable day={day} selected={product} onSelect={setChosenCode} />
+        <ProductionEditor key={product.code} day={day} product={product} onSaved={saved} onRefused={refresh} />
       </div>
       <StageHistory day={day} />
-      <div className="closing-footer operation-footer">
+      <div className="page-actions operation-footer">
         <Link className="button button--outline" to="/tutup-hari">Tutup hari</Link>
         <Link className="button button--primary" to="/penjualan">Buka penjualan</Link>
       </div>

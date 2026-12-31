@@ -17,7 +17,7 @@ function DryingForm({ batchId, onSaved }: { batchId: string; onSaved: () => void
   const { send, sending } = useJsonAction();
   const showToast = useToast();
   return (
-    <form className="operation-editor" onSubmit={async (event) => {
+    <form className="form-stack" onSubmit={async (event) => {
       event.preventDefault();
       const formFields = new FormData(event.currentTarget);
       const outputPackages = Number(formFields.get("packages"));
@@ -40,7 +40,7 @@ function DryingForm({ batchId, onSaved }: { batchId: string; onSaved: () => void
 function BatchCard({ batch, onSaved }: { batch: DryingBatch; onSaved: () => void }) {
   const isPending = batch.sourceShift !== null && batch.outputPackages === null;
   return (
-    <article className="panel operation-editor">
+    <article className="panel form-stack">
       <h2>{formatDate(batch.businessDate)}{batch.sourceShift === null ? "" : ` · Shift ${batch.sourceShift}`}</h2>
       <ul className="stock-history">
         {batch.inputs.map(({ productCode, name, units: inputUnits }) => <li key={productCode}>

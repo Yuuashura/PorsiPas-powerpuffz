@@ -1,17 +1,18 @@
 import type { Response, Router } from "express";
 import type { Pool } from "pg";
 import { isIntegerInRange, isRecordedUnitCount } from "../../shared/counts";
-import type { MorningCount } from "../../shared/operations";
+import { isBusinessDate, type MorningCount } from "../../shared/operations";
 import type { DraftSelection } from "../../shared/planning";
 import { MAX_PLANNED_TRAYS } from "../../shared/production";
 import { workspaceId } from "../session-context";
-import { isBusinessDate, isOperationId, refuse, sendOperationResult } from "../http";
+import { isOperationId, refuse, sendOperationResult } from "../http";
 import { parseClosingSelections, readClosing, saveClosing } from "./closing";
 import { mountCatalog } from "./catalog";
 import type { ProductDay } from "./day-transaction";
 import { changeSaleSources, parsePortions, readSaleSources } from "./bread-stock";
 import { parseImportedHistory, readForecasts, saveImportedHistory, saveManualForecast } from "./forecast";
-import { cancelSale, confirmMorning, readNextDays, readOperationDay, recordSale, recordStockout, startNextDay } from "./operations";
+import { confirmMorning, correctMorning } from "./morning";
+import { cancelSale, readNextDays, readOperationDay, recordSale, recordStockout, startNextDay } from "./operations";
 import { saveProductionDraft } from "./planning";
 import { readDashboard } from "./dashboard";
 import { closeProductionPlan, confirmProductionStage, readProduction } from "./production";
@@ -38,6 +39,8 @@ function parseMaterialAmounts(usage: object) {
 
 const productDay = (response: Response, date: string, code: string): ProductDay => ({ bakeryId: workspaceId(response), date, code });
 
+const invalidCount = "Masukkan jumlah layak jual dalam bilangan bulat mulai dari 0.";
+
 function mountDayRoutes(api: Router, pool: Pool) {
   api.get("/operation-days/current", async (_request, response) => {
     response.json(await readOperationDay(pool, workspaceId(response)));
@@ -50,12 +53,17 @@ function mountDayRoutes(api: Router, pool: Pool) {
     for (const item of submitted) {
       const productCode: unknown = item?.productCode;
       const units: unknown = item?.units;
-      if (typeof productCode !== "string" || !isRecordedUnitCount(units)) {
-        return refuse(response, "Masukkan jumlah layak jual dalam bilangan bulat mulai dari 0.");
-      }
+      if (typeof productCode !== "string" || !isRecordedUnitCount(units)) return refuse(response, invalidCount);
       counts.push({ productCode, units });
     }
     return sendOperationResult(response, await confirmMorning(pool, workspaceId(response), request.params.date, counts));
+  });
+
+  api.put("/operation-days/:date/morning/:code", async (request, response) => {
+    const { units, expectedUnits } = request.body ?? {};
+    if (!isRecordedUnitCount(units) || !isRecordedUnitCount(expectedUnits)) return refuse(response, invalidCount);
+    const { date, code } = request.params;
+    return sendOperationResult(response, await correctMorning(pool, productDay(response, date, code), { units, expectedUnits }));
   });
 
   api.get("/operation-days/:date/next", async (request, response) => {

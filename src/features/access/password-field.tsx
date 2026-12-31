@@ -14,7 +14,7 @@ export function PasswordField({ label, name = "password", isNew = false, refusal
   return (
     <TextField label={label} name={name} type={visible ? "text" : "password"} required maxLength={PASSWORD_MAX_LENGTH}
       rule={isNew ? newPasswordProblem : requirePassword} refusal={refusal} autoComplete={isNew ? "new-password" : "current-password"}
-      autoCapitalize="none" spellCheck={false} hint={isNew ? `Minimal ${PASSWORD_MIN_LENGTH} karakter.` : undefined}
+      autoCapitalize={visible ? "none" : undefined} spellCheck={false} hint={isNew ? `Minimal ${PASSWORD_MIN_LENGTH} karakter.` : undefined}
       action={<button type="button" aria-label={`${actionLabel} ${label.toLowerCase()}`} onClick={() => setVisible(!visible)}>{actionLabel}</button>} />
   );
 }

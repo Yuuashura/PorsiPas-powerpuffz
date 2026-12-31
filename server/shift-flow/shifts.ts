@@ -11,7 +11,7 @@ export type ShiftKey = [...DayKey, shiftNumber: number];
 
 const shiftFields = `shift_number AS "shiftNumber", revision, ended_at AS "endedAt", ending`;
 
-export async function readProductionDayStatus(database: Pool | PoolClient, bakeryId: string) {
+async function readProductionDayStatus(database: Pool | PoolClient, bakeryId: string) {
   const { rows: [productionDay] } = await database.query<{ businessDate: string; shift: ShiftInfo | null }>(
     `SELECT COALESCE(s.business_date, local.today)::text AS "businessDate",
             CASE WHEN s."shiftNumber" IS NOT NULL THEN to_jsonb(s) - 'business_date' END AS shift

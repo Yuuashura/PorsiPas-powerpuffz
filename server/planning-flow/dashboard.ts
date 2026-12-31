@@ -1,11 +1,12 @@
 import type { Pool } from "pg";
-import type { DashboardData, PlannedProduct } from "../../shared/contracts";
+import type { DashboardData, PlannedProduct } from "../../shared/dashboard";
 import { draftTrays, productionNeed } from "../../shared/planning";
 import type { OperationDay } from "../../shared/operations";
 import { readProcessedProducts } from "./processed-stock";
 import { readForecasts } from "./forecast";
 import { readOperationDay } from "./operations";
 import { readProductionPlans, withPlans } from "./production";
+import { readRecentDays } from "./reports";
 
 function dailyTotals(day: OperationDay | null) {
   const products = day?.products ?? [];
@@ -36,11 +37,12 @@ export async function readDashboard(pool: Pool, bakeryId: string): Promise<Dashb
     [bakeryId],
   );
   const date = bakery.businessDate ?? undefined;
-  const [day, plans, forecasts, processedProducts] = await Promise.all([
+  const [day, plans, forecasts, processedProducts, recentDays] = await Promise.all([
     readOperationDay(pool, bakeryId, date),
     readProductionPlans(pool, bakeryId, bakery.businessDate),
     readForecasts(pool, bakeryId, date),
     readProcessedProducts(pool, bakeryId),
+    bakery.businessDate ? readRecentDays(pool, bakeryId, bakery.businessDate) : [],
   ]);
   const products = day ? withPlans(day, plans, forecasts) : [];
   return {
@@ -52,6 +54,6 @@ export async function readDashboard(pool: Pool, bakeryId: string): Promise<Dashb
       needsPlanning: products.some((product) => !product.plan && (productionNeed(product) ?? 0) > 0),
       remainingTrays: products.reduce((total, product) => total + draftTrays(product), 0),
     },
-    processedProducts, ...dailyTotals(day),
+    lastDay: recentDays.at(0) ?? null, processedProducts, ...dailyTotals(day),
   };
 }

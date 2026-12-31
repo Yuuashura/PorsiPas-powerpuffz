@@ -16,6 +16,8 @@ export type RecordedSale = {
   /** A stock-out was noted at or after this sale, so it cannot be true if the sale never happened. */
   precedesStockout: boolean;
   portions: LotPortion[];
+  /** Staff corrected the origin by hand. Otherwise it is what FIFO assumed. */
+  originChosen: boolean;
 };
 
 export type SaleSources = { lots: BreadLot[]; sales: RecordedSale[] };
@@ -52,6 +54,26 @@ export function removePortions(lots: BreadLot[], portions: LotPortion[]) {
 export function restorePortions(lots: BreadLot[], portions: LotPortion[]) {
   const restored = new Map(portions.map(({ lotId, units }) => [lotId, units]));
   return lots.map((lot) => ({ ...lot, availableUnits: lot.availableUnits + (restored.get(lot.id) ?? 0) }));
+}
+
+/**
+ * Takes every sale out of the lots again. Origins that staff chose by hand go first, as long as those lots hold enough, so no
+ * assumption takes their bread away. The other sales follow FIFO, the oldest sale first, and are listed in `moved`.
+ */
+export function replaySales(lots: BreadLot[], sales: Pick<RecordedSale, "id" | "units" | "portions" | "originChosen">[]) {
+  let left = lots;
+  const assumed: typeof sales = [];
+  for (const sale of sales) {
+    if (sale.originChosen && validPortions(left, sale.portions, sale.units)) left = removePortions(left, sale.portions);
+    else assumed.push(sale);
+  }
+  const moved: { id: string; portions: LotPortion[] }[] = [];
+  for (const { id, units } of assumed) {
+    const portions = takeFifo(left, units);
+    left = removePortions(left, portions);
+    moved.push({ id, portions });
+  }
+  return { left, moved };
 }
 
 /** Only lots that can still be chosen count. One that sold out in the meantime has no field, so nobody could correct it. */

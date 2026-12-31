@@ -1,14 +1,15 @@
-import { useNavigate } from "react-router-dom";
 import type { Product } from "../../../shared/contracts";
 import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
+import { SendButton } from "../../components/submit-button";
 import { useJsonAction } from "../../components/use-json-action";
+import { usePageNavigate } from "../../lib/page-navigate";
 
 export function DeleteProductButton({ product }: { product: Product }) {
   const confirm = useConfirmAction();
   const { send, sending } = useJsonAction();
   const showToast = useToast();
-  const navigate = useNavigate();
+  const leadTo = usePageNavigate();
 
   async function remove() {
     if (!await confirm({
@@ -18,12 +19,10 @@ export function DeleteProductButton({ product }: { product: Product }) {
     })) return;
     if (!await send(`/api/catalog/${encodeURIComponent(product.code)}`, {}, "DELETE")) return;
     showToast("success", `${product.name} dihapus.`);
-    navigate("/produk", { replace: true });
+    leadTo("/produk", { replace: true });
   }
 
   return (
-    <button className="button button--outline delete-product" type="button" disabled={sending} onClick={remove}>
-      {sending ? "Menghapus…" : "Hapus produk"}
-    </button>
+    <SendButton className="button button--outline delete-product" sending={sending} busyLabel="Menghapus…" onSend={remove}>Hapus produk</SendButton>
   );
 }

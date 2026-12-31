@@ -1,14 +1,13 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  batchChoices, batchOutcome, canEditPlan, maxDraftTrays, productionNeed, type TraySelection,
+  batchChoices, batchOutcome, canEditPlan, maxDraftTrays, productionNeed,
 } from "../../../../shared/planning";
 import { MAX_PLANNED_TRAYS, type ProductionProduct } from "../../../../shared/production";
 import { QuantityField } from "../../../components/quantity-field";
 import { formatNumber } from "../../../lib/format";
 
 type ChoiceProps = {
-  product: ProductionProduct; trays: number; choice: TraySelection; busy: boolean; choose: (trays: number) => void;
+  product: ProductionProduct; trays: number; emptied: boolean; busy: boolean; choose: (trays: number) => void; clear: () => void;
 };
 
 function describeOutcome(product: ProductionProduct, { shortage, surplus }: ReturnType<typeof batchOutcome>) {
@@ -62,25 +61,17 @@ function trayHint(product: ProductionProduct, trays: number) {
   return `${formatNumber(usedTrays)} loyang sudah dicatat. Total rencana menjadi ${formatNumber(usedTrays + trays)} loyang.`;
 }
 
-function TrayChoice({ product, trays, choice, busy, choose }: ChoiceProps) {
-  // Remembers the choice that was cleared, so an empty field is refused until a new choice is made here or by the alternative.
-  const [clearedChoice, setClearedChoice] = useState<TraySelection | null>(null);
-  const cleared = clearedChoice === choice;
+/** While the number field is empty nothing is chosen, and the form refuses to save. */
+function TrayChoice({ product, trays, emptied, busy, choose, clear }: ChoiceProps) {
   const rounded = batchChoices(product).some((option) => option.trays === trays);
-
-  function decide(count: number) {
-    setClearedChoice(null);
-    choose(count);
-  }
-
   return (
     <>
-      <RoundedBatches product={product} trays={cleared ? null : trays} busy={busy} choose={decide} />
+      <RoundedBatches product={product} trays={emptied ? null : trays} busy={busy} choose={choose} />
       {canEditPlan(product) && <div className="batch-own">
-        <QuantityField label="Loyang yang akan dibuat" name="own-trays" unit="loyang" max={maxDraftTrays(product)} readOnly={busy}
-          hint={trayHint(product, trays)} value={cleared ? "" : trays} onFocus={(event) => event.target.select()}
-          onChange={({ target }) => target.value === "" ? setClearedChoice(choice) : decide(Number(target.value))} />
-        {!cleared && !rounded && <BatchResult product={product} trays={trays} />}
+        <QuantityField label="Loyang yang akan dibuat" unit="loyang" max={maxDraftTrays(product)} readOnly={busy}
+          hint={trayHint(product, trays)} value={emptied ? "" : trays} onFocus={(event) => event.target.select()}
+          onChange={({ target }) => target.value === "" ? clear() : choose(Number(target.value))} />
+        {!emptied && !rounded && <BatchResult product={product} trays={trays} />}
       </div>}
     </>
   );

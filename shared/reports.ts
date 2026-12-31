@@ -7,18 +7,20 @@ export type DayReport = {
   outcomes: Allocation;
   processedBatches: ProcessedBatch[];
   processedExits: ProcessedExitTotal[];
+  /** Material of trays without a single good bread. No bread carries this cost, so it stands on its own. */
+  failedBatchCostIdr: number;
   /** The latest closed days up to this one, newest first. */
   recentDays: DayOutcome[];
 };
 
-/** Bread thrown away on a day, unfit in the morning or discarded at closing. An unknown part keeps the total cost unknown. */
-export function dailyWaste({ day, outcomes }: Pick<DayReport, "day" | "outcomes">) {
+/** What was thrown away on a day: bread unfit in the morning or discarded at closing, and failed trays. An unknown part keeps the total cost unknown. */
+export function dailyWaste({ day, outcomes, failedBatchCostIdr }: Pick<DayReport, "day" | "outcomes" | "failedBatchCostIdr">) {
   const morning = totalMorningWaste(day.items);
   // Nothing has been discarded at closing while the day is open, which is not the same as an unknown cost.
   const closing = { units: outcomes.discarded, costIdr: day.closed ? day.wasteCostIdr : 0 };
   return {
     morning, closing, units: morning.units + closing.units,
-    costIdr: morning.costIdr === null || closing.costIdr === null ? null : morning.costIdr + closing.costIdr,
+    costIdr: morning.costIdr === null || closing.costIdr === null ? null : morning.costIdr + closing.costIdr + failedBatchCostIdr,
   };
 }
 
@@ -36,9 +38,9 @@ export function fulfilment({ soldUnits, demandUnits, incomplete }: DayOutcome) {
 export function compareOutcomes(current: DayOutcome, previous: DayOutcome) {
   const [served, servedBefore] = [fulfilment(current), fulfilment(previous)];
   const surplusChange = current.surplusUnits - previous.surplusUnits;
-  if (served === null || servedBefore === null) return { surplusChange, verdict: "unknown" as const };
-  if (served < servedBefore) return { surplusChange, verdict: "less-served" as const };
-  return { surplusChange, verdict: surplusChange < 0 ? "better" as const : "same-or-more" as const };
+  if (served === null || servedBefore === null) return { surplusChange, service: "unknown" as const, better: false };
+  if (served < servedBefore) return { surplusChange, service: "less" as const, better: false };
+  return { surplusChange, service: served > servedBefore ? "more" as const : "same" as const, better: surplusChange < 0 };
 }
 
 export type ReportData = { dates: string[]; report: DayReport | null };

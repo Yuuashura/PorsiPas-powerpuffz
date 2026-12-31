@@ -3,13 +3,6 @@
   padding-block: 7px;
 }
 
-.material-table__actions > .button {
-  min-height: 44px;
-  margin: 0;
-  padding: 6px 12px;
-  font-size: 0.9rem;
-}
-
 .material-table__actions > .button + button {
   margin-inline-start: 10px;
 }

@@ -11,7 +11,7 @@ function PasswordForm({ account, onSaved }: { account: BakeryAccount; onSaved: (
   const { send, sending } = useJsonAction();
   const showToast = useToast();
   return (
-    <form className="operation-editor" onSubmit={async (event) => {
+    <form className="form-stack" onSubmit={async (event) => {
       event.preventDefault();
       const fields = Object.fromEntries(new FormData(event.currentTarget));
       if (!await send(`/api/accounts/${account.bakeryId}/password`, fields, "PUT")) return;
@@ -29,7 +29,7 @@ function EmailForm({ account, onSaved }: { account: BakeryAccount; onSaved: () =
   const { send, sending, refusalOf, clearFailure } = useJsonAction();
   const showToast = useToast();
   return (
-    <form className="operation-editor" onInput={clearFailure} onSubmit={async (event) => {
+    <form className="form-stack" onInput={clearFailure} onSubmit={async (event) => {
       event.preventDefault();
       const moved = await send<{ email: string; notified: boolean }>(`/api/accounts/${account.bakeryId}/email`, Object.fromEntries(new FormData(event.currentTarget)), "PUT");
       if (!moved) return;

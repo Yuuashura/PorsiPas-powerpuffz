@@ -13,14 +13,18 @@ import { refuse, sendOperationResult } from "../http";
 import { dayError } from "./day-transaction";
 import { workspaceId } from "../session-context";
 
+const recipeOfProduct = `(SELECT jsonb_agg(jsonb_build_object('materialCode', r.material_code, 'gramsPerTray', r.grams_per_tray)
+  ORDER BY r.material_code) FROM recipe_materials r WHERE (r.bakery_id, r.product_code) = (p.bakery_id, p.code))`;
+
+/** Changes with everything the product form writes over, so a form that was opened earlier can be told apart. */
+const productVersion = `md5(concat_ws('|', p.name, p.kind, p.variety, p.units_per_tray, p.stock_unit, ${recipeOfProduct}))`;
+
 async function readCatalog(pool: Pool, bakeryId: string): Promise<PlanningCatalogData> {
   const [products, materials] = await Promise.all([
     pool.query<CatalogProduct>(
       `SELECT ${productFields}, p.stock_unit AS "stockUnit",
-              p.units_per_tray AS "unitsPerTray",
-              COALESCE((SELECT jsonb_agg(jsonb_build_object('materialCode', r.material_code, 'gramsPerTray', r.grams_per_tray)
-                         ORDER BY r.material_code) FROM recipe_materials r
-                         WHERE (r.bakery_id, r.product_code) = (p.bakery_id, p.code)), '[]'::jsonb) AS recipe
+              p.units_per_tray AS "unitsPerTray", ${productVersion} AS version,
+              COALESCE(${recipeOfProduct}, '[]'::jsonb) AS recipe
        FROM products p WHERE p.bakery_id = $1 ORDER BY p.photo_index NULLS LAST, p.name`, [bakeryId],
     ),
     pool.query<PricedMaterial>(
@@ -93,15 +97,26 @@ async function insertProduct(client: PoolClient, bakeryId: string, product: Plan
   }
 }
 
+/** Bread and processed products follow different rules, and a unit gives the counts that were already made their meaning. */
 async function updateProduct(client: PoolClient, bakeryId: string, product: PlanningProductInput) {
-  const saved = await client.query(
-    `UPDATE products SET name = $3, kind = $4, variety = $5, units_per_tray = $6, photo_data = COALESCE($7, photo_data), stock_unit = $8
-     WHERE bakery_id = $1 AND code = $2 AND (kind = 'Olahan') = ($4 = 'Olahan')
-       AND (stock_unit IS NOT DISTINCT FROM $8 OR NOT EXISTS (
-         SELECT 1 FROM drying_batches WHERE bakery_id = $1 AND product_code = $2 AND output_unit IS NOT NULL
-       ))`, productValues(bakeryId, product),
+  const { rows } = await client.query<{ processed: boolean; unit: string | null; unitUsed: boolean; version: string }>(
+    `SELECT p.kind = 'Olahan' AS processed, p.stock_unit AS unit, ${productVersion} AS version, EXISTS (
+       SELECT 1 FROM drying_batches WHERE bakery_id = $1 AND product_code = $2 AND output_unit IS NOT NULL
+     ) AS "unitUsed" FROM products p WHERE p.bakery_id = $1 AND p.code = $2`, [bakeryId, product.code],
   );
-  if (!saved.rowCount) return dayError(409, "Produk tidak ditemukan atau kategori atau satuan yang sudah dipakai tidak dapat diubah.");
+  const current = rows.at(0);
+  if (!current) return dayError(404, "Produk tidak ditemukan.");
+  if (product.version !== undefined && product.version !== current.version) {
+    return dayError(409, "Produk ini berubah sejak formulir dibuka. Buka lagi produknya, lalu ulangi perubahanmu.");
+  }
+  if (current.processed !== (product.kind === "Olahan")) return dayError(409, "Roti tidak bisa diubah menjadi olahan, dan sebaliknya.");
+  if (current.unitUsed && current.unit !== product.stockUnit) {
+    return dayError(409, "Satuan tidak bisa diubah, karena sudah ada roti yang diolah menjadi produk ini.");
+  }
+  await client.query(
+    `UPDATE products SET name = $3, kind = $4, variety = $5, units_per_tray = $6, photo_data = COALESCE($7, photo_data), stock_unit = $8
+     WHERE bakery_id = $1 AND code = $2`, productValues(bakeryId, product),
+  );
 }
 
 function saveProduct(pool: Pool, bakeryId: string, product: PlanningProductInput, creating: boolean) {
@@ -142,6 +157,7 @@ export function mountCatalog(api: Router, pool: Pool) {
   api.put("/catalog/:code", async (request, response) => {
     const product = parseProduct(request.body ?? {}, request.params.code);
     if (typeof product === "string") return refuse(response, product);
+    if (typeof request.body.version === "string") product.version = request.body.version;
     return sendOperationResult(response, await saveProduct(pool, workspaceId(response), product, false));
   });
 }

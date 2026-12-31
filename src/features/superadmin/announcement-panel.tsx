@@ -4,6 +4,7 @@ import { dayAfter } from "../../../shared/operations";
 import { announcementDaysProblem, announcementStatus, MAX_ANNOUNCEMENT_LENGTH, todayInWesternIndonesia, type Announcement } from "../../../shared/site";
 import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
+import { DateField } from "../../components/date-field";
 import { TextField } from "../../components/form-field";
 import { PagedList } from "../../components/paged-list";
 import { SubmitButton } from "../../components/submit-button";
@@ -18,22 +19,24 @@ function AnnouncementForm({ onSent }: { onSent: () => void }) {
   // The day is already over in the east when an admin writes late at night, so a message runs until tomorrow unless told otherwise.
   const tomorrow = dayAfter(today);
   const [firstDay, setFirstDay] = useState(today);
+  const [lastDay, setLastDay] = useState(tomorrow);
   return (
-    <form className="operation-editor" onSubmit={async (event) => {
+    <form className="form-stack" onSubmit={async (event) => {
       event.preventDefault();
       const form = event.currentTarget;
       if (!await send("/api/site/announcements", Object.fromEntries(new FormData(form)))) return;
       form.reset();
       setFirstDay(today);
+      setLastDay(tomorrow);
       showToast("success", "Pengumuman tersimpan. Toko melihatnya pada tanggal yang kamu pilih.");
       onSent();
     }}>
       <TextField label="Isi pengumuman" name="message" required rule={announcementProblem} maxLength={MAX_ANNOUNCEMENT_LENGTH}
         hint="Tampil di atas halaman dan di lonceng notifikasi setiap toko, misalnya: Server dimatikan malam ini pukul 22.00 sampai 23.00." />
-      <div className="stage-counts">
-        <TextField label="Hari pertama" name="firstDay" type="date" required value={firstDay} onChange={(event) => setFirstDay(event.target.value)} />
-        <TextField label="Hari terakhir" name="lastDay" type="date" required defaultValue={tomorrow} hint="Mengikuti tanggal di zona waktu setiap toko."
-          rule={(lastDay) => firstDay && lastDay ? announcementDaysProblem(firstDay, lastDay, today) : ""} />
+      <div className="field-grid">
+        <DateField label="Hari pertama" name="firstDay" required value={firstDay} today={today} onChange={setFirstDay} />
+        <DateField label="Hari terakhir" name="lastDay" required value={lastDay} today={today} min={firstDay > today ? firstDay : today} onChange={setLastDay}
+          hint="Mengikuti tanggal di zona waktu setiap toko." rule={(day) => announcementDaysProblem(firstDay, day, today)} />
       </div>
       <SubmitButton sending={sending}>Kirim pengumuman</SubmitButton>
     </form>

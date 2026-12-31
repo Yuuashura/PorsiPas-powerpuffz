@@ -4,10 +4,15 @@ const dateFormatter = new Intl.DateTimeFormat("id-ID", {
   timeZone: "UTC",
 });
 const shortDateFormatter = new Intl.DateTimeFormat("id-ID", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const mediumDateFormatter = new Intl.DateTimeFormat("id-ID", { dateStyle: "medium", timeZone: "UTC" });
+const monthFormatter = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric", timeZone: "UTC" });
 export const formatNumber = (value: number) => numberFormatter.format(value);
 export const formatMoney = (value: number) => `Rp${formatNumber(value)}`;
 export const formatDate = (isoDay: string) => dateFormatter.format(new Date(isoDay));
 export const formatShortDate = (isoDay: string) => shortDateFormatter.format(new Date(isoDay));
+export const formatMediumDate = (isoDay: string) => mediumDateFormatter.format(new Date(isoDay));
+export const formatMonth = (isoDay: string) => monthFormatter.format(new Date(isoDay));
+export const formatWeekday = (isoDay: string, weekday: "short" | "long") => new Intl.DateTimeFormat("id-ID", { weekday, timeZone: "UTC" }).format(new Date(isoDay));
 
 /** One day stands alone, and two days are written as "Rab, 30 Des sampai Jum, 1 Jan". */
 export const formatDayRange = (firstDay: string, lastDay: string) =>

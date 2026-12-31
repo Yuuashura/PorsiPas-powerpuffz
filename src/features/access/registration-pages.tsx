@@ -33,7 +33,7 @@ function RegistrationForm() {
   return (
     <AccessLayout title="Daftarkan bakery" intro="Kami kirim kode ke emailmu untuk memastikan alamatnya benar."
       help={<p>Sudah punya akun? <Link to="/masuk">Masuk</Link></p>}>
-      <form className="operation-editor" onInput={clearFailure} onSubmit={async (event) => {
+      <form className="form-stack" onInput={clearFailure} onSubmit={async (event) => {
         event.preventDefault();
         const fields = Object.fromEntries(new FormData(event.currentTarget));
         const issued = await send<{ token: string }>("/api/registration", fields);

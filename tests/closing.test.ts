@@ -7,7 +7,7 @@ import { deriveClosingDraft } from "../src/features/planning-flow/closing/closin
 function bread(code: string, remainingUnits: number): ClosingItem {
   return {
     product: { code, name: code, kind: "Manis", variety: "", photoIndex: null },
-    morningUnits: remainingUnits, morningConfirmed: true, morningWasteUnits: 0, morningWasteCostIdr: 0, producedUnits: 0, soldUnits: 0, remainingUnits,
+    morningUnits: remainingUnits, morningConfirmed: true, morningWasteUnits: 0, morningWasteCostIdr: 0, producedUnits: 0, soldUnits: 0, demandUnknown: false, remainingUnits,
     unitCostIdr: 1000, allocation: null, targetCode: null,
   };
 }

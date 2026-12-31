@@ -1,7 +1,7 @@
 import {
-  useEffect, useEffectEvent, useId, useRef, useState, type ChangeEvent, type ComponentPropsWithoutRef, type ReactNode, type RefObject,
+  useEffect, useEffectEvent, useId, useState, type ChangeEvent, type ComponentPropsWithoutRef, type ReactNode, type RefObject,
 } from "react";
-import { tidyDigits, wholeNumberProblem } from "../lib/whole-number";
+import { typeNumber, wholeNumberProblem, type TypedNumber } from "../lib/whole-number";
 import { describedBy, FieldFrame, FieldProblem, useFieldProblem } from "./form-field";
 
 type QuantityValue = string | number | undefined;
@@ -14,14 +14,21 @@ type QuantityInputProps = Omit<ComponentPropsWithoutRef<"input">, "type" | "inpu
   rule?: (value: string) => string;
 };
 
-type Refusal = { reason: string; value: QuantityValue; blocking: boolean };
+/** `warned` means that a form was held back once because of the refusal. The next press may send the number that stayed. */
+type Typed = TypedNumber & { warned?: boolean };
 
-/** A refused keystroke puts the last valid number back, so its reason ends as soon as another number is shown. */
-function useRefusal(value: QuantityValue) {
-  const [refusal, setRefusal] = useState<Refusal | null>(null);
-  const refused = refusal?.value === value ? refusal : null;
-  if (refusal && !refused) setRefusal(null);
-  return [refused, setRefusal] as const;
+const shownNumber = (value: QuantityValue): Typed => ({ text: String(value ?? ""), refusal: "", wrongCharacter: false });
+
+/** Another number from outside, for example after a save, ends what was typed. */
+function useTypedNumber(value: QuantityValue, defaultValue: QuantityValue) {
+  const [typed, setTyped] = useState(() => shownNumber(value ?? defaultValue));
+  const current = value === undefined || String(value) === typed.text ? typed : shownNumber(value);
+  return [current, setTyped] as const;
+}
+
+function describeRefusal({ text, refusal, wrongCharacter }: Typed) {
+  if (!refusal || !text) return refusal;
+  return `${refusal} Isian tetap ${text}.${wrongCharacter ? " Hapus angkanya untuk menulis ulang." : ""}`;
 }
 
 /** Runs when the form around the input is sent or cleared, whichever button did it. */
@@ -42,30 +49,19 @@ function useFormOutcome(control: RefObject<HTMLInputElement | null>, onSent: () 
 /** A text field that only takes digits. The number field of the browser would also change its value when someone scrolls or presses an arrow key. */
 export function QuantityInput({ min = 0, max, required = false, value, defaultValue, unit, rule, onChange, onBlur, ...props }: QuantityInputProps) {
   const problemId = useId();
-  const previousValue = useRef(String(defaultValue ?? ""));
-  const [refused, setRefusal] = useRefusal(value);
-  // The first attempt to save after a refusal must not send the number that was put back. The next attempt may.
+  const [typed, setTyped] = useTypedNumber(value, defaultValue);
+  const refusal = describeRefusal(typed);
   const { control, problem, recheck, review, refuse } = useFieldProblem<HTMLInputElement>((text) =>
-    refused?.blocking ? refused.reason : wholeNumberProblem(text, { min, max, required }) || (rule?.(text) ?? ""), value);
-  const message = refused?.reason ?? problem;
-  useFormOutcome(control, () => setRefusal(null), (input) => {
-    previousValue.current = input.defaultValue;
-    setRefusal(null);
-  });
+    (!typed.warned && refusal) || wholeNumberProblem(text, { min, max, required }) || (rule?.(text) ?? ""), value);
+  const message = refusal || problem;
+  useFormOutcome(control, () => setTyped({ ...typed, refusal: "", wrongCharacter: false }), (input) => setTyped(shownNumber(input.defaultValue)));
 
   function edit(event: ChangeEvent<HTMLInputElement>) {
     const field = event.currentTarget;
-    const digits = tidyDigits(field.value);
-    if (digits !== field.value) field.value = digits;
-    const reason = wholeNumberProblem(field.value, { min, max, required: false });
-    if (reason) {
-      const kept = value === undefined ? previousValue.current : String(value);
-      field.value = kept;
-      setRefusal({ reason: kept ? `${reason} Isian tetap ${kept}.` : reason, value, blocking: true });
-      return;
-    }
-    setRefusal(null);
-    previousValue.current = field.value;
+    const next = typeNumber(typed, field.value, { min, max });
+    field.value = next.text;
+    setTyped(next);
+    if (next.text === typed.text) return;
     onChange?.(event);
     recheck();
   }
@@ -76,7 +72,7 @@ export function QuantityInput({ min = 0, max, required = false, value, defaultVa
       aria-describedby={describedBy(props["aria-describedby"], message && problemId)} onChange={edit}
       onInvalid={(event) => {
         refuse(event);
-        if (refused) setRefusal({ ...refused, blocking: false });
+        if (refusal) setTyped({ ...typed, warned: true });
       }}
       onBlur={(event) => {
         onBlur?.(event);

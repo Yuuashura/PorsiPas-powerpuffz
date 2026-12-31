@@ -27,7 +27,7 @@ function ForecastWorkspace({ day, refresh }: { day: ForecastDay; refresh: () => 
         <h2>Dasar perhitungan</h2>
         <p>Permintaan harian menjumlahkan penjualan dan permintaan yang masih belum terpenuhi saat tutup.</p>
       </div>
-      <div className="closing-footer operation-footer">
+      <div className="page-actions operation-footer">
         <Link className="button button--primary" to={`/rencana-produksi?produk=${encodeURIComponent(product.code)}`}>Buka rencana produksi</Link>
       </div>
     </div>

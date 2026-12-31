@@ -1,6 +1,6 @@
-import { useEffect, useEffectEvent, useId, useRef, useState, type KeyboardEvent, type RefObject } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { markedChoice, matchesSearch } from "../lib/search";
-import { FieldFrame, useFieldProblem } from "./form-field";
+import { DropdownField, type ButtonTexts } from "./dropdown-field";
 import "./search-select.css";
 
 /** `detail` tells two choices with the same name apart, and can be searched as well. */
@@ -43,8 +43,8 @@ function ChoiceList({ id, label, found, marked, value, onChoose }: {
 type Dropdown = { placeholder: string; value: string; choices: readonly Choice[]; onChange: (value: string) => void };
 
 /** The button and its panel. The focus stays in the search field while the arrow keys move through the list. */
-function SearchDropdown({ id, label, emptyLabel, placeholder, value, choices, onChange, button, problemId }: Dropdown & {
-  id: string; label: string; emptyLabel?: string; button?: RefObject<HTMLButtonElement | null>; problemId?: string;
+function SearchDropdown({ id, label, emptyLabel, placeholder, value, choices, onChange, descriptionIds, invalid = false }: Dropdown & ButtonTexts & {
+  id: string; label: string; emptyLabel?: string;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -71,11 +71,11 @@ function SearchDropdown({ id, label, emptyLabel, placeholder, value, choices, on
   }
 
   return (
-    <div className="search-select">
-      <button className="search-select__button" type="button" id={id} ref={button} popoverTarget={`${id}-panel`}
-        aria-label={`${label}, ${shown}`} aria-describedby={problemId} data-invalid={problemId ? true : undefined}><span>{shown}</span></button>
+    <div className="dropdown">
+      <button className="dropdown__button search-select__button" type="button" id={id} popoverTarget={`${id}-panel`}
+        aria-label={`${label}, ${shown}`} aria-describedby={descriptionIds} data-invalid={invalid || undefined}><span>{shown}</span></button>
       {/* The list is drawn just before the panel shows, so nobody sees it empty and the chosen one can be scrolled to. */}
-      <div className="search-select__panel" id={`${id}-panel`} ref={panel} popover="auto"
+      <div className="dropdown__panel search-select__panel" id={`${id}-panel`} ref={panel} popover="auto"
         onBeforeToggle={(event) => setOpen(event.newState === "open")}
         onToggle={(event) => {
           setQuery("");
@@ -101,23 +101,16 @@ export function SearchSelect({ label, ...dropdown }: Dropdown & { label: string 
 
 const requireChoice = (value: string) => value ? "" : "Pilih salah satu.";
 
-/** The same dropdown in a form. A hidden field carries the value, so the browser still holds back a form in which nothing was chosen. */
+/** The same dropdown in a form, where a choice is required. */
 export function SearchSelectField({ label, hideLabel = false, emptyLabel, ...dropdown }: Dropdown & {
   label: string; hideLabel?: boolean; emptyLabel: string;
 }) {
   const id = useId();
-  const button = useRef<HTMLButtonElement>(null);
   // Another screen may have removed the chosen one. The button then says that nothing is chosen, so the field does too.
   const value = dropdown.choices.some((choice) => choice.value === dropdown.value) ? dropdown.value : "";
-  const { control, problem, refuse, review } = useFieldProblem<HTMLInputElement>(requireChoice, value);
-  // The hidden field holds a new choice once it is drawn. Judging it then settles an earlier complaint for good, also after the form is cleared.
-  const settle = useEffectEvent(review);
-  useEffect(() => settle(), [value]);
   return (
-    <FieldFrame id={id} label={hideLabel ? <span className="sr-only">{label}</span> : label} problem={problem}>
-      <SearchDropdown {...dropdown} id={id} label={label} emptyLabel={emptyLabel} button={button} problemId={problem ? `${id}-problem` : undefined} />
-      <input className="search-select-value" ref={control} value={value} tabIndex={-1} aria-hidden="true"
-        onChange={() => undefined} onInvalid={refuse} onFocus={() => button.current?.focus()} />
-    </FieldFrame>
+    <DropdownField id={id} label={hideLabel ? <span className="sr-only">{label}</span> : label} value={value} rule={requireChoice}>
+      {(texts) => <SearchDropdown {...dropdown} {...texts} id={id} label={label} emptyLabel={emptyLabel} />}
+    </DropdownField>
   );
 }

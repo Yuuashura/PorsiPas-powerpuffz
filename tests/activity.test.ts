@@ -92,7 +92,7 @@ test("a working day leaves a readable trail and a repeated request leaves one en
   const sale = { id: randomUUID(), productCode: bread, units: 3 };
   await expectStatus(api, `${day}/sales`, 200, sale);
   await expectStatus(api, `${day}/sales`, 200, sale);
-  await expectStatus(api, `${day}/sales/${sale.id}`, 200, {}, "DELETE");
+  await Promise.all([1, 2].map(() => expectStatus(api, `${day}/sales/${sale.id}`, 200, {}, "DELETE")));
   const entries = await changesOf(api);
   assert.deepEqual(entries.map(({ summary }) => summary).sort(), ["Memeriksa stok pagi", "Mencatat penjualan Unyil Cokelat", "Menghapus penjualan Unyil Cokelat"]);
   assert.deepEqual(entries.find(({ summary }) => summary.startsWith("Menghapus"))?.changes[0], { label: "Terjual", before: "3 roti", after: "Dihapus" });
@@ -100,6 +100,17 @@ test("a working day leaves a readable trail and a repeated request leaves one en
   const other = { name: "Toko Lain", email: "lain@example.test", password: "kata-sandi-lain" };
   await expectStatus(await signInSuperadmin(pool, base), "/accounts", 201, other);
   assert.deepEqual((await activityOf(await signIn(base, other))).map(({ summary }) => summary), ["Masuk"]);
+}, true));
+
+test("a corrected morning count notes both numbers, and a repeated one notes nothing", () => withBakery(async ({ api }) => {
+  const { dayPath } = await confirmMorning(api);
+  const correct = (units: number, status = 200) => expectStatus(api, `${dayPath}/morning/${bread}`, status, { expectedUnits: 4, units }, "PUT");
+  await correct(5, 400);
+  await correct(3);
+  await correct(3);
+  const [entry, morning, ...rest] = await changesOf(api);
+  assert.deepEqual([entry.summary, entry.changes[0]], ["Mengubah hitungan stok pagi Unyil Cokelat", { label: "Layak jual", before: "4 roti", after: "3 roti" }]);
+  assert.deepEqual([morning.summary, rest], ["Memeriksa stok pagi", []]);
 }, true));
 
 test("closing a plan is noted once, and again for a new plan of the same day", () => withBakery(async ({ api, pool }) => {

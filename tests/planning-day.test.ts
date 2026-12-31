@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import type { Pool } from "pg";
 import type { SaleSources } from "../shared/bread-stock";
-import type { DashboardData } from "../shared/contracts";
+import type { DashboardData } from "../shared/dashboard";
 import type { ForecastDay } from "../shared/forecast";
 import { dayAfter, type OperationDay } from "../shared/operations";
 import type { ProcessedBatch, ProcessedStock } from "../shared/processed-stock";

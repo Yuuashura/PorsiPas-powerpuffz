@@ -22,6 +22,8 @@ export type ClosingItem = {
   morningWasteCostIdr: number | null;
   producedUnits: number;
   soldUnits: number;
+  /** The bread sold out, and nobody has noted yet how much more was asked for. */
+  demandUnknown: boolean;
   remainingUnits: number;
   unitCostIdr: number | null;
   allocation: Allocation | null;

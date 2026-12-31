@@ -2,8 +2,8 @@ import type { Pool, PoolClient } from "pg";
 import type { Product } from "../../shared/contracts";
 import { EARLIEST_HISTORY_DATE, FORECAST_HISTORY_DAYS, forecastDemand, type DemandRecord, type ForecastDay } from "../../shared/forecast";
 import { isRecordedUnitCount } from "../../shared/counts";
+import { isBusinessDate } from "../../shared/operations";
 import { productFields } from "../catalog";
-import { isBusinessDate } from "../http";
 import { dayError, requestedDay, withOpenDay, type ProductDay } from "./day-transaction";
 
 const longDate = new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeZone: "UTC" });

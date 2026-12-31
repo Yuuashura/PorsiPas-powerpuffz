@@ -44,6 +44,30 @@
     margin-block: 16px;
   }
 
+  /* The state and the button that corrects it share a line where they fit. */
+  .morning-table__status {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+  }
+
+  @container page (width >= 640px) {
+    .morning-table__status {
+      flex-wrap: nowrap;
+    }
+  }
+
+  @container page (width < 445px) {
+    .morning-table td:last-child {
+      grid-column: 1 / -1;
+    }
+
+    .morning-table__status {
+      justify-content: space-between;
+    }
+  }
+
   .daily-flow-guide__steps {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
@@ -92,7 +116,7 @@
     display: none;
   }
 
-  :is(.inline-field, .allocation-target) select {
+  .allocation-target select {
     min-height: 44px;
     padding: 8px;
     border: 1px solid var(--line);
@@ -200,7 +224,7 @@
     margin-top: 8px;
   }
 
-  .stage-counts + h3 {
+  .field-grid + h3 {
     margin-top: 12px;
   }
 
@@ -255,7 +279,7 @@
 
   .closing-counts {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
     gap: 12px;
     margin-block: 14px;
   }
@@ -358,7 +382,7 @@
 
   .recipe-line {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
     gap: 10px;
     align-items: start;
     padding: 8px 0;

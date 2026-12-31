@@ -35,14 +35,6 @@ export function remainingPlanTrays(plan: ProductionPlan) {
   return Math.max(0, plan.plannedTrays - plan.usedTrays);
 }
 
-export function productionBalance(plan: ProductionPlan, unitsPerTray: number, producedUnits: number) {
-  const plannedUnits = plan.plannedTrays * unitsPerTray;
-  return {
-    remainingTrays: remainingPlanTrays(plan),
-    remainingUnits: Math.max(0, plannedUnits - producedUnits),
-  };
-}
-
 function estimateStageCost(materials: RecipeMaterial[], usage: MaterialAmounts) {
   const costIdr = materialCostIdr(materials.map(({ code, costPerKgIdr }) => ({ grams: usage[code], costPerKgIdr })));
   return costIdr === null ? null : Math.round(costIdr);

@@ -1,5 +1,4 @@
 import { useId, useState, type SubmitEvent, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
 import { normalizeCatalogCode, productKinds, type PlanningProductInput, type ProductInput } from "../../../shared/catalog";
 import type { Product } from "../../../shared/contracts";
 import { productCodeProblem, productNameProblem, varietyProblem } from "../../../shared/field-rules";
@@ -9,6 +8,7 @@ import { FieldFrame, SelectField, TextField } from "../../components/form-field"
 import { ProductPhoto } from "../../components/product-photo";
 import { SubmitButton } from "../../components/submit-button";
 import { preparePhoto } from "../../lib/prepare-photo";
+import { usePageNavigate } from "../../lib/page-navigate";
 import { useJsonAction } from "../../components/use-json-action";
 import { DeleteProductButton } from "./delete-product-button";
 
@@ -71,18 +71,18 @@ function ProductIdentityFields({ product, kind, setKind, planning, children }: I
     rule={varietyProblem} maxLength={100} defaultValue={product?.variety} placeholder="Misalnya isi cokelat" />;
   const kindField = <ProductKindField product={product} kind={kind} setKind={setKind} planning={planning} />;
   if (!planning) return (
-    <section className="panel operation-editor">
+    <section className="panel form-stack">
       <h2>{product ? "Identitas produk" : "Foto dan identitas produk"}</h2>
       {children}{name}{variety}
-      <div className="stage-counts">{kindField}{code}</div>
+      <div className="field-grid">{kindField}{code}</div>
     </section>
   );
   return (
-    <section className="panel operation-editor">
+    <section className="panel form-stack">
       <h2>Identitas produk</h2>
       <div className="product-form-photo">{children}</div>
-      <div className="stage-counts">{name}{code}</div>
-      <div className="stage-counts">{kindField}{variety}</div>
+      <div className="field-grid">{name}{code}</div>
+      <div className="field-grid">{kindField}{variety}</div>
     </section>
   );
 }
@@ -102,7 +102,7 @@ function productRequest(product: Product | undefined, code: string, planning: bo
 
 export function ProductEditor({ description, configure, children, ...identity }: EditorProps) {
   const { product, kind, planning } = identity;
-  const navigate = useNavigate();
+  const leadTo = usePageNavigate();
   const confirm = useConfirmAction();
   const { send, sending } = useJsonAction();
   const showToast = useToast();
@@ -123,7 +123,7 @@ export function ProductEditor({ description, configure, children, ...identity }:
     const { path, method, destination, action } = productRequest(product, code, planning);
     if (!await send<{ code: string }>(path, input, method)) return;
     showToast("success", `${input.name} ${action}.`);
-    navigate(destination);
+    leadTo(destination);
   }
 
   return (
@@ -134,7 +134,7 @@ export function ProductEditor({ description, configure, children, ...identity }:
         </ProductIdentityFields>
         {children}
       </div>
-      <div className="closing-footer operation-footer">
+      <div className="page-actions operation-footer">
         {product && <DeleteProductButton product={product} />}
         <SubmitButton sending={sending} disabled={photo.processing}>Simpan produk</SubmitButton>
       </div>

@@ -25,8 +25,8 @@ async function openSession(pool: Pool, request: Request, response: Response, { a
   if (!bakeryId) return beginSession(pool, request, response, { superadminEmail: email });
   const ban = await signInBan(pool, email, addressGroup(request.ip));
   if (ban) return sendOperationResult(response, { ...describeBan(ban), field: attempts });
-  await recordQuietly(pool, request, bakeryId, { kind: "sign-in", summary: "Masuk" });
-  return beginSession(pool, request, response, { bakeryId, verifiedHash: passwordHash });
+  return beginSession(pool, request, response, { bakeryId, verifiedHash: passwordHash },
+    () => recordQuietly(pool, request, bakeryId, { kind: "sign-in", summary: "Masuk" }));
 }
 
 async function answerUnverified(pool: Pool, sendMail: SendMail, response: Response, pending: PendingAccount) {

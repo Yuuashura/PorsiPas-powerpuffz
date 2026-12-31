@@ -9,7 +9,8 @@ import { readProcessedBatches, readProcessedExits } from "./processed-stock";
 
 const comparedDays = 7;
 
-async function readRecentDays(pool: Pool, bakeryId: string, date: string) {
+/** The latest closed days up to `date`, newest first. */
+export async function readRecentDays(pool: Pool, bakeryId: string, date: string) {
   const { rows } = await pool.query<DayOutcome>(
     `SELECT r.business_date::text AS "businessDate", sum(r.sold_units)::int AS "soldUnits",
             sum(r.sold_units + COALESCE(r.unmet_units, 0))::int AS "demandUnits",
@@ -21,6 +22,14 @@ async function readRecentDays(pool: Pool, bakeryId: string, date: string) {
      GROUP BY r.business_date ORDER BY r.business_date DESC LIMIT ${comparedDays}`, [bakeryId, date],
   );
   return rows;
+}
+
+async function readFailedBatchCost(pool: Pool, bakeryId: string, date: string) {
+  const { rows: [{ costIdr }] } = await pool.query<{ costIdr: number }>(
+    `SELECT COALESCE(sum(material_cost_idr), 0)::float8 AS "costIdr" FROM production_stages
+     WHERE bakery_id = $1 AND business_date = $2 AND units = 0`, [bakeryId, date],
+  );
+  return costIdr;
 }
 
 async function readReport(pool: Pool, bakeryId: string, date?: string): Promise<ReportData> {
@@ -36,7 +45,7 @@ async function readReport(pool: Pool, bakeryId: string, date?: string): Promise<
   const day = await readClosing(pool, bakeryId, selected);
   if (!day) return { dates, report: null };
 
-  const [plans, processedBatches, processedExits, recentDays] = await Promise.all([
+  const [plans, processedBatches, processedExits, recentDays, failedBatchCostIdr] = await Promise.all([
     pool.query<{ code: string; units: number }>(
       `SELECT r.product_code AS code, r.planned_trays * COALESCE(r.units_per_tray, p.units_per_tray) AS units
        FROM production_plan r JOIN products p ON (p.bakery_id, p.code) = (r.bakery_id, r.product_code)
@@ -45,9 +54,10 @@ async function readReport(pool: Pool, bakeryId: string, date?: string): Promise<
     readProcessedBatches(pool, bakeryId, selected),
     readProcessedExits(pool, bakeryId, selected),
     readRecentDays(pool, bakeryId, selected),
+    readFailedBatchCost(pool, bakeryId, selected),
   ]);
   const planned = Object.fromEntries(plans.rows.map(({ code, units }) => [code, units]));
-  return { dates, report: { day, planned, outcomes: totalAllocations(day.items), processedBatches, processedExits, recentDays } };
+  return { dates, report: { day, planned, outcomes: totalAllocations(day.items), processedBatches, processedExits, recentDays, failedBatchCostIdr } };
 }
 
 export function mountReports(api: Router, pool: Pool) {

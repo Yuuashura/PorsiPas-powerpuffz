@@ -1,0 +1,91 @@
+/* A button with a panel that opens beside it. */
+.dropdown {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dropdown__button {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.stacked-field .dropdown__button {
+  justify-content: space-between;
+  width: 100%;
+  border-color: var(--field-line);
+  border-radius: 8px;
+  background: var(--soft);
+  font-weight: 400;
+}
+
+.stacked-field .dropdown__button[data-invalid="true"] {
+  border-color: var(--red);
+  box-shadow: 0 0 0 1px var(--red);
+}
+
+/* Only there for the browser, which reads the chosen value here. */
+.stacked-field .dropdown-value {
+  position: absolute;
+  width: 1px;
+  min-height: 0;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Without anchor positioning the browser puts the panel in the middle of the screen, where it works just as well. */
+.dropdown__panel {
+  width: min(24rem, calc(100% - 24px));
+  margin: auto;
+  font-weight: 400;
+  padding: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 6px 16px var(--float-shadow);
+  color: var(--ink);
+}
+
+.dropdown__panel:popover-open {
+  max-height: min(26rem, 70dvh);
+}
+
+@supports (anchor-scope: --dropdown) and (top: anchor(bottom)) {
+  .dropdown {
+    anchor-scope: --dropdown;
+  }
+
+  .dropdown__button {
+    anchor-name: --dropdown;
+  }
+
+  /* Opens on the side with more room and never grows past the edge of the screen, so the last choice can always be reached. */
+  .dropdown__panel {
+    position-anchor: --dropdown;
+    position-area: block-end span-inline-end;
+    position-try: most-height flip-block;
+    inset: auto;
+    margin: 4px 0;
+  }
+
+  .dropdown__panel:popover-open {
+    max-height: min(26rem, 100% - 16px);
+  }
+
+  @media (width <= 780px) {
+    .dropdown__panel {
+      position-area: block-end span-all;
+      justify-self: center;
+    }
+  }
+}

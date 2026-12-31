@@ -34,6 +34,13 @@ async function readSale({ pool, bakeryId, params }: WriteContext) {
   return sale as typeof sale | undefined;
 }
 
+async function readMorningCount({ pool, bakeryId, params }: WriteContext) {
+  const { rows: [count] } = await pool.query<{ name: string; units: number }>(
+    `SELECT p.name, r.morning_units AS units FROM daily_product_results r JOIN products p ON (p.bakery_id, p.code) = (r.bakery_id, r.product_code)
+     WHERE r.bakery_id = $1 AND r.business_date::text = $2 AND r.product_code = $3`, [bakeryId, params.date, params.code]);
+  return count as typeof count | undefined;
+}
+
 export const planningChanges: Record<string, Describe> = {
   "POST /operation-days/:date/morning": (context) => async () => {
     const name = await readNames(context, "products");
@@ -41,6 +48,14 @@ export const planningChanges: Record<string, Describe> = {
     return {
       summary: "Memeriksa stok pagi",
       changes: [...counts.map(({ productCode, units }) => ({ label: name(productCode), after: amount(units, "roti layak jual") })), onDate(context.params.date)],
+    };
+  },
+  "PUT /operation-days/:date/morning/:code": async (context) => {
+    const { params, body } = context;
+    const count = await readMorningCount(context);
+    return () => !count || count.units === body.units ? null : {
+      summary: `Mengubah hitungan stok pagi ${count.name}`,
+      changes: [{ label: "Layak jual", before: amount(count.units, "roti"), after: amount(body.units, "roti") }, onDate(params.date)],
     };
   },
   "POST /operation-days/:date/history": aboutProduct("Memasukkan riwayat penjualan", "Jumlah", ({ history }) => amount((history as unknown[]).length, "hari")),
@@ -59,7 +74,7 @@ export const planningChanges: Record<string, Describe> = {
   "DELETE /operation-days/:date/sales/:id": async (context) => {
     const sale = await readSale(context);
     return () => sale ? {
-      summary: `Menghapus penjualan ${sale.name}`, changes: [{ label: "Terjual", before: amount(sale.units, "roti"), after: "Dihapus" }, onDate(context.params.date)],
+      ...inOrder(context.params.id), summary: `Menghapus penjualan ${sale.name}`, changes: [{ label: "Terjual", before: amount(sale.units, "roti"), after: "Dihapus" }, onDate(context.params.date)],
     } : null;
   },
   "PUT /operation-days/:date/sale-sources/:code/:id": async (context) => {

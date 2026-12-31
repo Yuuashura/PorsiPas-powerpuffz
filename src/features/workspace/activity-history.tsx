@@ -1,22 +1,33 @@
 import { activityKinds, type Activity, type ActivityChange } from "../../../shared/activity";
-import { TextField } from "../../components/form-field";
+import { isBusinessDate, todayIn } from "../../../shared/operations";
+import { DateField } from "../../components/date-field";
 import { ListFilter, useListFilter } from "../../components/list-filter";
 import { ListMotion } from "../../components/list-motion";
 import { PagedList } from "../../components/paged-list";
 import { formatLocalTime } from "../../lib/format";
-import { isWholeDay, useListAddress, usePages, useTypedFilter } from "../../lib/use-pages";
+import { useListAddress, usePages } from "../../lib/use-pages";
 
 export function useActivityLog() {
   const filter = useListFilter("riwayat", activityKinds);
-  const { search } = useListAddress();
-  return { filter, ...usePages<Activity>("/api/activity", { kind: filter.shown, from: search.get("dari"), to: search.get("sampai") }) };
+  const { search, setFilter } = useListAddress();
+  /** An address can hold anything. What is not a date does not limit the history. */
+  function readDay(name: string) {
+    const day = search.get(name);
+    return isBusinessDate(day) ? day : "";
+  }
+  const from = readDay("dari"), to = readDay("sampai");
+  return { filter, from, to, setFilter, ...usePages<Activity>("/api/activity", { kind: filter.shown, from, to }) };
 }
 
-function DayField({ label, name }: { label: string; name: string }) {
-  const { text, type } = useTypedFilter(name);
+type ActivityLog = ReturnType<typeof useActivityLog>;
+
+/** Each date limits the other, so the range can never run backwards. */
+function DayFilters({ log: { from, to, setFilter }, today }: { log: ActivityLog; today: string }) {
   return (
-    <TextField label={label} type="date" value={text} rule={(day) => isWholeDay(day) ? "" : "Tulis tahun dengan empat angka."}
-      onChange={({ target: { value } }) => type(value, isWholeDay(value))} />
+    <div className="field-grid" role="group" aria-label="Tanggal riwayat">
+      <DateField label="Dari" value={from} today={today} max={to || today} onChange={(day) => setFilter("dari", day)} />
+      <DateField label="Sampai" value={to} today={today} min={from} max={today} onChange={(day) => setFilter("sampai", day)} />
+    </div>
   );
 }
 
@@ -40,15 +51,12 @@ function ActivityEntry({ activity, timezone }: { activity: Activity; timezone: s
   );
 }
 
-export function ActivityHistory({ log, timezone }: { log: ReturnType<typeof useActivityLog>; timezone: string }) {
+export function ActivityHistory({ log, timezone }: { log: ActivityLog; timezone: string }) {
   return (
     <section className="panel activity-history">
       <h2>Riwayat akun</h2>
       <ListFilter label="Jenis riwayat" filter={log.filter} />
-      <div className="stage-counts" role="group" aria-label="Tanggal riwayat">
-        <DayField label="Dari" name="dari" />
-        <DayField label="Sampai" name="sampai" />
-      </div>
+      <DayFilters log={log} today={todayIn(timezone)} />
       <PagedList list={log} label="riwayat akun" empty={<p className="muted">Belum ada catatan untuk pilihan ini.</p>}>
         {(activities) => <ol>{activities.map((activity) => <ListMotion key={activity.id}><ActivityEntry activity={activity} timezone={timezone} /></ListMotion>)}</ol>}
       </PagedList>

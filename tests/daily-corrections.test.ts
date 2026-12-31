@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { Pool } from "pg";
 import type { SaleSources } from "../shared/bread-stock";
 import { emptyAllocation, type Allocation, type ClosingData } from "../shared/closing";
-import type { DashboardData } from "../shared/contracts";
+import type { DashboardData } from "../shared/dashboard";
 import type { ForecastDay } from "../shared/forecast";
 import { dayAfter, type OperationDay } from "../shared/operations";
 import type { ProductionDay } from "../shared/production";
@@ -181,9 +181,11 @@ async function storeTwoLots(api: Api) {
   return { yesterday: businessDate, bakedLot: id };
 }
 
+/** The lots that still hold bread, the oldest first. */
 async function lotBalances(pool: Pool, date: string) {
   const { rows } = await pool.query(
-    `SELECT id, origin_date::text AS baked, available_units AS units FROM bread_lots WHERE bakery_id = $1 AND business_date = $2 AND product_code = $3
+    `SELECT id, origin_date::text AS baked, available_units AS units FROM bread_lots
+     WHERE bakery_id = $1 AND business_date = $2 AND product_code = $3 AND available_units > 0
      ORDER BY origin_date, origin_at, id`, [planningBakery, date, bread]);
   return rows;
 }
@@ -217,6 +219,125 @@ test("bread unfit in the morning is waste at the cost of the oldest lots, once",
   assert.deepEqual(dailyWaste(await report(api, yesterday)), wasteBefore);
 }, true));
 
+type Count = { from: number; to: number; code?: string };
+
+const recount = (api: Api, path: string, { from, to, code = bread }: Count, status = 200) =>
+  expectStatus(api, `${path}/morning/${code}`, status, { expectedUnits: from, units: to }, "PUT");
+
+test("a corrected morning count leaves the stock and waste of a count that was right the first time", () => withBakery(async ({ api, pool }) => {
+  const { yesterday, bakedLot } = await storeTwoLots(api);
+  // 3 of the opening bread and 12 baked yesterday were stored.
+  const { businessDate, path } = await openDay(api, { [bread]: 10 });
+  async function counted() {
+    const item = (await api.get<ClosingData>("/closing")).items.find(({ product }) => product.code === bread);
+    return { waste: [item?.morningWasteUnits, item?.morningWasteCostIdr], stock: item?.remainingUnits, lots: await lotBalances(pool, businessDate) };
+  }
+  const opening = { id: "opening", baked: yesterday };
+  const baked = { id: bakedLot, baked: yesterday };
+  await recount(api, path, { from: 10, to: 13 });
+  assert.deepEqual(await counted(), { waste: [2, 2 * 1792], stock: 13, lots: [{ ...opening, units: 1 }, { ...baked, units: 12 }] });
+  await recount(api, path, { from: 13, to: 8 });
+  await recount(api, path, { from: 13, to: 8 });
+  assert.deepEqual(await counted(), { waste: [7, 3 * 1792 + 4 * 2000], stock: 8, lots: [{ ...baked, units: 8 }] });
+  await recount(api, path, { from: 8, to: 15 });
+  assert.deepEqual(await counted(), { waste: [0, 0], stock: 15, lots: [{ ...opening, units: 3 }, { ...baked, units: 12 }] });
+
+  await recount(api, path, { from: 15, to: 14 });
+  await closeDay(api, businessDate, { [bread]: { stored: 14 }, [cheese]: { stored: 8 } });
+  await recount(api, path, { from: 14, to: 15 }, 409);
+  assert.deepEqual(dailyWaste(await report(api, businessDate)).morning, { units: 1, costIdr: 1792 });
+}, true));
+
+test("sales follow a corrected morning count, and the way back leads to the same lots", () => withBakery(async ({ api, pool }) => {
+  const { businessDate, path } = await openDay(api);
+  const { id: bakedLot } = await bake(api, path, 1, null, 0);
+  const [first, second] = [sale(3), sale(5)];
+  for (const entry of [first, second]) await expectStatus(api, `${path}/sales`, 200, entry);
+  async function origins() {
+    const { sales } = await api.get<SaleSources>(`${path}/sale-sources/${bread}`);
+    const units = (sold: typeof first, lotId: string) => sales.find(({ id }) => id === sold.id)?.portions.find((portion) => portion.lotId === lotId)?.units ?? 0;
+    return [first, second].map((entry) => [units(entry, "opening"), units(entry, bakedLot)]);
+  }
+  const left = async () => (await lotBalances(pool, businessDate)).map(({ id, units }) => [id, units]);
+  assert.deepEqual(await origins(), [[3, 0], [1, 4]]);
+
+  await recount(api, path, { from: 4, to: 3 });
+  assert.deepEqual([await origins(), await left()], [[[3, 0], [0, 5]], [[bakedLot, 7]]]);
+  await recount(api, path, { from: 3, to: 0 });
+  assert.deepEqual([await origins(), await left()], [[[0, 3], [0, 5]], [[bakedLot, 4]]]);
+  await recount(api, path, { from: 0, to: 4 });
+  assert.deepEqual([await origins(), await left()], [[[3, 0], [1, 4]], [[bakedLot, 8]]], "as if 4 had been counted at once");
+
+  await expectStatus(api, `${path}/sale-sources/${bread}/${first.id}`, 200, { portions: [{ lotId: bakedLot, units: 3 }] }, "PUT");
+  await recount(api, path, { from: 4, to: 3 });
+  assert.deepEqual(await origins(), [[0, 3], [3, 2]], "staff know where the first one came from");
+  await recount(api, path, { from: 3, to: 4 });
+
+  await expectStatus(api, `${path}/sales`, 200, sale(7));
+  const refused = await recount(api, path, { from: 4, to: 2 }, 409);
+  assert.match((await refused.json()).message, /minimal 3/i);
+  assert.equal((await chocolate(api)).availableUnits, 1);
+  await closeDay(api, businessDate, { [bread]: { stored: 1 }, [cheese]: { stored: 8 } });
+}, true));
+
+test("more morning bread takes back a stock-out, less can reveal one, and buyers that staff noted stay", () => withBakery(async ({ api }) => {
+  const { path } = await openDay(api, { [bread]: 2 });
+  await expectStatus(api, `${path}/sales`, 200, sale(2));
+  async function after(from: number, to: number) {
+    await recount(api, path, { from, to });
+    const { availableUnits, stockout, unmetUnits } = await chocolate(api);
+    return [availableUnits, stockout, unmetUnits];
+  }
+  assert.deepEqual([await after(2, 4), await after(4, 3), await after(3, 2)], [[2, false, null], [1, false, null], [0, true, null]]);
+  await expectStatus(api, `${path}/stockout`, 200, { productCode: bread, unmetUnits: 2 });
+  assert.deepEqual([await after(2, 3), await after(3, 4), await after(4, 2)], [[1, true, 2], [2, true, 2], [0, true, 2]]);
+  await recount(api, path, { from: 8, to: 0, code: cheese });
+  assert.equal((await api.get<OperationDay>("/operation-days/current")).products.find(({ code }) => code === cheese)?.stockout, false);
+}, true));
+
+test("a corrected count of stock typed in with a new product keeps the cost it was typed with", () => withBakery(async ({ api }) => {
+  const recipe = [{ materialCode: "ADONAN", gramsPerTray: 100 }];
+  await expectStatus(api, "/catalog", 201, { code: "PIA", name: "Pia", kind: "Manis", variety: "", unitsPerTray: 10, openingUnits: 10, openingCostIdr: 900, recipe });
+  const { path } = await openDay(api, { PIA: 0 });
+  await expectStatus(api, `${path}/forecast`, 200, { productCode: "PIA", units: 20 });
+  await expectStatus(api, `${path}/production-draft`, 200, { selections: [{ productCode: "PIA", trays: 1, previousTrays: null, usedTrays: 0 }], acknowledgeShortage: false });
+  await expectStatus(api, `${path}/production-stage`, 200, { id: randomUUID(), productCode: "PIA", trays: 1, units: 10, usage: { ADONAN: 100 } });
+  await recount(api, path, { from: 0, to: 10, code: "PIA" });
+  const { lots } = await api.get<SaleSources>(`${path}/sale-sources/PIA`);
+  assert.deepEqual(lots.map(({ source, availableUnits, unitCostIdr }) => [source, availableUnits, unitCostIdr]), [["opening", 10, 900], ["production", 10, 250]]);
+}, true));
+
+test("a morning count is only corrected with a possible number, on what the page still shows", () => withBakery(async ({ api, pool }) => {
+  const { businessDate } = await api.get<OperationDay>("/operation-days/current");
+  await recount(api, `/operation-days/${businessDate}`, { from: 0, to: 3 }, 409);
+  const { path } = await openDay(api);
+  await recount(api, path, { from: 4, to: 5 }, 400);
+  await recount(api, path, { from: 3, to: 2 }, 409);
+  await recount(api, path, { from: 4, to: 2, code: "TIDAK-ADA" }, 404);
+  await recount(api, `/operation-days/${dayAfter(businessDate)}`, { from: 4, to: 2 }, 404);
+  for (const units of [-1, 1.5, "2", null]) await expectStatus(api, `${path}/morning/${bread}`, 400, { expectedUnits: 4, units }, "PUT");
+  await expectStatus(api, `${path}/morning/${bread}`, 400, { units: 2 }, "PUT");
+  assert.deepEqual(await lotBalances(pool, businessDate), [{ id: "opening", baked: businessDate, units: 4 }]);
+
+  // A day that was imported before lots existed has no origins to count again.
+  await pool.query("DELETE FROM bread_lots");
+  await recount(api, path, { from: 4, to: 2 }, 409);
+  assert.equal((await chocolate(api)).morningUnits, 4);
+}, true));
+
+test("a correction never mixes with a sale or another correction that arrives at the same time", () => withBakery(async ({ api, pool }) => {
+  const { businessDate, path } = await openDay(api);
+  const send = (body: object, target: string, method?: string) => api.request(`${path}/${target}`, body, method);
+  const answers = await Promise.all([send({ expectedUnits: 4, units: 1 }, `morning/${bread}`, "PUT"), send(sale(3), "sales")]);
+  assert.deepEqual(answers.map(({ status }) => status).sort(), [200, 409]);
+  const { availableUnits } = await chocolate(api);
+  assert.equal(availableUnits, 1);
+  assert.deepEqual((await lotBalances(pool, businessDate)).map(({ units }) => units), [1]);
+
+  const twice = await Promise.all([6, 5].map((units) => send({ expectedUnits: 8, units }, `morning/${cheese}`, "PUT")));
+  assert.deepEqual(twice.map(({ status }) => status).sort(), [200, 409]);
+}, true));
+
 test("morning waste keeps an unknown cost apart from no waste", () => withBakery(async ({ api, pool }) => {
   const { yesterday } = await storeTwoLots(api);
   await pool.query("UPDATE bread_lots SET unit_cost_idr = NULL WHERE business_date = $1 AND source = 'opening'", [yesterday]);
@@ -228,6 +349,32 @@ test("morning waste keeps an unknown cost apart from no waste", () => withBakery
   assert.equal(saved.day.wasteCostIdr, 0);
   assert.deepEqual(dailyWaste(saved).morning, { units: 1, costIdr: null });
   assert.equal(dailyWaste(saved).costIdr, null);
+}, true));
+
+test("trays that failed completely cost their material, although no bread was thrown away", () => withBakery(async ({ api }) => {
+  const { businessDate, path } = await openDay(api);
+  await expectStatus(api, `${path}/production-draft`, 200, {
+    selections: [{ productCode: bread, trays: 2, previousTrays: null, usedTrays: 0 }], acknowledgeShortage: false,
+  });
+  const stage = { productCode: bread, trays: 1, usage: { ADONAN: 600, COKELAT: 120 } };
+  await expectStatus(api, `${path}/production-stage`, 200, { ...stage, id: randomUUID(), units: 0 });
+  await expectStatus(api, `${path}/production-stage`, 200, { ...stage, id: randomUUID(), units: 6 });
+  const saved = await report(api, businessDate);
+  assert.deepEqual([saved.failedBatchCostIdr, dailyWaste(saved).costIdr, dailyWaste(saved).units], [24_000, 24_000, 0], "the second tray is paid by its six breads");
+}, true));
+
+test("closing names a bread that sold out without a word about the missing demand, and the dashboard shows the closed day", () => withBakery(async ({ api }) => {
+  const { businessDate, path } = await openDay(api);
+  const unknown = async () => (await api.get<ClosingData>("/closing")).items.filter(({ demandUnknown }) => demandUnknown).map(({ product }) => product.code);
+  assert.deepEqual(await unknown(), []);
+  await expectStatus(api, `${path}/sales`, 200, sale(4));
+  assert.deepEqual(await unknown(), [bread]);
+  await expectStatus(api, `${path}/stockout`, 200, { productCode: bread, unmetUnits: 1 });
+  assert.deepEqual(await unknown(), []);
+  assert.equal((await api.get<DashboardData>("/dashboard")).lastDay, null);
+  await closeDay(api, businessDate, { [bread]: {}, [cheese]: { stored: 7, discarded: 1 } });
+  assert.deepEqual((await api.get<DashboardData>("/dashboard")).lastDay,
+    { businessDate, soldUnits: 4, demandUnits: 5, incomplete: false, surplusUnits: 8, wasteUnits: 1 });
 }, true));
 
 test("a lower count of stock typed in with a new product corrects it instead of adding waste", () => withBakery(async ({ api }) => {

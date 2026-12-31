@@ -33,7 +33,7 @@ export function SignInPage({ onSignedIn }: { onSignedIn: () => void }) {
         <p>Belum punya akun? <Link to="/daftar">Daftarkan bakery</Link></p>
         <p>Tidak ingat kata sandi? <Link to="/lupa-kata-sandi">Buat kata sandi baru</Link></p>
       </>}>
-      <form className="operation-editor" onSubmit={async (event) => {
+      <form className="form-stack" onSubmit={async (event) => {
         event.preventDefault();
         const answer = await send<SignInAnswer>("/api/session/login", Object.fromEntries(new FormData(event.currentTarget)));
         if (!answer) return;

@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type SubmitEvent } from "react";
+import { useId, useState, type SubmitEvent } from "react";
 import { Link } from "react-router-dom";
 import { draftTrays, type TraySelection } from "../../../../shared/planning";
 import type { ProductionDay } from "../../../../shared/production";
@@ -34,15 +34,19 @@ function PlanProducts({ day, selection, activeCode, choose }: {
 function PlanStatus({ summary, trayCapacity }: {
   summary: ReturnType<typeof assessPlan>["summary"]; trayCapacity: number | null;
 }) {
+  const { fulfilled, expectedDemand, pendingTrays, usedTrays, capacityExceeded, hasShortage } = summary;
+  const served = `${formatNumber(fulfilled)} dari ${formatNumber(expectedDemand)} roti`;
+  // Bread that cannot be baked serves nobody, so an impossible plan does not call its demand met.
+  const obstacle = capacityExceeded ? "Loyangnya melebihi kapasitas oven" : hasShortage && "Rencana ini belum bisa dibuat semua";
   return (
-    <div className={`notice${summary.capacityExceeded ? " notice--error" : ""}`} role="status">
-      <h2>Terpenuhi {formatNumber(summary.fulfilled)} dari {formatNumber(summary.expectedDemand)} roti</h2>
-      <p>
-        {formatNumber(summary.pendingTrays)} loyang akan dibuat · {formatNumber(summary.usedTrays)} telah dipakai
-        {trayCapacity === null ? "" : ` · Kapasitas harian ${formatNumber(trayCapacity)} loyang`}
-        {summary.capacityExceeded ? " · Jumlah melampaui kapasitas" : ""}
-      </p>
-      {trayCapacity !== null && <ProgressBar label="Pemakaian kapasitas oven" value={summary.usedTrays + summary.pendingTrays} max={trayCapacity} />}
+    <div className={`notice${capacityExceeded ? " notice--error" : ""}`} role="status">
+      <h2>{obstacle || `Terpenuhi ${served}`}</h2>
+      {obstacle && <p>Jika semuanya bisa dibuat, permintaan terpenuhi {served}.</p>}
+      <p>{formatNumber(pendingTrays)} loyang akan dibuat · {formatNumber(usedTrays)} telah dipakai</p>
+      {trayCapacity !== null && <>
+        <p>Oven terpakai {formatNumber(usedTrays + pendingTrays)} dari {formatNumber(trayCapacity)} loyang</p>
+        <ProgressBar label="Pemakaian kapasitas oven" value={usedTrays + pendingTrays} max={trayCapacity} />
+      </>}
     </div>
   );
 }
@@ -67,7 +71,7 @@ function ShortageAcknowledgement({ checked, disabled, change }: {
 
 function PlanActions({ sending, disabled, onInventoryVisit }: { sending: boolean; disabled: boolean; onInventoryVisit: () => void }) {
   return (
-    <div className="closing-footer operation-footer">
+    <div className="page-actions operation-footer">
       <Link className="button button--outline" to="/persediaan" onClick={onInventoryVisit}>Perbarui stok bahan</Link>
       <Link className="button button--outline" to="/produksi">Buka konfirmasi produksi</Link>
       <SubmitButton sending={sending} disabled={disabled}>Simpan draf</SubmitButton>
@@ -79,7 +83,7 @@ function PlanActions({ sending, disabled, onInventoryVisit }: { sending: boolean
 export type PendingPlan = { pending: PlanChoices | null; onInventoryVisit: (plan: PlanChoices) => void; clearPending: () => void };
 
 /** Stays busy until the reloaded day arrives, because choices made between a save and that reload would belong to neither plan. */
-function usePlanSave(day: ProductionDay, onSaved: () => void) {
+function usePlanSave(day: ProductionDay, refresh: () => void, onSaved: () => void) {
   const { save, sending } = useOperationWrite(day.businessDate);
   const [savedDay, setSavedDay] = useState<ProductionDay | null>(null);
   const showToast = useToast();
@@ -91,14 +95,16 @@ function usePlanSave(day: ProductionDay, onSaved: () => void) {
     if (changes.length && !await confirm({
       title: "Simpan rencana ini?", description: changes.join(" "), confirmLabel: "Simpan draf",
     })) return;
-    if (!await save("production-draft", payload)) return;
+    // A refusal means that the day changed elsewhere. The new day keeps every choice that is still possible.
+    if (!await save("production-draft", payload)) return refresh();
     setSavedDay(day);
     if (summary.hasShortage) showToast("warning", "Draf tersimpan. Periksa stok dan resep sebelum produksi.");
     else showToast("success", "Draf produksi tersimpan.");
     onSaved();
+    refresh();
   }
 
-  return { savePlan, sending, busy };
+  return { savePlan, busy };
 }
 
 export function PlanEditor({ day, productCode, pending, onInventoryVisit, clearPending, refresh }: PendingPlan & {
@@ -107,21 +113,13 @@ export function PlanEditor({ day, productCode, pending, onInventoryVisit, clearP
   const [draft, setDraft] = useState(() => startPlan(day, productCode, pending));
   const { activeCode, acknowledgedWarning } = draft;
   const selection = currentSelection(day, draft);
-  const form = useRef<HTMLFormElement>(null);
-  const { savePlan, sending, busy } = usePlanSave(day, () => { clearPending(); refresh(); });
+  const { savePlan, busy } = usePlanSave(day, refresh, clearPending);
   const product = day.products.find(({ code }) => code === activeCode) ?? day.products[0];
   const plan = assessPlan(day, selection, acknowledgedWarning);
   const { summary, warning } = plan;
 
-  /** An emptied number has no meaning yet, so it is filled in before another product hides it. */
-  function openProduct(code: string) {
-    const field = form.current?.elements.namedItem("own-trays");
-    const emptied = field instanceof HTMLInputElement && field.value === "";
-    if (!emptied || field.reportValidity()) setDraft({ ...draft, activeCode: code });
-  }
-
   function update(trays: TraySelection) {
-    setDraft({ ...draft, selection: trays, basis: planBasis(day), acknowledgedWarning: null });
+    setDraft({ ...draft, selection: trays, basis: planBasis(day), acknowledgedWarning: null, emptied: false });
   }
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -130,12 +128,12 @@ export function PlanEditor({ day, productCode, pending, onInventoryVisit, clearP
   }
 
   return (
-    <form className="operation-flow" ref={form} onSubmit={submit} aria-busy={busy}>
+    <form className="operation-flow" onSubmit={submit} aria-busy={busy}>
       <div className="two-column-layout">
-        <PlanProducts day={day} selection={selection} activeCode={product.code} choose={openProduct} />
-        <BatchChoices key={product.code} product={product} trays={selection[product.code] ?? draftTrays(product)}
-          choice={draft.selection} busy={busy}
-          choose={(trays) => update({ ...selection, [product.code]: trays })} />
+        <PlanProducts day={day} selection={selection} activeCode={product.code}
+          choose={(code) => setDraft({ ...draft, activeCode: code, emptied: false })} />
+        <BatchChoices key={product.code} product={product} trays={selection[product.code] ?? draftTrays(product)} emptied={draft.emptied} busy={busy}
+          choose={(trays) => update({ ...selection, [product.code]: trays })} clear={() => setDraft({ ...draft, emptied: true })} />
       </div>
       <PlanStatus summary={summary} trayCapacity={day.trayCapacity} />
       <div className="two-column-layout">
@@ -144,7 +142,7 @@ export function PlanEditor({ day, productCode, pending, onInventoryVisit, clearP
       </div>
       {warning && <ShortageAcknowledgement checked={plan.payload.acknowledgeShortage} disabled={busy}
         change={(acknowledged) => setDraft({ ...draft, acknowledgedWarning: acknowledged ? warning : null })} />}
-      <PlanActions sending={sending} disabled={busy || !plan.canSave}
+      <PlanActions sending={busy} disabled={!plan.canSave}
         onInventoryVisit={() => onInventoryVisit({ ...draft, activeCode: product.code, selection, basis: planBasis(day) })} />
     </form>
   );

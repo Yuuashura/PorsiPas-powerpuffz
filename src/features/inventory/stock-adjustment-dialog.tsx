@@ -97,7 +97,7 @@ export function StockAdjustmentDialog({ material, planning, onSaved, reload, onC
   return (
     <FormDialog title={`Ubah stok ${name}`} onClose={onClose}
       intro={`Stok sekarang ${formatNumber(stockGrams)} g${planning && costPerKgIdr != null ? `, harga sekarang ${formatMoney(costPerKgIdr)} per kg` : ""}.`}>
-      <form className="operation-editor" onSubmit={submitAdjustment} aria-busy={sending}>
+      <form className="form-stack" onSubmit={submitAdjustment} aria-busy={sending}>
         <KindChoice kind={draft.kind} choose={chooseAdjustment} disabled={sending} />
         <AdjustmentFields key={draft.kind} draft={draft} change={setDraft} material={material} assessed={assessed} sending={sending} />
         {failed && (

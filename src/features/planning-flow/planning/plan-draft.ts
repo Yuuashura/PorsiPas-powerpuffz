@@ -8,7 +8,8 @@ import { formatNumber } from "../../../lib/format";
 export type PlanChoices = {
   businessDate: string; activeCode: string; selection: TraySelection; basis: Record<string, string>;
 };
-type PlanDraft = PlanChoices & { acknowledgedWarning: string | null };
+/** `emptied` means that the number field of the open product was cleared and waits for another number. */
+type PlanDraft = PlanChoices & { acknowledgedWarning: string | null; emptied: boolean };
 
 function savedState({ plan }: ProductionProduct) {
   return plan ? `${plan.plannedTrays}/${plan.usedTrays}` : "";
@@ -18,10 +19,11 @@ export function planBasis(day: ProductionDay) {
   return Object.fromEntries(day.products.map(product => [product.code, savedState(product)]));
 }
 
+/** Meeting the demand comes first, as it does in the alternative. Whoever wants less surplus picks the smaller batch. */
 function initialTrays(product: ProductionProduct) {
   if (product.plan) return draftTrays(product);
-  const smallerBatch = batchChoices(product)[0]?.trays ?? 0;
-  return Math.min(maxDraftTrays(product), smallerBatch);
+  const largerBatch = batchChoices(product).at(-1)?.trays ?? 0;
+  return Math.min(maxDraftTrays(product), largerBatch);
 }
 
 /**
@@ -41,7 +43,7 @@ export function startPlan(day: ProductionDay, productCode: string | null, pendin
   const active = day.products.find(product => product.code === requested) ?? day.products[0];
   return {
     businessDate: day.businessDate, activeCode: active?.code ?? "",
-    selection: currentSelection(day, pending), basis: planBasis(day), acknowledgedWarning: null,
+    selection: currentSelection(day, pending), basis: planBasis(day), acknowledgedWarning: null, emptied: false,
   };
 }
 

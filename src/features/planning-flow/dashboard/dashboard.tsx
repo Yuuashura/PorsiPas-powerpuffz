@@ -1,27 +1,52 @@
 import { Link } from "react-router-dom";
-import type { DashboardData } from "../../../../shared/contracts";
+import type { DashboardData } from "../../../../shared/dashboard";
 import { DashboardHeading } from "../../../components/dashboard-heading";
 import { ProductCard } from "../../../components/product-card";
 import { formatDate, formatNumber } from "../../../lib/format";
 import { DailyFlowGuide } from "../daily-flow-guide";
 import { bakerySetupSteps, nextDailyAction } from "../next-action";
+import { describeServed } from "../reports/served";
 
 function SetupGuide({ setup }: { setup: DashboardData["setup"] }) {
   const steps = bakerySetupSteps(setup);
   if (steps.every(({ done }) => done)) return null;
-  return <section className="panel operation-editor">
+  return <section className="panel form-stack">
     <h2>Siapkan bakery</h2>
     <ol className="setup-steps">{steps.map(({ label, path, done }) =>
       <li key={path}><Link to={path}>{label}</Link><span>{done ? "Selesai" : "Perlu diisi"}</span></li>)}</ol>
   </section>;
 }
 
-function PlannedBreads({ products }: { products: DashboardData["products"] }) {
+const reportPath = (businessDate: string) => `/laporan?tanggal=${businessDate}`;
+
+/** What a closed day achieved: buyers who were served and bread that was left. */
+function DayResult({ day }: { day: NonNullable<DashboardData["lastDay"]> }) {
+  return (
+    <dl className="production-summary">
+      <div><dt>Permintaan terpenuhi</dt><dd>{describeServed(day)}</dd></div>
+      <div><dt>Sisa roti</dt><dd>{formatNumber(day.surplusUnits)} roti</dd></div>
+      <div><dt>Dibuang</dt><dd>{formatNumber(day.wasteUnits)} roti</dd></div>
+    </dl>
+  );
+}
+
+function LastDay({ day }: { day: NonNullable<DashboardData["lastDay"]> }) {
+  return (
+    <div className="notice last-day">
+      <h2>Hari terakhir, {formatDate(day.businessDate)}</h2>
+      <p>Permintaan terpenuhi: {describeServed(day)} · Sisa {formatNumber(day.surplusUnits)} roti · Dibuang {formatNumber(day.wasteUnits)} roti</p>
+      <Link to={reportPath(day.businessDate)}>Lihat laporannya</Link>
+    </div>
+  );
+}
+
+function PlannedBreads({ products, closedDate }: { products: DashboardData["products"]; closedDate: string | null }) {
   return (
     <section className="daily-production" aria-labelledby="bread-plan-title">
       <div className="daily-production-heading">
-        <h2 id="bread-plan-title">Roti yang akan dibuat</h2>
-        <Link className="button button--outline" to="/rencana-produksi">Buka rencana produksi</Link>
+        <h2 id="bread-plan-title">{closedDate ? "Roti yang direncanakan hari ini" : "Roti yang akan dibuat"}</h2>
+        {closedDate ? <Link className="button button--outline" to={reportPath(closedDate)}>Lihat laporan</Link>
+          : <Link className="button button--outline" to="/rencana-produksi">Buka rencana produksi</Link>}
       </div>
       {products.length ? (
         <div className="product-grid">
@@ -67,24 +92,26 @@ function StockNotes({ data }: { data: DashboardData }) {
 
 export function Dashboard({ data }: { data: DashboardData }) {
   const scheduled = data.products.filter((product) => product.plannedTrays > 0);
-  const totalRoti = scheduled.reduce((sum, product) => sum + product.plannedUnits, 0);
-  const totalLoyang = scheduled.reduce((sum, product) => sum + product.plannedTrays, 0);
+  const plannedUnits = scheduled.reduce((sum, product) => sum + product.plannedUnits, 0);
+  const plannedTrays = scheduled.reduce((sum, product) => sum + product.plannedTrays, 0);
+  const { closed, lastDay } = data;
   const next = nextDailyAction(data);
 
   return (
     <>
       <DashboardHeading title="Dasbor hari ini" nextAction={next} products={scheduled}
         description={`${data.businessDate ? formatDate(data.businessDate) : "Belum ada hari operasional"} · ${scheduled.length} produk masuk rencana`} />
-      {!data.closed && <SetupGuide setup={data.setup} />}
-      <DailyFlowGuide nextPath={next.path} closed={data.closed} />
+      {!closed && <SetupGuide setup={data.setup} />}
+      <DailyFlowGuide nextPath={next.path} closed={closed} />
 
-      <dl className="production-summary">
-        <div><dt>Rencana produksi</dt><dd>{formatNumber(totalRoti)} roti</dd></div>
-        <div><dt>Kebutuhan oven</dt><dd>{formatNumber(totalLoyang)} loyang</dd></div>
+      {closed && lastDay ? <DayResult day={lastDay} /> : <dl className="production-summary">
+        <div><dt>Rencana produksi</dt><dd>{formatNumber(plannedUnits)} roti</dd></div>
+        <div><dt>Kebutuhan oven</dt><dd>{formatNumber(plannedTrays)} loyang</dd></div>
         <div><dt>Stok pagi layak jual</dt><dd>{formatNumber(data.morningUnits)} roti</dd></div>
-      </dl>
+      </dl>}
+      {!closed && lastDay && <LastDay day={lastDay} />}
 
-      <PlannedBreads products={scheduled} />
+      <PlannedBreads products={scheduled} closedDate={closed ? data.businessDate : null} />
       <StockNotes data={data} />
     </>
   );

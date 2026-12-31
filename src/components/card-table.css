@@ -6,6 +6,14 @@
   display: none;
 }
 
+/* The button of a row stays smaller than the main button of the page. */
+.card-table .button {
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 0.9rem;
+}
+
 /* On a phone every row becomes a card, so the name gets the full width and each number keeps its label. */
 @container page (width < 445px) {
   .card-table,

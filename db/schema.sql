@@ -137,9 +137,9 @@ CREATE TABLE IF NOT EXISTS production_plan (
   bakery_id text,
   business_date date NOT NULL,
   product_code text NOT NULL,
-  -- Only the first version filled this in. A plan now follows the forecast of its day.
+  -- Only earlier versions filled these two in. A plan now follows the forecast and the stock of its day.
   forecast_units integer CHECK (forecast_units >= 0),
-  morning_units integer NOT NULL CHECK (morning_units >= 0),
+  morning_units integer CHECK (morning_units >= 0),
   planned_trays integer NOT NULL CHECK (planned_trays >= 0),
   PRIMARY KEY (bakery_id, business_date, product_code),
   FOREIGN KEY (bakery_id, business_date) REFERENCES production_days,
@@ -196,11 +196,14 @@ CREATE TABLE IF NOT EXISTS sale_entries (
 
 -- A cancelled sale stays on record, so a late repeat of the same request cannot sell the bread again.
 ALTER TABLE sale_entries ADD COLUMN IF NOT EXISTS cancelled_at timestamptz;
+-- Staff named the origin of this bread by hand. The others follow FIFO, also after the morning count was corrected.
+ALTER TABLE sale_entries ADD COLUMN IF NOT EXISTS origin_chosen boolean NOT NULL DEFAULT false;
 
 ALTER TABLE production_plan
   ADD COLUMN IF NOT EXISTS closed_at timestamptz,
   ADD COLUMN IF NOT EXISTS units_per_tray integer CHECK (units_per_tray > 0),
-  ALTER COLUMN forecast_units DROP NOT NULL;
+  ALTER COLUMN forecast_units DROP NOT NULL,
+  ALTER COLUMN morning_units DROP NOT NULL;
 
 -- Preserve batch size before catalog edits can change the product's current yield.
 UPDATE production_plan r SET units_per_tray = p.units_per_tray

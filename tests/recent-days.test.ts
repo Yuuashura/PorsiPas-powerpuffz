@@ -3,18 +3,24 @@ import { test } from "node:test";
 import { emptyAllocation, type ClosingData } from "../shared/closing";
 import { dayAfter, type OperationDay } from "../shared/operations";
 import { compareOutcomes, fulfilment, type DayOutcome, type ReportData } from "../shared/reports";
+import { describeServed } from "../src/features/planning-flow/reports/served";
 import { bread, expectStatus, planningBakery, withBakery } from "./harness";
 
 function outcome(soldUnits: number, unmetUnits: number, surplusUnits: number, incomplete = false): DayOutcome {
   return { businessDate: "2026-12-30", soldUnits, demandUnits: soldUnits + unmetUnits, incomplete, surplusUnits, wasteUnits: 0 };
 }
 
+test("100% only stands where every known buyer was served", () => {
+  const cases = [outcome(216, 1, 0), outcome(217, 0, 0), outcome(231, 22, 0), outcome(231, 22, 0, true), outcome(29, 0, 0, true), outcome(0, 0, 5)];
+  assert.deepEqual(cases.map(describeServed), ["99,5%", "100%", "91,3%", "Paling tinggi 91,3%", "Belum diketahui", "Tidak ada pembeli"]);
+});
+
 test("less surplus only counts as progress when the demand is met at least as well", () => {
   const previous = outcome(95, 5, 20);
-  assert.deepEqual(compareOutcomes(outcome(96, 4, 12), previous), { surplusChange: -8, verdict: "better" });
-  assert.deepEqual(compareOutcomes(outcome(90, 10, 2), previous), { surplusChange: -18, verdict: "less-served" });
-  assert.deepEqual(compareOutcomes(outcome(95, 5, 20), previous), { surplusChange: 0, verdict: "same-or-more" });
-  assert.equal(compareOutcomes(outcome(95, 0, 2, true), previous).verdict, "unknown", "a shortage of unknown size proves nothing");
+  assert.deepEqual(compareOutcomes(outcome(96, 4, 12), previous), { surplusChange: -8, service: "more", better: true });
+  assert.deepEqual(compareOutcomes(outcome(90, 10, 2), previous), { surplusChange: -18, service: "less", better: false });
+  assert.deepEqual(compareOutcomes(outcome(95, 5, 20), previous), { surplusChange: 0, service: "same", better: false });
+  assert.equal(compareOutcomes(outcome(95, 0, 2, true), previous).service, "unknown", "a shortage of unknown size proves nothing");
   assert.equal(fulfilment(outcome(0, 0, 5)), null, "a day without demand has no share to compare");
 });
 

@@ -38,6 +38,14 @@
   text-underline-offset: 3px;
 }
 
+.page-heading__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 9px;
+}
+
 .page-heading > .button {
   flex: none;
   margin-top: 9px;
@@ -119,7 +127,7 @@
   text-underline-offset: 3px;
 }
 
-.closing-footer {
+.page-actions {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -139,7 +147,7 @@
 }
 
 /* Far from the save button, so nobody deletes a product while saving it. */
-.closing-footer > .delete-product {
+.page-actions > .delete-product {
   margin-inline-end: auto;
   color: var(--red);
 }
@@ -189,34 +197,34 @@
   background: var(--amber-bg);
 }
 
-.operation-editor {
+.form-stack {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
-.operation-editor label {
+.form-stack label {
   margin-top: 6px;
   font-size: 15px;
   font-weight: 650;
 }
 
-.operation-editor > .muted {
+.form-stack > .muted {
   margin: 0;
   font-size: 14px;
 }
 
-.operation-editor .button {
+.form-stack .button {
   margin-top: 5px;
 }
 
-.stage-counts {
+.field-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
-.stage-counts label {
+.field-grid label {
   min-width: 0;
 }
 
@@ -225,13 +233,13 @@
   font-size: 14px;
 }
 
-.material-setup summary {
+.fold summary {
   cursor: pointer;
   color: var(--blue-dark);
   font-weight: 650;
 }
 
-.material-setup > form {
+.fold > form {
   margin-top: 9px;
 }
 
@@ -325,6 +333,11 @@
   }
 }
 
+/* The bar of a phone stays on top, so a form that is scrolled to starts below it. */
+.two-column-layout > .panel {
+  scroll-margin-top: 84px;
+}
+
 .two-column-layout .panel > p {
   margin: 10px 0 0;
   font-size: 14px;
@@ -346,7 +359,8 @@
     font-size: 14px;
   }
 
-  .page-heading > .button {
+  .page-heading > .button,
+  .page-heading__actions {
     margin-top: 0;
   }
 
@@ -354,7 +368,7 @@
     margin-top: 0;
   }
 
-  .closing-footer {
+  .page-actions {
     margin-top: 0;
   }
 
@@ -368,11 +382,11 @@
 }
 
 @media (width <= 500px) {
-  .closing-footer > .button {
+  .page-actions > .button {
     flex: 1 0 100%;
   }
 
-  .closing-footer > .delete-product {
+  .page-actions > .delete-product {
     order: 1;
   }
 

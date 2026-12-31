@@ -10,7 +10,7 @@ import { OutdatedNotice, PageState } from "../../../components/page-state";
 import { PageHeading } from "../../../components/page-heading";
 import { QuantityField } from "../../../components/quantity-field";
 import { useApiData } from "../../../lib/api";
-import { useMaterialStockRefresh } from "../../../lib/material-stock-change";
+import { useStockRefresh } from "../../../lib/stock-refresh";
 import { ProductNotFound } from "../../catalog/product-catalog";
 import { ProductEditor } from "../../catalog/product-editor";
 import { assessRecipe, initialRecipe, planningProductInput } from "./product-draft";
@@ -18,7 +18,7 @@ import { RecipeCost, RecipeFields } from "./recipe-fields";
 
 function ProcessedStockFields({ product }: { product?: CatalogProduct }) {
   return (
-    <section className="panel operation-editor">
+    <section className="panel form-stack">
       <h2>Stok olahan</h2>
       <SelectField label="Satuan stok olahan" name="stockUnit" required defaultValue={product?.stockUnit ?? ""}>
         <option value="" disabled>Pilih satuan</option>
@@ -36,7 +36,7 @@ function OpeningStockFields({ stock, change, costPerBreadIdr }: {
   stock: OpeningStock; change: (stock: OpeningStock) => void; costPerBreadIdr: number | null;
 }) {
   return (
-    <section className="panel operation-editor">
+    <section className="panel form-stack">
       <h2>Stok awal</h2>
       <QuantityField label="Jumlah roti yang sudah ada" name="openingUnits" max={MAX_RECORDED_UNIT_COUNT}
         value={stock.units} onChange={(event) => change({ ...stock, units: event.target.value })} />
@@ -52,15 +52,17 @@ function ProductForm({ product, materials }: { product?: CatalogProduct; materia
   const [kind, setKind] = useState<Product["kind"]>(product?.kind ?? "Manis");
   const [draft, setDraft] = useState(() => initialRecipe(product));
   const [openingStock, setOpeningStock] = useState<OpeningStock>({ units: "0", costIdr: null });
+  // The page reads the product again whenever someone returns to it, but this form still holds the one it was opened with.
+  const [version] = useState(product?.version);
   const baked = kind !== "Olahan";
   const { costPerTrayIdr, costPerBreadIdr, missingIngredient } = assessRecipe(draft, materials);
   return (
     <ProductEditor planning product={product} kind={kind} setKind={setKind}
       description={baked ? "Identitas produk dan resep akan mengikuti isian terbaru." : "Detail produk olahan akan mengikuti isian terbaru."}
-      configure={(identity, fields) => planningProductInput(identity, draft, fields, !product)}>
+      configure={(identity, fields) => ({ ...planningProductInput(identity, draft, fields, !product), version })}>
       <div className="operation-flow">
         {baked ? (
-          <section className="panel operation-editor">
+          <section className="panel form-stack">
             <h2>Resep per loyang</h2>
             <QuantityField label="Jumlah roti yang dihasilkan per loyang" min={1} max={MAX_UNITS_PER_TRAY}
               value={draft.trayYield} onChange={(event) => setDraft({ ...draft, trayYield: event.target.value })} />
@@ -77,7 +79,7 @@ function ProductForm({ product, materials }: { product?: CatalogProduct; materia
 
 function ProductDetails({ code }: { code?: string }) {
   const { data: catalog, error, reload } = useApiData<PlanningCatalogData>("/api/catalog");
-  useMaterialStockRefresh(reload);
+  useStockRefresh(reload);
   if (!catalog) return <PageState error={error} retry={reload} />;
   const product = catalog.products.find((item) => item.code === code);
   if (code && !product) return <ProductNotFound />;

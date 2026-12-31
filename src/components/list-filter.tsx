@@ -22,7 +22,7 @@ export function ListFilter<Kind extends string>({ label, filter: { options, show
 }) {
   const choices: { kind?: Kind; label: string }[] = [{ label: "Semua" }, ...options];
   return (
-    <div className="catalog-filters" role="group" aria-label={label}>
+    <div className="button-row" role="group" aria-label={label}>
       {choices.map(({ kind, label: name }) => (
         <button className="button button--outline" type="button" key={name} aria-pressed={kind === shown} onClick={() => show(kind)}>{name}</button>
       ))}

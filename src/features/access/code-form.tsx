@@ -22,7 +22,7 @@ export function CodeForm({ url, resend, request, submitLabel, submitWhenFull, fi
   useLockOnRefusal(refusal, (next) => onRequestChange({ ...request, lock: next }));
 
   return (
-    <form className="operation-editor" onSubmit={async (event) => {
+    <form className="form-stack" onSubmit={async (event) => {
       event.preventDefault();
       const answer = Object.fromEntries(new FormData(event.currentTarget));
       if (await send(url, { ...answer, token })) setConfirmed(true);

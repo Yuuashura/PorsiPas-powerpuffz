@@ -36,7 +36,7 @@ function StartPart({ intro, firstDay, everyDay }: GuideContent["start"]) {
       <GuideSteps steps={everyDay} />
       <h3>Cara memakai panduan ini</h3>
       <p>Setiap halaman punya bagiannya sendiri: langkah, arti setiap isian, tombol, dan angka yang tampil. Ketik kata yang ingin
-        kamu ketahui di Cari di panduan. Tombol Panduan di bagian atas layar membuka penjelasan halaman yang sedang kamu lihat.</p>
+        kamu ketahui di Cari di panduan. Tombol Panduan di bagian atas layar, atau di Menu pada HP, membuka penjelasan halaman yang sedang kamu lihat.</p>
     </>
   );
 }

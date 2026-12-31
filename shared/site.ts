@@ -1,3 +1,5 @@
+import { todayIn } from "./operations";
+
 /** What the admin of PorsiPas decides about the public website. A contact that is left empty is not shown. */
 export type SiteSettings = { whatsapp: string; email: string; hours: string; notice: string; registrationOpen: boolean };
 
@@ -21,7 +23,7 @@ export function announcementDaysProblem(firstDay: string, lastDay: string, today
 }
 
 /** Indonesia starts its day in the east, so an announcement that has ended in the west has ended everywhere. */
-export const todayInWesternIndonesia = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
+export const todayInWesternIndonesia = () => todayIn("Asia/Jakarta");
 
 export function announcementStatus({ firstDay, lastDay }: Announcement, today: string) {
   if (today < firstDay) return "Terjadwal";

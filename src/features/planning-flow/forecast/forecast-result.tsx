@@ -32,7 +32,7 @@ function ManualForecast({ day, product, onSaved }: { day: ForecastDay; product: 
   }
 
   return (
-    <form className="operation-editor" onSubmit={submit} aria-busy={sending}>
+    <form className="form-stack" onSubmit={submit} aria-busy={sending}>
       <div className="notice forecast-notice">
         <h3>Data {product.history.length} dari {FORECAST_HISTORY_DAYS} hari</h3>
         <p>Perkiraan otomatis tersedia setelah riwayat operasional produk cukup.</p>

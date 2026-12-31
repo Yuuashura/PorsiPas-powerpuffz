@@ -1,23 +1,24 @@
-import { useLayoutEffect, useState, type ReactNode } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import { formatDate } from "../lib/format";
-import { guideAnchor } from "../lib/guide-anchor";
 import { ActionConfirmationProvider } from "./action-confirmation";
 import { ToastViewport } from "./action-toast";
+import { GuideLink } from "./guide-link";
 import { AnnouncementBanner, NotificationButton, NotificationPanel, NotificationProvider } from "./notifications";
 import { PageErrorBoundary } from "./page-error-boundary";
 
-const guidePath = "/panduan";
-
-/** Opens beside the work in a new tab, because leaving a page drops what was typed there. The guide has an anchor for every page. */
-function GuideLink({ pathname }: { pathname: string }) {
-  const isOpen = pathname === guidePath;
-  return (
-    <Link className="button button--outline" to={isOpen ? guidePath : `${guidePath}#${guideAnchor(pathname)}`} target={isOpen ? undefined : "_blank"}
-      aria-current={isOpen ? "page" : undefined}>
-      Panduan{!isOpen && <span className="sr-only"> (tab baru)</span>}
-    </Link>
-  );
+/** Starts a page at its top. The link that was pressed is gone with the page before, so the keyboard and a screen reader go on at the new one. */
+function usePageStart(title: string) {
+  const { pathname } = useLocation();
+  const content = useRef<HTMLElement>(null);
+  const shownPath = useRef(pathname);
+  useLayoutEffect(() => {
+    document.title = `${title} · PorsiPas`;
+    window.scrollTo(0, 0);
+    if (shownPath.current !== pathname) content.current?.focus({ preventScroll: true });
+    shownPath.current = pathname;
+  }, [pathname, title]);
+  return { pathname, content };
 }
 
 export function WorkspaceShell({ title, theme, businessDate, renderNavigation, topbarActions, children }: {
@@ -28,13 +29,8 @@ export function WorkspaceShell({ title, theme, businessDate, renderNavigation, t
   topbarActions?: ReactNode;
   children: ReactNode;
 }) {
-  const { pathname } = useLocation();
+  const { pathname, content } = usePageStart(title);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-
-  useLayoutEffect(() => {
-    document.title = `${title} · PorsiPas`;
-    window.scrollTo(0, 0);
-  }, [pathname, title]);
 
   return (
     <div className={theme ? `app-shell ${theme}` : "app-shell"} data-sidebar-open={sidebarOpen}>
@@ -51,11 +47,11 @@ export function WorkspaceShell({ title, theme, businessDate, renderNavigation, t
             <div className="topbar__meta">
               {businessDate && <time dateTime={businessDate}>{formatDate(businessDate)}</time>}
               <NotificationButton />
-              <GuideLink pathname={pathname} />
+              <GuideLink className="button button--outline" />
               {topbarActions}
             </div>
           </header>
-          <main className="content" id="main-content" tabIndex={-1}>
+          <main className="content" id="main-content" ref={content} tabIndex={-1} aria-label={title}>
             <AnnouncementBanner />
             <div className="workspace-page" key={pathname}><PageErrorBoundary>{children}</PageErrorBoundary></div>
           </main>

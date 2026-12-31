@@ -14,3 +14,14 @@ export function SubmitButton({ sending, disabled, busyLabel = "Menyimpan…", ch
     </button>
   );
 }
+
+/** The same for a button that sends on its own, outside a form. */
+export function SendButton({ sending, busyLabel, onSend, className = "button button--outline", children }: {
+  sending: boolean; busyLabel: string; onSend: () => void; className?: string; children: ReactNode;
+}) {
+  return (
+    <button className={className} type="button" aria-disabled={sending || undefined} onClick={() => { if (!sending) onSend(); }}>
+      {sending ? busyLabel : children}
+    </button>
+  );
+}

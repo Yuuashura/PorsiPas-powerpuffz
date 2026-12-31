@@ -4,11 +4,13 @@ import { isIntegerInRange } from "../shared/counts";
 import { bakeryNameProblem, openingHoursProblem } from "../shared/field-rules";
 import { bakeryTimezones, MAX_DAILY_TRAYS, type BakeryProfile } from "../shared/workspace";
 import { operationMode, workspaceId } from "./session-context";
-import { refuse } from "./http";
+import { refuse, sendOperationResult } from "./http";
 
 export function bakeryName(value: unknown) {
   return typeof value === "string" && !bakeryNameProblem(value) ? value.trim() : null;
 }
+
+const profileVersion = "md5(concat_ws('|', name, timezone, daily_tray_capacity, opens_at, closes_at))";
 
 /** Returns a profile that can be stored, or the reason it is refused. */
 function parseProfile(input: Partial<BakeryProfile>, planning: boolean): BakeryProfile | string {
@@ -29,7 +31,7 @@ function parseProfile(input: Partial<BakeryProfile>, planning: boolean): BakeryP
 export function mountBakeryProfile(api: Router, pool: Pool) {
   api.get("/profile", async (_request, response) => {
     const { rows } = await pool.query<BakeryProfile>(
-      `SELECT name, timezone, daily_tray_capacity AS "trayCapacity",
+      `SELECT name, timezone, daily_tray_capacity AS "trayCapacity", ${profileVersion} AS version,
               left(opens_at::text, 5) AS "openingTime", left(closes_at::text, 5) AS "closingTime"
        FROM bakeries WHERE id = $1`, [workspaceId(response)],
     );
@@ -38,12 +40,14 @@ export function mountBakeryProfile(api: Router, pool: Pool) {
   api.put("/profile", async (request, response) => {
     const profile = parseProfile(request.body ?? {}, operationMode(response) === "planning");
     if (typeof profile === "string") return refuse(response, profile);
-    await pool.query(
+    const openedVersion = typeof request.body.version === "string" ? request.body.version : null;
+    const { rowCount } = await pool.query(
       `UPDATE bakeries SET name = $2, timezone = $3, opens_at = $4, closes_at = $5,
          daily_tray_capacity = CASE WHEN operation_mode = 'planning' THEN $6 ELSE daily_tray_capacity END
-       WHERE id = $1`,
-      [workspaceId(response), profile.name, profile.timezone, profile.openingTime, profile.closingTime, profile.trayCapacity],
+       WHERE id = $1 AND ($7::text IS NULL OR ${profileVersion} = $7)`,
+      [workspaceId(response), profile.name, profile.timezone, profile.openingTime, profile.closingTime, profile.trayCapacity, openedVersion],
     );
+    if (!rowCount) return sendOperationResult(response, { status: 409, message: "Profil berubah sejak formulir dibuka. Muat ulang halaman, lalu ulangi perubahanmu." });
     return response.json(profile);
   });
 }
