@@ -313,7 +313,7 @@ body:has(.workspace-menu-drawer[open]) {
 
 @media (width > 780px) {
   :root {
-    scroll-padding-top: 72px;
+    scroll-padding-top: 86px;
   }
 
   .topbar {
@@ -438,7 +438,7 @@ body:has(.workspace-menu-drawer[open]) {
   :root {
     --gutter: 18px;
 
-    scroll-padding-top: calc(60px + env(safe-area-inset-top));
+    scroll-padding-top: calc(74px + env(safe-area-inset-top));
   }
 
   .app-shell {
@@ -472,6 +472,6 @@ body:has(.workspace-menu-drawer[open]) {
   }
 
   .content {
-    padding-top: 18px;
+    padding-top: 26px;
   }
 }

@@ -51,17 +51,22 @@
 
 .access-photo {
   overflow: clip;
-  padding: clamp(24px, 4vw, 58px);
+  padding: calc(var(--awning-height) + clamp(24px, 4vw, 52px)) clamp(24px, 4vw, 58px) 24px;
   border-left: 2px solid var(--line);
   background: var(--butter);
   color: var(--ink);
 }
 
-/* The height limit keeps the text below the tray on screen on a short laptop display. */
-.access-photo > .bread-tray {
-  width: min(106%, 84svh);
-  margin-top: 2%;
-  rotate: -3deg;
+/* On a wide screen the awning hangs above the shelves. A phone has no shelves, so there it hangs above the form. */
+@media (width > 780px) {
+  .access-layout > .access-main::before {
+    content: none;
+  }
+}
+
+/* The height limit keeps the text below the shelves on screen on a short laptop display. */
+.access-photo > .bread-shop {
+  max-width: 68svh;
 }
 
 .access-photo h2 {
@@ -83,7 +88,7 @@
   }
 
   .access-main {
-    padding-top: 18px;
+    padding-top: calc(var(--awning-height) + 18px);
   }
 
   .access-form {

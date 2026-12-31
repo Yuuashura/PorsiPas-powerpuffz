@@ -2,7 +2,7 @@ import { useLayoutEffect, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ToastViewport } from "../../components/action-toast";
 import { BrandMark } from "../../components/brand-mark";
-import { BreadTray } from "../../components/bread-tray";
+import { BreadShop } from "../../components/bread-shop";
 import "./access.css";
 
 export function AccessLayout({ title, intro, help, children }: {
@@ -24,7 +24,7 @@ export function AccessLayout({ title, intro, help, children }: {
         </div>
       </div>
       <aside className="access-photo">
-        <BreadTray />
+        <BreadShop />
         <h2>Rencana produksi untuk dapur UMKM</h2>
         <p>Perkirakan permintaan, siapkan bahan, dan manfaatkan sisa roti.</p>
       </aside>

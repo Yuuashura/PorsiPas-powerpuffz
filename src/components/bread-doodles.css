@@ -1,0 +1,61 @@
+.bread-doodle,
+.steam {
+  flex: none;
+  overflow: visible;
+  fill: none;
+  stroke: var(--doodle-line);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3.5;
+}
+
+.bread-doodle {
+  transform-origin: 50% 90%;
+}
+
+.bread-doodle__shape {
+  fill: var(--doodle-fill);
+  fill-rule: evenodd;
+}
+
+.bread-shelf {
+  --bread-size: 38px;
+
+  container: shelf / inline-size;
+}
+
+/* The breads stand on the board. Those that find no room move to a second row, which starts out of sight above the first. */
+.bread-shelf > div {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  place-content: flex-start space-around;
+  align-items: flex-start;
+  gap: calc(var(--bread-size) * 2) 14px;
+  height: calc(var(--bread-size) * 1.5 + 8px);
+  padding-inline: 8px;
+  border-bottom: 8px solid var(--awning);
+  box-shadow:
+    inset 0 -2px 0 var(--line),
+    0 2px 0 var(--line);
+  overflow: clip;
+  overflow-clip-margin: 12px;
+}
+
+.bread-shelf .bread-doodle {
+  height: var(--bread-size);
+}
+
+.bread-shelf [data-bread="wheat"] {
+  height: calc(var(--bread-size) * 1.45);
+}
+
+.bread-shelf [data-bread="baguette"] {
+  height: calc(var(--bread-size) * 0.8);
+}
+
+/* A board for a single bread would look like a mistake. */
+@container shelf (width < 148px) {
+  .bread-shelf > div {
+    display: none;
+  }
+}

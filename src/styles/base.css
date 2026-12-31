@@ -40,12 +40,15 @@
   --summary-line: #5072c5;
   --summary-label: #e1ebff;
   --float-shadow: rgb(0 0 0 / 12%);
+  --awning: var(--blue);
+  --doodle-line: var(--blue);
+  --doodle-fill: var(--tint);
   --sidebar-width: 256px;
   --radius: 12px;
   --gutter: clamp(20px, 2.5vw, 36px);
 
-  /* Shows until the photo itself has loaded. */
-  --photo: #ddeaff;
+  /* The paper behind a sample bread, and behind an uploaded photo until it has loaded. */
+  --photo: #bcd8ed;
 
   /* Outline buttons and the skip link stay pure white in both modes. */
   --raised: #fff;

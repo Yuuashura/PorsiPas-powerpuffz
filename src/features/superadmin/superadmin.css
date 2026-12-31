@@ -4,6 +4,7 @@
 
 .superadmin-bar {
   display: flex;
+  position: relative;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 16px;

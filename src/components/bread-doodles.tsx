@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import "./bread-doodles.css";
 
 /** `shape` is the bread itself and `lines` are the strokes on top of it. */
@@ -28,15 +29,34 @@ const drawings = {
   },
 };
 
-/** Drawings behind the text of a section. They say nothing new, so screen readers skip them. The styles decide where each one stands. */
-export function BreadDoodles({ breads }: { breads: (keyof typeof drawings)[] }) {
+export type BreadName = keyof typeof drawings;
+
+const shelfBreads: BreadName[] = ["croissant", "bagel", "wheat", "bun", "baguette", "slice"];
+
+/** The drawings say nothing that the text beside them does not, so screen readers skip them. In a group they move one after another, by `order`. */
+export function BreadDoodle({ bread, order = 0 }: { bread: BreadName; order?: number }) {
+  const { viewBox, shape, lines } = drawings[bread];
   return (
-    <div className="bread-doodles" aria-hidden="true">
-      {breads.map((bread) => (
-        <svg key={bread} data-bread={bread} viewBox={drawings[bread].viewBox}>
-          <path className="bread-doodles__shape" d={drawings[bread].shape} /><path d={drawings[bread].lines} />
-        </svg>
-      ))}
+    <svg className="bread-doodle" data-bread={bread} viewBox={viewBox} style={{ "--order": order } as CSSProperties} aria-hidden="true">
+      <path className="bread-doodle__shape" d={shape} /><path d={lines} />
+    </svg>
+  );
+}
+
+/** A board with as many breads as the room beside a title allows. The outer box measures that room. */
+export function BreadShelf() {
+  return (
+    <div className="bread-shelf">
+      <div>{shelfBreads.map((bread, order) => <BreadDoodle key={bread} bread={bread} order={order} />)}</div>
     </div>
+  );
+}
+
+/** What rises from a bread that has just left the oven. */
+export function Steam() {
+  return (
+    <svg className="steam" viewBox="0 0 60 44" aria-hidden="true">
+      <path d="M14 42c-7-8 7-13 0-21s6-12 1-19M30 42c-7-8 7-13 0-21s6-12 1-19M46 42c-7-8 7-13 0-21s6-12 1-19" />
+    </svg>
   );
 }

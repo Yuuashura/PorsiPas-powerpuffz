@@ -1,0 +1,60 @@
+/* The striped awning of a shop. It hangs below the bar of a workspace, and from the top of the pages outside it. */
+:is(.topbar, .workspace-menu-bar, .superadmin-bar, .home-hero, .access-photo, .access-main) {
+  --slat: 26px;
+  --drop: 0px;
+  --round: calc(var(--slat) / 2);
+  --awning-height: calc(var(--drop) + var(--round) + 1px);
+}
+
+:is(.home-hero, .access-photo, .access-main) {
+  --slat: clamp(38px, 4.6vw, 64px);
+  --drop: clamp(14px, 2.4vw, 34px);
+
+  position: relative;
+  isolation: isolate;
+}
+
+/* One tile holds two slats: the straight stripes, then the half circle that each slat ends in. Neighbours share one 2px line. */
+:is(.topbar, .workspace-menu-bar, .superadmin-bar)::after,
+:is(.home-hero, .access-photo, .access-main)::before {
+  --tile: calc(var(--slat) * 2);
+  --rim: var(--line) calc(var(--round) - 0.5px) calc(var(--round) + 0.5px), transparent calc(var(--round) + 1px);
+
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset: 100% 0 auto;
+  height: var(--awning-height);
+  background:
+    linear-gradient(
+        90deg,
+        var(--line) 1px,
+        var(--awning) 1px calc(var(--slat) - 1px),
+        var(--line) calc(var(--slat) - 1px) calc(var(--slat) + 1px),
+        var(--surface) calc(var(--slat) + 1px) calc(var(--tile) - 1px),
+        var(--line) calc(var(--tile) - 1px)
+      )
+      0 0 / var(--tile) var(--drop) repeat-x,
+    radial-gradient(circle at 50% 0, var(--awning) calc(var(--round) - 1px), var(--rim)) calc(var(--round) * -1) var(--drop) /
+      var(--tile) calc(var(--round) + 1px) repeat-x,
+    radial-gradient(circle at 50% 0, var(--surface) calc(var(--round) - 1px), var(--rim)) var(--round) var(--drop) /
+      var(--tile) calc(var(--round) + 1px) repeat-x;
+  pointer-events: none;
+}
+
+:is(.home-hero, .access-photo, .access-main)::before {
+  inset: 0 0 auto;
+  filter: drop-shadow(0 5px 0 color-mix(in srgb, var(--crust) 45%, transparent));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.home-hero, .access-photo, .access-main)::before {
+    animation: awning-unrolls 620ms cubic-bezier(0.2, 0.85, 0.25, 1) backwards;
+  }
+}
+
+@keyframes awning-unrolls {
+  from {
+    translate: 0 -110%;
+  }
+}
