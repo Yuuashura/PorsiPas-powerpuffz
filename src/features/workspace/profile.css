@@ -4,6 +4,14 @@
   gap: 20px;
 }
 
+.profile-layout {
+  align-items: start;
+}
+
+.profile-form {
+  align-content: start;
+}
+
 .account-setting {
   border-top: 1px solid var(--line);
 }
@@ -26,7 +34,7 @@
   display: none;
 }
 
-.account-setting > summary:hover,
+.account-setting:not(.account-setting--password) > summary:hover,
 .account-setting[open] > summary {
   background: var(--tint);
 }

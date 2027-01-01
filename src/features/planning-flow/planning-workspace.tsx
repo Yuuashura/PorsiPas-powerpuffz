@@ -71,7 +71,7 @@ export function PlanningWorkspace({ workspace, onSessionChange, onLogout }: {
       <Routes>
         <Route path="/" element={dashboard && !error
           ? <Dashboard data={dashboard} /> : <PageState error={error} retry={reload} />} />
-        <Route path="/pengaturan" element={<ProfilePage workspace={workspace} onLogout={onLogout}
+        <Route path="/pengaturan" element={<ProfilePage workspace={workspace}
           onChanged={() => { reload(); onSessionChange(); }} />} />
         <Route path="/persediaan" element={<InventoryPage timezone={workspace.timezone} planning />} />
         <Route path="/persediaan/tambah" element={<MaterialCreatePage planning />} />
