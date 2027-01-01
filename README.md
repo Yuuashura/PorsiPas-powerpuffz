@@ -139,7 +139,6 @@ npm start
 `npm start` menyajikan hasil build dan API di alamat yang sama. Hentikan `npm run dev` lebih dulu karena portnya sama. Baca [daftar sebelum dibuka untuk umum](./docs/konfigurasi.md#sebelum-dibuka-untuk-umum) kalau aplikasi akan dipasang di server.
 
 ## Coba alurnya dalam 10 menit
-
 Isi angka di kolom tengah, lalu cocokkan dengan kolom kanan.
 
 | Halaman | Isi | Hasil |
