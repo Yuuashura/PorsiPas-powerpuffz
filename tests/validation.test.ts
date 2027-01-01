@@ -115,7 +115,7 @@ test("a form that was opened before another change does not undo that change", (
 test("text that PostgreSQL cannot store is a refused input, not a database outage", () => withBakery(async ({ api }) => {
   const { businessDate } = await api.get<OperationDay>("/operation-days/current");
   const path = `/operation-days/${businessDate}`;
-  const hidden = "UNY\u0000CKT";
+  const hidden = "ROTI\u0000CKT";
   for (const [route, body] of [
     [`${path}/forecast`, { productCode: hidden, units: 1 }],
     [`${path}/production-close`, { productCode: hidden }],

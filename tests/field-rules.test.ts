@@ -36,10 +36,10 @@ test("optional text may be empty but still refuses hidden or oversized content",
 });
 
 test("catalog codes are checked after normalizing the case, as the API stores them", () => {
-  accepts(catalogCodeProblem, ["TEPUNG", "tepung", " uny-pdn ", "9", "A".repeat(20)]);
+  accepts(catalogCodeProblem, ["TEPUNG", "tepung", " roti-pdn ", "9", "A".repeat(20)]);
   refuses(catalogCodeProblem, ["", " "], /^Kode wajib diisi\.$/);
-  refuses(catalogCodeProblem, ["TEPUNG TERIGU", "-UNY", "UNY_1", "A".repeat(21), "KÉJU"], /huruf A sampai Z, angka, atau tanda hubung/);
-  accepts(productCodeProblem, ["UNY-CKT"]);
+  refuses(catalogCodeProblem, ["TEPUNG TERIGU", "-ROTI", "ROTI_1", "A".repeat(21), "KÉJU"], /huruf A sampai Z, angka, atau tanda hubung/);
+  accepts(productCodeProblem, ["ROTI-CKT"]);
   refuses(productCodeProblem, ["tambah", "TAMBAH"], /sudah dipakai menu/);
 });
 

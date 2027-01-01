@@ -65,10 +65,10 @@ export const photoField: GuideField = {
   name: "Foto", rule: "Opsional, JPG atau PNG, maksimal 10 MB", text: "Membantu staf mengenali roti. Foto dikecilkan otomatis dan bisa diganti, tetapi tidak bisa dihapus.",
 };
 export const productNameField: GuideField = {
-  name: "Nama produk", rule: "Wajib, maksimal 80 karakter", text: "Nama roti yang dilihat staf, misalnya Unyil Cokelat. Bisa diubah kapan saja.",
+  name: "Nama produk", rule: "Wajib, maksimal 80 karakter", text: "Nama roti yang dilihat staf, misalnya Roti Cokelat. Bisa diubah kapan saja.",
 };
 export const productCodeField: GuideField = {
-  name: "Kode produk", rule: "Wajib, maksimal 20 karakter", text: "Singkatan unik, misalnya UNY-PDN, supaya roti dengan nama mirip tidak tertukar. Tidak bisa diubah setelah disimpan.",
+  name: "Kode produk", rule: "Wajib, maksimal 20 karakter", text: "Singkatan unik, misalnya ROTI-PDN, supaya roti dengan nama mirip tidak tertukar. Tidak bisa diubah setelah disimpan.",
 };
 export const productButtons: readonly GuideEntry[] = [
   { name: "Simpan produk", text: "Menyimpan produk. Saat mengubah produk lama, aplikasi bertanya dulu sebelum menggantinya." },

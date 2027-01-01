@@ -1,6 +1,7 @@
 import type { Product } from "../../../shared/contracts";
 import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
+import { TrashCan } from "../../components/delete-button";
 import { SendButton } from "../../components/submit-button";
 import { useJsonAction } from "../../components/use-json-action";
 import { usePageNavigate } from "../../lib/page-navigate";
@@ -23,6 +24,8 @@ export function DeleteProductButton({ product }: { product: Product }) {
   }
 
   return (
-    <SendButton className="button button--outline delete-product" sending={sending} busyLabel="Menghapus…" onSend={remove}>Hapus produk</SendButton>
+    <SendButton className="button button--outline delete-product" sending={sending} busyLabel="Menghapus…" onSend={remove}>
+      <TrashCan />Hapus produk
+    </SendButton>
   );
 }

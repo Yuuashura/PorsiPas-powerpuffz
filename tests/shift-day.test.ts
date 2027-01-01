@@ -98,7 +98,7 @@ test("production, handover, closing and late package results keep distinct quant
   const firstShift = report.shifts.find(({ shiftNumber }) => shiftNumber === 1);
   assert.deepEqual(breadOf(firstShift?.products ?? [])?.latestStock, { physicalUnits: 15, carriedUnits: 10 });
   assert.deepEqual(breadOf(report.products), {
-    productCode: bread, name: "Unyil Cokelat", producedUnits: 100, dryingUnits: 9,
+    productCode: bread, name: "Roti Cokelat", producedUnits: 100, dryingUnits: 9,
     latestStock: { physicalUnits: 4, carriedUnits: 0 },
   });
   assert.deepEqual(report.materials.find(({ materialCode }) => materialCode === "ADONAN"),
@@ -193,15 +193,15 @@ test("schema upgrade preserves confirmed historical pieces and keeps them out of
   await pool.query(`
     ALTER TABLE drying_batches DROP CONSTRAINT drying_source_shift, DROP COLUMN source_shift,
       DROP COLUMN output_packages, DROP COLUMN packaged_at;
-    INSERT INTO production_days (bakery_id, business_date, closed_at) VALUES ('dapur-unyil', '2025-01-01', now());
+    INSERT INTO production_days (bakery_id, business_date, closed_at) VALUES ('dapur-roti', '2025-01-01', now());
     INSERT INTO daily_product_results
       (bakery_id, business_date, product_code, morning_units, produced_units, sold_units, stored_units, processed_units,
        redirected_units, discarded_units)
-    VALUES ('dapur-unyil', '2025-01-01', 'UNY-CKT', 0, 12, 9, 0, 3, 0, 0);
+    VALUES ('dapur-roti', '2025-01-01', 'ROTI-CKT', 0, 12, 9, 0, 3, 0, 0);
     INSERT INTO drying_batches (bakery_id, id, business_date, product_code, output_pieces, confirmed_at)
-    VALUES ('dapur-unyil', 'old-olah', '2025-01-01', 'OLH-KRG', 6, now());
+    VALUES ('dapur-roti', 'old-olah', '2025-01-01', 'OLH-KRG', 6, now());
     INSERT INTO drying_inputs (bakery_id, batch_id, product_code, input_units)
-    VALUES ('dapur-unyil', 'old-olah', 'UNY-CKT', 3);
+    VALUES ('dapur-roti', 'old-olah', 'ROTI-CKT', 3);
   `);
   await pool.query(schema);
   await pool.query(schema);

@@ -29,7 +29,9 @@ export const planningTerms: readonly GuideTermGroup[] = [
   {
     title: "Permintaan dan perkiraan",
     terms: [
+      { name: "Riwayat penjualan awal", text: "Catatan penjualan dari sebelum memakai PorsiPas. Disalin sekali di Perkiraan permintaan supaya perkiraan otomatis tidak perlu menunggu 7 hari." },
       { name: "Permintaan", text: "Roti yang dicari pembeli, yaitu yang terjual ditambah yang masih dicari setelah stok habis." },
+      { name: "Stok habis", text: "Roti sudah tidak ada padahal toko masih buka. Perlu dicatat karena angka terjual hari itu bisa lebih kecil dari permintaannya." },
       { name: "Permintaan yang belum terpenuhi", text: "Roti yang masih dicari pembeli setelah stok habis. 0 berarti yakin tidak ada, kosong berarti tidak tahu. Aplikasi membedakan keduanya." },
       { name: "Terpenuhi", text: "Bagian permintaan yang berhasil dilayani. 100% berarti tidak ada pembeli tercatat yang pulang tanpa roti." },
       { name: "Perkiraan", text: "Taksiran jumlah roti yang diminta dalam satu hari penuh, sebelum dikurangi stok." },

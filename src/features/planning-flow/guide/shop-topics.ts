@@ -104,7 +104,7 @@ const closing: GuideTopic = {
     { name: "Produksi aktual", text: "Roti yang jadi dari semua tahap hari itu." },
     { name: "Sisa tercatat", text: "Stok pagi ditambah produksi aktual dikurangi terjual." },
     { name: "Belum dipilah dan Kelebihan", text: "Belum dipilah berarti masih ada roti sisa yang belum kamu bagi. Kelebihan berarti jumlah yang kamu isi lebih banyak dari sisanya. Hari ini tidak bisa ditutup selama salah satunya masih tampil." },
-    { name: "Habis, tetapi permintaan tambahannya belum diisi", text: "Roti yang habis tanpa catatan berapa lagi yang dicari pembeli. Isi dulu di Catat penjualan jika kamu tahu, karena setelah hari ditutup angkanya tidak bisa ditambahkan." },
+    { name: "Habis, tetapi permintaan yang belum terpenuhi masih kosong", text: "Roti yang habis tanpa catatan berapa lagi yang dicari pembeli. Isi dulu di Catat penjualan jika kamu tahu, karena setelah hari ditutup angkanya tidak bisa ditambahkan." },
     { name: "Biaya bahan yang terbuang", text: "Biaya bahan dari roti yang kamu isi di Buang. Bukan harga jualnya." },
     { name: "Biaya belum lengkap", text: "Ada roti dibuang yang biaya bahannya tidak diketahui, misalnya stok awal yang biayanya dikosongkan." },
     { name: "Pemakaian bahan aktual", text: "Total gram tiap bahan dari semua tahap produksi hari itu." },

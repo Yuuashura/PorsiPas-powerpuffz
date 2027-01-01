@@ -65,7 +65,7 @@ export function StockoutEditor({ date, product, onSaved, onRefused }: SaleEditor
     if (!valid || sending) return;
     if (!await confirm({
       title: `Simpan catatan stok habis ${product.name}?`,
-      description: unmetUnits === null ? "Permintaan tambahan akan dicatat sebagai belum diketahui."
+      description: unmetUnits === null ? "Permintaan yang belum terpenuhi akan dicatat sebagai tidak diketahui."
         : `Catatan akan memuat ${formatNumber(unmetUnits)} roti yang permintaannya belum terpenuhi.`,
       confirmLabel: "Simpan catatan",
     })) return;
@@ -77,12 +77,13 @@ export function StockoutEditor({ date, product, onSaved, onRefused }: SaleEditor
     <form className="form-stack" onSubmit={submit} aria-busy={sending}>
       <h2>Catat stok habis</h2>
       <ProductIdentity product={product} />
+      <p className="muted">Catat roti yang masih dicari pembeli setelah stok habis, supaya perkiraan berikutnya tidak terlalu kecil.</p>
       <QuantityField label="Permintaan yang belum terpenuhi" unit="roti" max={MAX_RECORDED_UNIT_COUNT} required={false}
         readOnly={sending} placeholder="Belum diketahui" value={quantity} onChange={(event) => setQuantity(event.target.value)}
         hint="Hitung untuk seharian. Isi 0 jika semua pembeli terlayani, atau biarkan kosong jika jumlahnya belum diketahui." />
       <div className="notice">
         <h3>Data permintaan {formatNumber(product.soldUnits + (valid ? unmetUnits ?? 0 : 0))} roti</h3>
-        <p>{unmetUnits === null ? "Penjualan tercatat dipakai sebagai batas bawah karena permintaan tambahan belum diketahui."
+        <p>{unmetUnits === null ? "Baru dihitung dari yang terjual, karena permintaan yang belum terpenuhi tidak diketahui."
           : `${formatNumber(product.soldUnits)} terjual + ${formatNumber(unmetUnits)} belum terpenuhi.`}</p>
       </div>
       <SubmitButton sending={sending}>Simpan catatan</SubmitButton>

@@ -26,7 +26,7 @@ Karya tim POWERPUFFZ untuk lomba Clean Code INFORMIND FEST Vol. II, subtema EKRA
 
 | Rencana produksi | Laporan harian |
 |---|---|
-| ![Dua pilihan jumlah loyang untuk Unyil Cokelat](docs/gambar/rencana.webp) | ![Rencana, hasil, penjualan, dan pembagian sisa roti](docs/gambar/laporan.webp) |
+| ![Dua pilihan jumlah loyang untuk Roti Cokelat](docs/gambar/rencana.webp) | ![Rencana, hasil, penjualan, dan pembagian sisa roti](docs/gambar/laporan.webp) |
 
 ![Dasbor, rencana produksi, dan tutup hari di layar ponsel](docs/gambar/ponsel.webp)
 
@@ -149,7 +149,7 @@ Isi angka di kolom tengah, lalu cocokkan dengan kolom kanan.
 |---|---|---|
 | **Pengaturan & oven** | Kapasitas oven 12 loyang | |
 | **Persediaan bahan** | Tepung 20.000 g seharga Rp12.000/kg, gula 5.000 g seharga Rp16.000/kg, cokelat 1.500 g seharga Rp90.000/kg | |
-| **Produk & resep** | Unyil Cokelat, 12 roti per loyang, resep 400 g tepung + 120 g cokelat + 60 g gula, stok awal 5. Tambahkan juga Puding Roti berjenis **Olahan** dengan satuan bungkus | |
+| **Produk & resep** | Roti Cokelat, 12 roti per loyang, resep 400 g tepung + 120 g cokelat + 60 g gula, stok awal 5. Tambahkan juga Puding Roti berjenis **Olahan** dengan satuan bungkus | |
 | **Periksa stok pagi** | 4 roti layak jual | Stok siap jual 4 |
 | **Perkiraan permintaan** | Riwayat tujuh hari, dari yang terlama sampai kemarin: 71, 74, 77, 80, 83, 86, 89 | WMA 83, SMA 80 |
 | **Rencana produksi** | 7 loyang, sudah terpilih lebih dulu | Perlu 79 roti. 6 loyang kurang 7, 7 loyang surplus 5 |

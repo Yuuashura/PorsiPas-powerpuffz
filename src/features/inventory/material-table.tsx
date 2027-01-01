@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { MaterialStock } from "../../../shared/inventory";
+import { DeleteButton } from "../../components/delete-button";
 import { SearchField, useSearchText } from "../../components/search-field";
 import { formatMoney, formatNumber } from "../../lib/format";
 import { matchesSearch } from "../../lib/search";
@@ -8,8 +9,8 @@ import "./inventory.css";
 
 export type MaterialAction = { kind: "stock" | "price" | "delete"; code: string };
 
-function ActionButton({ label, name, className = "button button--outline", onClick }: { label: string; name: string; className?: string; onClick: () => void }) {
-  return <button className={className} type="button" onClick={onClick}>{label}<span className="sr-only"> {name}</span></button>;
+function ActionButton({ label, name, onClick }: { label: string; name: string; onClick: () => void }) {
+  return <button className="button button--outline" type="button" onClick={onClick}>{label}<span className="sr-only"> {name}</span></button>;
 }
 
 /** Every row carries its own actions, so a long list never has to be scrolled to reach a form. */
@@ -41,7 +42,7 @@ export function MaterialTable({ materials, planning, open }: {
               <td role="cell" className="material-table__actions">
                 <ActionButton label="Ubah stok" name={name} onClick={() => open({ kind: "stock", code })} />
                 {planning && <ActionButton label="Ubah harga" name={name} onClick={() => open({ kind: "price", code })} />}
-                <ActionButton label="Hapus" name={name} className="material-table__delete" onClick={() => open({ kind: "delete", code })} />
+                <DeleteButton label={`Hapus ${name}`} onClick={() => open({ kind: "delete", code })} />
               </td>
             </tr>
           ))}

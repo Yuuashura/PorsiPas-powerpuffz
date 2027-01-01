@@ -1,85 +1,100 @@
 import { useState, type SubmitEvent } from "react";
-import { EARLIEST_HISTORY_DATE, FORECAST_HISTORY_DAYS } from "../../../../shared/forecast";
+import { EARLIEST_HISTORY_DATE, FORECAST_HISTORY_DAYS, type DemandForecast } from "../../../../shared/forecast";
 import { MAX_RECORDED_UNIT_COUNT } from "../../../../shared/counts";
 import { addDays } from "../../../../shared/operations";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
 import { DateField } from "../../../components/date-field";
+import { DeleteButton } from "../../../components/delete-button";
 import { QuantityField } from "../../../components/quantity-field";
 import { SubmitButton } from "../../../components/submit-button";
 import { useJsonAction } from "../../../components/use-json-action";
-import { isFreeDay, readHistory } from "./history-draft";
+import { isFreeDay, newHistoryRow, readHistory, type HistoryRow } from "./history-draft";
 
-function HistoryFields({ rowId, dates, changeDate, beforeDate }: {
-  rowId: number; dates: string[]; changeDate: (date: string) => void; beforeDate: string;
+/** What this form is for, whether the shop needs it, and the one box that is not clear by itself. */
+function HistoryIntro({ product: { name, history } }: { product: DemandForecast }) {
+  return (
+    <>
+      <p>Punya catatan penjualan {name} dari sebelum memakai PorsiPas? Salin ke sini, satu catatan untuk satu hari buka.
+        Tanggalnya boleh tidak berurutan.</p>
+      <p>{history.length < FORECAST_HISTORY_DAYS
+        ? `Perkiraan otomatis muncul setelah terkumpul ${FORECAST_HISTORY_DAYS} catatan, sekarang ${history.length} dari ${FORECAST_HISTORY_DAYS}. Tidak punya catatan lama? Lewati saja, karena catatannya bertambah setiap kali kamu menutup hari.`
+        : `${name} sudah punya ${FORECAST_HISTORY_DAYS} catatan, jadi perkiraannya sudah otomatis. Isi ini hanya untuk menambah hari yang terlewat atau membetulkan riwayat awal.`}</p>
+      <div className="notice">
+        <h3>Kapan Stok habis dicentang?</h3>
+        <p>Saat roti ini habis sebelum toko tutup. Pembeli yang datang sesudahnya tidak kebagian, jadi permintaan hari itu bisa
+          lebih besar dari angka terjual.</p>
+        <p><strong>Contoh.</strong> 60 terjual, lalu 5 roti lagi masih dicari. Permintaan hari itu 65 roti, dan angka itulah yang dipakai perkiraan.</p>
+      </div>
+    </>
+  );
+}
+
+function HistoryFields({ row: { id, date }, rows, beforeDate, sending, changeDate, remove }: {
+  row: HistoryRow; rows: HistoryRow[]; beforeDate: string; sending: boolean; changeDate: (date: string) => void; remove: (position: number) => void;
 }) {
   const [stockout, setStockout] = useState(false);
+  const position = rows.findIndex((row) => row.id === id) + 1;
   return (
     <fieldset className="field-grid history-row">
-      <legend>Catatan {rowId + 1}</legend>
-      <DateField label="Tanggal operasional" name={`date-${rowId}`} required value={dates[rowId]} min={EARLIEST_HISTORY_DATE} max={addDays(beforeDate, -1)}
-        allows={(day) => isFreeDay(day, dates, rowId)} onChange={changeDate} />
-      <QuantityField label="Terjual (roti)" name={`sold-${rowId}`} max={MAX_RECORDED_UNIT_COUNT} />
-      <label className="check-field"><input type="checkbox" name={`stockout-${rowId}`} checked={stockout}
-        onChange={(event) => setStockout(event.target.checked)} />Stok habis</label>
-      {stockout && <QuantityField label="Permintaan tambahan (opsional)" name={`unmet-${rowId}`} max={MAX_RECORDED_UNIT_COUNT}
-        required={false} placeholder="Kosong jika belum diketahui" />}
+      <legend>Catatan {position}</legend>
+      {rows.length > 1 && <DeleteButton label={`Hapus catatan ${position}`} disabled={sending} onClick={() => remove(position)} />}
+      <DateField label="Tanggal operasional" required value={date} min={EARLIEST_HISTORY_DATE} max={addDays(beforeDate, -1)}
+        allows={(day) => isFreeDay(day, rows, id)} onChange={changeDate} />
+      <QuantityField label="Terjual (roti)" name={`sold-${id}`} max={MAX_RECORDED_UNIT_COUNT} />
+      <label className="check-field"><input type="checkbox" name={`stockout-${id}`} checked={stockout}
+        onChange={(event) => setStockout(event.target.checked)} />Stok habis sebelum toko tutup</label>
+      {stockout && <QuantityField label="Permintaan yang belum terpenuhi (opsional)" name={`unmet-${id}`} max={MAX_RECORDED_UNIT_COUNT}
+        required={false} placeholder="Belum diketahui"
+        hint="Roti yang masih dicari pembeli setelah habis. Isi 0 jika tidak ada, kosongkan jika tidak tahu." />}
     </fieldset>
   );
 }
 
-function HistoryActions({ rows, sending, add, removeLast }: { rows: number; sending: boolean; add: () => void; removeLast: () => void }) {
-  return (
-    <div className="page-actions">
-      {rows > 1 && <button className="button button--outline" type="button" disabled={sending} onClick={removeLast}>Hapus catatan terakhir</button>}
-      {rows < FORECAST_HISTORY_DAYS && <button className="button button--outline" type="button" disabled={sending} onClick={add}>Tambah tanggal</button>}
-      <SubmitButton sending={sending}>Simpan riwayat</SubmitButton>
-    </div>
-  );
-}
-
-export function HistoryForm({ date, productCode, onSaved }: { date: string; productCode: string; onSaved: () => void }) {
+export function HistoryForm({ date, product, onSaved }: { date: string; product: DemandForecast; onSaved: () => void }) {
   const confirm = useConfirmAction();
   const { send, sending } = useJsonAction();
   const showToast = useToast();
-  const [dates, setDates] = useState([""]);
-  const [revision, setRevision] = useState(0);
-  const rowIds = dates.map((_date, index) => index);
+  const [rows, setRows] = useState([newHistoryRow()]);
 
-  async function removeLastEntry() {
+  async function remove({ id }: HistoryRow, position: number) {
     if (!await confirm({
-      title: "Hapus catatan terakhir dari formulir?",
-      description: "Tanggal dan angka yang kamu isi pada baris terakhir akan dihapus dari formulir.",
-      confirmLabel: "Hapus baris",
+      title: `Hapus catatan ${position} dari formulir?`,
+      description: "Tanggal dan angka di catatan itu hilang dari formulir. Riwayat yang sudah tersimpan tidak berubah.",
+      confirmLabel: "Hapus catatan",
       destructive: true,
     })) return;
-    setDates((current) => current.slice(0, -1));
-    showToast("info", "Catatan terakhir dihapus dari formulir.");
+    setRows((current) => current.filter((row) => row.id !== id));
+    showToast("info", "Catatan dihapus dari formulir.");
   }
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const history = readHistory(new FormData(event.currentTarget), rowIds);
+    const history = readHistory(new FormData(event.currentTarget), rows);
     if (!await confirm({
       title: "Simpan riwayat penjualan?",
       description: "Entri riwayat awal pada tanggal yang sama akan diperbarui. Aplikasi akan menghitung ulang perkiraan.",
       confirmLabel: "Simpan riwayat",
     })) return;
-    if (!await send(`/api/operation-days/${date}/history`, { productCode, history })) return;
+    if (!await send(`/api/operation-days/${date}/history`, { productCode: product.code, history })) return;
     showToast("success", "Riwayat tersimpan. Perkiraan sudah diperbarui.");
-    setDates([""]);
-    setRevision((previous) => previous + 1);
+    setRows((current) => [newHistoryRow(current)]);
     onSaved();
   }
 
   return (
     <details className="panel fold animated-details">
       <summary>Masukkan riwayat penjualan awal</summary>
-      <form key={revision} className="form-stack" onSubmit={submit}>
-        <p>Isi penjualan pada hari sebelumnya. Hari operasional boleh tidak berurutan.</p>
-        {rowIds.map((rowId) => <HistoryFields key={rowId} rowId={rowId} dates={dates} beforeDate={date}
-          changeDate={(value) => setDates(dates.map((item, index) => index === rowId ? value : item))} />)}
-        <HistoryActions rows={dates.length} sending={sending} add={() => setDates([...dates, ""])} removeLast={removeLastEntry} />
+      <form className="form-stack" onSubmit={submit}>
+        <HistoryIntro product={product} />
+        {rows.map((row) => <HistoryFields key={row.id} row={row} rows={rows} beforeDate={date} sending={sending}
+          changeDate={(day) => setRows(rows.map((item) => item === row ? { ...row, date: day } : item))}
+          remove={(position) => void remove(row, position)} />)}
+        <div className="page-actions">
+          {rows.length < FORECAST_HISTORY_DAYS && <button className="button button--outline" type="button" disabled={sending}
+            onClick={() => setRows([...rows, newHistoryRow(rows)])}>Tambah tanggal</button>}
+          <SubmitButton sending={sending}>Simpan riwayat</SubmitButton>
+        </div>
       </form>
     </details>
   );

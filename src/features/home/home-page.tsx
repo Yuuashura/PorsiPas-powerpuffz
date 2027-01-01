@@ -66,7 +66,7 @@ function ProductionExample() {
     <section className="home-example home-reveal" id="contoh" ref={section}>
       <HomeDoodles breads={["baguette", "wheat"]} />
       <div>
-        <h2>Contoh hitungan Unyil Cokelat</h2>
+        <h2>Contoh hitungan Roti Cokelat</h2>
         <p>Angka penjualan dan stok ini contoh. Hasilnya dihitung dengan rumus yang sama seperti di aplikasi.</p>
       </div>
       <dl>

@@ -10,6 +10,8 @@ Contoh angkanya mengikuti [panduan 10 menit di README](../README.md#coba-alurnya
 permintaan = roti terjual + permintaan yang belum terpenuhi
 ```
 
+Roti yang habis sebelum toko tutup bisa membuat angka terjual lebih kecil dari permintaannya. Contohnya, 60 roti terjual lalu 5 lagi masih dicari pembeli. Permintaan hari itu 65 roti.
+
 Kalau stok habis dan tidak ada yang tahu berapa pembeli yang pulang, jumlah tambahannya dicatat sebagai **belum diketahui**, bukan 0. Perkiraan tetap memakai jumlah terjual, tetapi harinya diberi tanda belum lengkap. Kalau roti habis lagi setelah produksi tambahan, jumlahnya kembali belum diketahui sampai staf mengisi ulang.
 
 Kode: [`shared/forecast.ts`](../shared/forecast.ts)

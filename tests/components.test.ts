@@ -11,6 +11,7 @@ registerHooks({ load: (url, context, next) => /\.(css|webp)$/.test(url) ? { form
 const { BreadShop } = await import("../src/components/bread-shop");
 const { Calendar } = await import("../src/components/calendar");
 const { DateField, DateSelect } = await import("../src/components/date-field");
+const { DeleteButton } = await import("../src/components/delete-button");
 const { SearchSelectField } = await import("../src/components/search-select");
 const { NotificationPanel, NotificationProvider } = await import("../src/components/notifications");
 const { PageState } = await import("../src/components/page-state");
@@ -72,6 +73,11 @@ test("the breads stay silent for screen readers, which only meet the text and th
     /^<div class="bread-shop"[^>]*><p [^>]*aria-hidden="true">[^<]*<\/p><div [^>]*aria-hidden="true">.*<\/div><button [^>]*aria-label="Jeda gerak etalase"[^>]*><\/button><\/div>$/);
   assert.match(renderToStaticMarkup(createElement(PageState, { error: "", retry: () => undefined })),
     /^<div class="state-panel" role="status"><svg [^>]*aria-hidden="true">.*<\/svg><div>Memuat data…<\/div><\/div>$/);
+});
+
+test("a button that only shows the bin still names what it deletes", () => {
+  assert.match(renderToStaticMarkup(createElement(DeleteButton, { label: "Hapus Tepung terigu", onClick: () => undefined })),
+    /^<button [^>]*aria-label="Hapus Tepung terigu" title="Hapus Tepung terigu"><svg [^>]*aria-hidden="true">.*<\/svg><\/button>$/);
 });
 
 test("only the shelves with their pause button and the waiting sign move without an end", () => {

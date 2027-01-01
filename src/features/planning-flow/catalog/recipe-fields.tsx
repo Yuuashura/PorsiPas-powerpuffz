@@ -4,6 +4,7 @@ import type { PricedMaterial } from "../../../../shared/inventory";
 import { MAX_RECORDED_UNIT_COUNT } from "../../../../shared/counts";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
+import { DeleteButton } from "../../../components/delete-button";
 import { QuantityField } from "../../../components/quantity-field";
 import { SearchSelectField } from "../../../components/search-select";
 import { formatMoney, formatNumber } from "../../../lib/format";
@@ -20,7 +21,7 @@ function RecipeLineFields({ line, position, choices, change, remove }: {
       <QuantityField label={<span className="sr-only">Takaran bahan {position} dalam gram per loyang</span>} unit="g"
         min={1} max={MAX_RECORDED_UNIT_COUNT} value={line.gramsPerTray || ""}
         onChange={(event) => change({ gramsPerTray: Number(event.target.value) })} />
-      <button className="button button--outline" type="button" aria-label={`Hapus bahan ${position}`} onClick={remove}>Hapus</button>
+      <DeleteButton label={`Hapus bahan ${position}`} onClick={remove} />
     </li>
   );
 }

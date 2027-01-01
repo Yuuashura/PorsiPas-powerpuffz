@@ -152,10 +152,10 @@ test("a sale cannot be deleted from another bakery, and closing never mixes with
   const { businessDate, path } = await openDay(api);
   const entry = sale(3);
   await expectStatus(api, `${path}/sales`, 200, entry);
-  await pool.query("INSERT INTO production_days (bakery_id, business_date) VALUES ('dapur-unyil', $1)", [businessDate]);
-  await pool.query("UPDATE workspace_accounts SET bakery_id = 'dapur-unyil'");
-  await pool.query("UPDATE workspace_sessions SET bakery_id = 'dapur-unyil'");
-  await pool.query("UPDATE bakeries SET operation_mode = 'planning' WHERE id = 'dapur-unyil'");
+  await pool.query("INSERT INTO production_days (bakery_id, business_date) VALUES ('dapur-roti', $1)", [businessDate]);
+  await pool.query("UPDATE workspace_accounts SET bakery_id = 'dapur-roti'");
+  await pool.query("UPDATE workspace_sessions SET bakery_id = 'dapur-roti'");
+  await pool.query("UPDATE bakeries SET operation_mode = 'planning' WHERE id = 'dapur-roti'");
   await expectStatus(api, `${path}/sales/${entry.id}`, 404, {}, "DELETE");
   await pool.query("UPDATE workspace_accounts SET bakery_id = $1", [planningBakery]);
   await pool.query("UPDATE workspace_sessions SET bakery_id = $1", [planningBakery]);
@@ -429,8 +429,8 @@ test("a plan of 0 trays, also one that was lowered, does not hold on to a yield 
   await forecast(8);
   await draft(0, 3);
   await pool.query(schema);
-  await expectStatus(api, "/catalog/UNY-KJU", 200, {
-    code: cheese, name: "Unyil Keju", kind: "Gurih", variety: "Topping keju", unitsPerTray: 20,
+  await expectStatus(api, "/catalog/ROTI-KJU", 200, {
+    code: cheese, name: "Roti Keju", kind: "Gurih", variety: "Topping keju", unitsPerTray: 20,
     recipe: [{ materialCode: "ADONAN", gramsPerTray: 550 }, { materialCode: "KEJU", gramsPerTray: 100 }], openingUnits: 0, openingCostIdr: null,
   }, "PUT");
   const lowered = (await api.get<ProductionDay>("/production")).products.find(({ code }) => code === cheese);
@@ -443,11 +443,11 @@ test("a plan of 0 trays, also one that was lowered, does not hold on to a yield 
 
 test("the morning check ignores bread of another bakery and refuses more than was stored", () => withBakery(async ({ api, pool }) => {
   const { businessDate, products } = await api.get<OperationDay>("/operation-days/current");
-  await pool.query("INSERT INTO production_days (bakery_id, business_date) VALUES ('dapur-unyil', $1::date - 1)", [businessDate]);
+  await pool.query("INSERT INTO production_days (bakery_id, business_date) VALUES ('dapur-roti', $1::date - 1)", [businessDate]);
   await pool.query(`INSERT INTO daily_product_results (bakery_id, business_date, product_code, morning_units, produced_units, sold_units)
-    VALUES ('dapur-unyil', $1::date - 1, $2, 9, 0, 0)`, [businessDate, bread]);
+    VALUES ('dapur-roti', $1::date - 1, $2, 9, 0, 0)`, [businessDate, bread]);
   await pool.query(`INSERT INTO bread_lots (bakery_id, business_date, product_code, id, origin_date, origin_at, source, available_units, unit_cost_idr, stored_units)
-    VALUES ('dapur-unyil', $1::date - 1, $2, 'asing', $1::date - 1, now(), 'production', 0, 9999, 9)`, [businessDate, bread]);
+    VALUES ('dapur-roti', $1::date - 1, $2, 'asing', $1::date - 1, now(), 'production', 0, 9999, 9)`, [businessDate, bread]);
   await expectStatus(api, `/operation-days/${businessDate}/morning`, 400, {
     counts: products.map(({ code, openingUnits }) => ({ productCode: code, units: openingUnits + (code === bread ? 5 : 0) })),
   });

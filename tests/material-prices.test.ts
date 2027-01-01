@@ -40,14 +40,14 @@ test("movements can be narrowed to purchases, corrections or production, which n
   await expectStatus(api, "/inventory/adjustments", 200, { ...receipt(500, 30_000), materialCode: "ADONAN" });
   await expectStatus(api, "/inventory/adjustments", 200, { id: randomUUID(), materialCode: "KEJU", kind: "correction", grams: 1, expectedGrams: (await stockOf(api, "KEJU"))?.stockGrams, note: "Hitung fisik" });
   await expectStatus(api, `${day}/morning`, 200, { counts: products.map(({ code }) => ({ productCode: code, units: 0 })) });
-  await expectStatus(api, `${day}/production-draft`, 200, { selections: [{ productCode: "UNY-CKT", trays: 1, previousTrays: null, usedTrays: 0 }], acknowledgeShortage: true });
-  await expectStatus(api, `${day}/production-stage`, 200, { id: randomUUID(), productCode: "UNY-CKT", trays: 1, units: 12, usage: { ADONAN: 100, COKELAT: 20 } });
+  await expectStatus(api, `${day}/production-draft`, 200, { selections: [{ productCode: "ROTI-CKT", trays: 1, previousTrays: null, usedTrays: 0 }], acknowledgeShortage: true });
+  await expectStatus(api, `${day}/production-stage`, 200, { id: randomUUID(), productCode: "ROTI-CKT", trays: 1, units: 12, usage: { ADONAN: 100, COKELAT: 20 } });
 
   assert.deepEqual((await movementsOf(api, "receipt")).map(({ materialCode, costPerKgIdr }) => [materialCode, costPerKgIdr]), [["ADONAN", 30_000]]);
   assert.deepEqual((await movementsOf(api, "correction")).map(({ materialCode, note }) => [materialCode, note]), [["KEJU", "Hitung fisik"]]);
   const used = await movementsOf(api, "usage");
   assert.deepEqual(used.map(({ materialCode }) => materialCode).sort(), ["ADONAN", "COKELAT"]);
-  assert.ok(used.every(({ note, costPerKgIdr }) => note === "Untuk Unyil Cokelat" && costPerKgIdr === null));
+  assert.ok(used.every(({ note, costPerKgIdr }) => note === "Untuk Roti Cokelat" && costPerKgIdr === null));
   assert.equal((await movementsOf(api)).length, 4);
   await expectStatus(api, "/inventory/movements?kind=lain", 400);
 }, true));
@@ -61,11 +61,11 @@ test("only a material without recipe or production can be removed", () => withBa
   await expectStatus(neighbour, "/inventory/materials", 201, flour);
 
   const refused = await (await remove(api, "ADONAN", 409)).json();
-  assert.match(refused.message, /masih dipakai di resep .*Unyil Cokelat/);
+  assert.match(refused.message, /masih dipakai di resep .*Roti Cokelat/);
   await pool.query("DELETE FROM recipe_materials WHERE material_code = 'KEJU'");
   await pool.query(
     `INSERT INTO daily_product_results (bakery_id, business_date, product_code, morning_units, produced_units, sold_units)
-     SELECT bakery_id, max(business_date), 'UNY-KJU', 0, 0, 0 FROM production_days WHERE bakery_id = $1 GROUP BY 1 ON CONFLICT DO NOTHING`, [planningBakery]);
+     SELECT bakery_id, max(business_date), 'ROTI-KJU', 0, 0, 0 FROM production_days WHERE bakery_id = $1 GROUP BY 1 ON CONFLICT DO NOTHING`, [planningBakery]);
   await pool.query(
     `INSERT INTO daily_material_usage (bakery_id, business_date, material_code, before_grams, used_grams)
      SELECT bakery_id, max(business_date), 'KEJU', 100, 5 FROM production_days WHERE bakery_id = $1 GROUP BY 1`, [planningBakery]);

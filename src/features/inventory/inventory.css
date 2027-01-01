@@ -7,17 +7,6 @@
   margin-inline-start: 10px;
 }
 
-/* Deleting is rare, so it stays quieter than the two daily actions. */
-.material-table__delete {
-  min-height: 44px;
-  padding-inline: 4px;
-  color: var(--red);
-  font-size: 0.9rem;
-  font-weight: 650;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
 .inventory-layout > .panel > .stacked-field {
   margin-block: 12px;
 }
@@ -134,8 +123,8 @@
     margin: 0;
   }
 
-  .material-table__delete {
+  .material-table__actions > .delete-button {
     position: absolute;
-    inset: 2px 8px auto auto;
+    inset: 2px 4px auto auto;
   }
 }

@@ -70,7 +70,7 @@ const forecast: GuideTopic = {
     "Pilih produk di bagian atas.",
     `Jika produk itu sudah punya ${FORECAST_HISTORY_DAYS} catatan, baca Perkiraan untuk rencana. Aplikasi sudah menghitungnya.`,
     `Jika catatannya kurang dari ${FORECAST_HISTORY_DAYS}, isi Perkiraan permintaan dengan taksiranmu, lalu pilih Simpan perkiraan.`,
-    "Punya buku penjualan lama? Buka Masukkan riwayat penjualan awal, isi tanggal dan jumlah terjual, lalu pilih Simpan riwayat.",
+    "Punya catatan penjualan dari sebelum memakai PorsiPas? Buka Masukkan riwayat penjualan awal, isi tanggal dan jumlah terjual, lalu pilih Simpan riwayat. Satu catatan untuk satu hari buka.",
     "Pilih Buka rencana produksi.",
   ],
   fields: [
@@ -78,16 +78,16 @@ const forecast: GuideTopic = {
     { name: "Perkiraan permintaan", rule: `Wajib, ${breadCount} roti`, text: "Taksiranmu untuk satu hari penuh. Jangan dikurangi stok, karena aplikasi yang menguranginya. Berlaku untuk hari ini saja." },
     { name: "Tanggal operasional", rule: "Wajib, sebelum hari ini", text: "Tanggal toko buka di masa lalu. Tanggal yang sudah tercatat di aplikasi ditolak, dan satu tanggal hanya bisa dipilih di satu catatan. Mengisi ulang tanggal riwayat awal menggantikan angka lamanya." },
     { name: "Terjual (roti)", rule: `Wajib, ${breadCount}`, text: "Roti produk ini yang terjual pada tanggal itu." },
-    { name: "Stok habis", rule: "Opsional", text: "Centang jika roti ini habis sebelum toko tutup pada tanggal itu." },
-    { name: "Permintaan tambahan (opsional)", rule: "Opsional", text: "Muncul setelah Stok habis dicentang. Isi roti yang masih dicari pembeli. Isi 0 jika yakin tidak ada, kosongkan jika tidak tahu." },
+    { name: "Stok habis sebelum toko tutup", rule: "Opsional", text: "Centang jika roti ini habis padahal toko masih buka. Pembeli yang datang sesudahnya tidak kebagian, jadi permintaan hari itu bisa lebih besar dari angka terjual." },
+    { name: "Permintaan yang belum terpenuhi (opsional)", rule: "Opsional", text: "Muncul setelah Stok habis dicentang. Isi roti yang masih dicari pembeli. 60 terjual dan 5 masih dicari berarti permintaannya 65, dan angka itulah yang dipakai perkiraan. Isi 0 jika yakin tidak ada, kosongkan jika tidak tahu." },
   ],
   buttons: [
     { name: "Tambah tanggal", text: `Menambah satu catatan. Sekali simpan memuat paling banyak ${FORECAST_HISTORY_DAYS} catatan, dan bisa diulang.` },
-    { name: "Hapus catatan terakhir", text: "Membuang baris terakhir dari formulir. Data yang sudah tersimpan tidak ikut terhapus." },
+    { name: "Tong sampah di catatan", text: "Membuang satu catatan dari formulir. Muncul jika ada lebih dari satu. Data yang sudah tersimpan tidak ikut terhapus." },
     { name: "Rincian penjualan dan permintaan", text: "Menampilkan angka di balik grafik. Minimal 60 roti berarti 60 terjual, tetapi roti itu habis dan sisa permintaannya tidak diketahui." },
   ],
   readings: [
-    { name: "Riwayat permintaan", text: `Grafik ${FORECAST_HISTORY_DAYS} catatan terbaru, yang terlama di kiri. Tanda * berarti permintaan tambahannya tidak diketahui, jadi angka sebenarnya bisa lebih besar.` },
+    { name: "Riwayat permintaan", text: `Grafik ${FORECAST_HISTORY_DAYS} catatan terbaru, yang terlama di kiri. Tanda * berarti roti habis dan permintaan yang belum terpenuhi tidak diketahui, jadi angka sebenarnya bisa lebih besar.` },
     { name: "WMA", text: "Rata-rata yang lebih mementingkan hari terbaru. Catatan terlama dikali 1, berikutnya dikali 2, sampai yang terbaru dikali 7, lalu jumlahnya dibagi 28. Dari 71, 74, 77, 80, 83, 86, dan 89 hasilnya 83." },
     { name: "SMA pembanding", text: "Rata-rata biasa dari catatan yang sama, yaitu jumlahnya dibagi 7. Contoh tadi menghasilkan 80. Hanya untuk dibandingkan, tidak dipakai di rencana." },
     { name: "Perkiraan untuk rencana", text: "WMA yang dibulatkan. Angka inilah yang dipakai Rencana produksi." },
@@ -96,6 +96,7 @@ const forecast: GuideTopic = {
   notes: [
     "Tanggal catatan boleh tidak berurutan. Hari di aplikasi menjadi catatan setelah ditutup, selama produk itu punya stok, produksi, atau catatan stok habis.",
     "Rencana yang sudah disimpan tidak berubah sendiri saat perkiraan berubah. Buka Rencana produksi untuk memperbaruinya.",
+    `Riwayat awal tidak wajib. Tanpa itu, isi perkiraan sendiri setiap hari sampai ada ${FORECAST_HISTORY_DAYS} catatan.`,
     "Riwayat awal tidak bisa dihapus. Jika angkanya salah, isi ulang tanggal yang sama.",
   ],
 };

@@ -15,12 +15,12 @@ import { createApi } from "../server/api";
 import { connectDatabase } from "../server/database";
 import type { Mail, SendMail } from "../server/mailer";
 
-const shiftBakery = "dapur-unyil";
+const shiftBakery = "dapur-roti";
 export const planningBakery = "demo-perencanaan-porsipas";
 
 /** Codes of the two breads both fixture bakeries sell. */
-export const bread = "UNY-CKT";
-export const cheese = "UNY-KJU";
+export const bread = "ROTI-CKT";
+export const cheese = "ROTI-KJU";
 
 export function apiClient(apiBaseUrl: string, sessionCookie: string) {
   async function request(path: string, body?: object, method = "POST") {

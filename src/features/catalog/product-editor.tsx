@@ -65,7 +65,7 @@ function ProductKindField({ product, kind, setKind, planning }: IdentityProps) {
 function ProductIdentityFields({ product, kind, setKind, planning, children }: IdentityProps & { children: ReactNode }) {
   const name = <TextField label="Nama produk" name="name" required rule={productNameProblem} maxLength={80} defaultValue={product?.name} />;
   const code = <TextField label="Kode produk" name="code" required rule={product ? undefined : productCodeProblem}
-    readOnly={Boolean(product)} maxLength={20} defaultValue={product?.code} placeholder="UNY-PDN" autoCapitalize="characters"
+    readOnly={Boolean(product)} maxLength={20} defaultValue={product?.code} placeholder="ROTI-PDN" autoCapitalize="characters"
     hint={product ? undefined : "Huruf, angka, atau tanda hubung, tanpa spasi."} />;
   const variety = <TextField label={planning ? "Varian rasa atau isian (opsional)" : "Varian (opsional)"} name="variety"
     rule={varietyProblem} maxLength={100} defaultValue={product?.variety} placeholder="Misalnya isi cokelat" />;

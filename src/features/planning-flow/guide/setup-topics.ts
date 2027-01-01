@@ -58,7 +58,7 @@ const inventory: GuideTopic = {
   buttons: [
     ...stockButtons,
     { name: "Ubah harga", text: "Mengganti harga per kg untuk bahan di baris itu." },
-    { name: "Hapus", text: "Menghapus bahan beserta riwayat masuk dan koreksinya. Ditolak jika bahan ada di resep atau pernah dipakai produksi." },
+    { name: "Tong sampah", text: "Menghapus bahan di baris itu beserta riwayat masuk dan koreksinya. Ditolak jika bahan ada di resep atau pernah dipakai produksi." },
   ],
   readings: [
     ...stockReadings,
@@ -107,7 +107,7 @@ const productForm: GuideTopic = {
   ],
   buttons: [
     { name: "Tambah baris bahan", text: "Menambah satu bahan ke resep. Tombolnya mati jika masih ada baris yang bahannya belum dipilih, atau semua bahan di Persediaan sudah masuk resep." },
-    { name: "Hapus di baris resep", text: "Membuang satu bahan dari formulir. Resepnya baru berubah setelah kamu memilih Simpan produk." },
+    { name: "Tong sampah di baris resep", text: "Membuang satu bahan dari formulir. Resepnya baru berubah setelah kamu memilih Simpan produk." },
     ...productButtons,
   ],
   readings: [

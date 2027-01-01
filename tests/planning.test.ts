@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { filledPortions, replaySales, restorePortions, type BreadLot } from "../shared/bread-stock";
 import { estimateRecipeCostIdr } from "../shared/catalog";
-import { isFreeDay, readHistory } from "../src/features/planning-flow/forecast/history-draft";
+import { isFreeDay, newHistoryRow, readHistory } from "../src/features/planning-flow/forecast/history-draft";
 import { assessCorrection, canCorrect, correctionProblem, morningCounts } from "../src/features/planning-flow/operations/morning-draft";
 import { assessStage, newStage } from "../src/features/planning-flow/production/stage-draft";
 import { assessPlan, currentSelection, planBasis, startPlan } from "../src/features/planning-flow/planning/plan-draft";
@@ -287,21 +287,31 @@ test("production tells a missing setup apart from fields the staff can still fil
 });
 
 test("a day that one history row has taken is no longer free for the others", () => {
-  const dates = ["2026-12-26", "", "2026-12-20"];
-  assert.deepEqual([0, 1, 2].map((rowId) => isFreeDay("2026-12-26", dates, rowId)), [true, false, false]);
-  assert.equal(isFreeDay("2026-12-21", dates, 1), true);
+  const rows = ["2026-12-26", "", "2026-12-20"].map((date, id) => ({ id, date }));
+  assert.deepEqual(rows.map(({ id }) => isFreeDay("2026-12-26", rows, id)), [true, false, false]);
+  assert.equal(isFreeDay("2026-12-21", rows, 1), true);
 });
 
 test("history keeps an unknown shortfall apart from a known zero", () => {
   const fields = new FormData();
   for (const [name, value] of [
-    ["date-1", "2026-12-01"], ["sold-1", "40"], ["stockout-1", "on"], ["unmet-1", ""],
-    ["date-2", "2026-12-02"], ["sold-2", "38"], ["stockout-2", "on"], ["unmet-2", "0"],
-    ["date-3", "2026-12-03"], ["sold-3", "0"],
+    ["sold-1", "40"], ["stockout-1", "on"], ["unmet-1", ""],
+    ["sold-2", "38"], ["stockout-2", "on"], ["unmet-2", "0"],
+    ["sold-3", "0"],
   ]) fields.set(name, value);
-  assert.deepEqual(readHistory(fields, [1, 2, 3]), [
+  const rows = ["2026-12-01", "2026-12-02", "2026-12-03"].map((date, index) => ({ id: index + 1, date }));
+  assert.deepEqual(readHistory(fields, rows), [
     { businessDate: "2026-12-01", soldUnits: 40, stockout: true, unmetUnits: null },
     { businessDate: "2026-12-02", soldUnits: 38, stockout: true, unmetUnits: 0 },
     { businessDate: "2026-12-03", soldUnits: 0, stockout: false, unmetUnits: null },
   ]);
+});
+
+test("a history row that is taken out leaves the days around it alone, and a new one starts empty", () => {
+  const rows = [1, 2, 3].map((id) => ({ id, date: `2026-12-0${id}` }));
+  const fields = new FormData();
+  for (const { id } of rows) fields.set(`sold-${id}`, String(id * 10));
+  const left = rows.filter(({ id }) => id !== 2);
+  assert.deepEqual(readHistory(fields, left).map(({ businessDate, soldUnits }) => [businessDate, soldUnits]), [["2026-12-01", 10], ["2026-12-03", 30]]);
+  assert.deepEqual([newHistoryRow(), newHistoryRow(left)], [{ id: 1, date: "" }, { id: 4, date: "" }]);
 });

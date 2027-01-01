@@ -3,6 +3,7 @@ import { filledPortions, restorePortions, takeFifo, validPortions, type BreadLot
 import { MAX_RECORDED_UNIT_COUNT } from "../../../../shared/counts";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
+import { TrashCan } from "../../../components/delete-button";
 import { QuantityField } from "../../../components/quantity-field";
 import { SendButton, SubmitButton } from "../../../components/submit-button";
 import { formatDate, formatLocalTime, formatNumber } from "../../../lib/format";
@@ -57,7 +58,7 @@ function DeleteSale({ sale, date, checkLater, onDeleted }: {
   }
 
   return (
-    <SendButton sending={sending} busyLabel="Menghapus…" onSend={remove}>Hapus penjualan</SendButton>
+    <SendButton sending={sending} busyLabel="Menghapus…" onSend={remove}><TrashCan />Hapus penjualan</SendButton>
   );
 }
 

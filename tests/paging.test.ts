@@ -56,7 +56,7 @@ const batchRows = (columns: string, values: string) => `
     INSERT INTO drying_batches (bakery_id, id, business_date, product_code, ${columns})
     SELECT $1, 'uji-' || business_date, business_date, 'OLH-KRG', ${values} FROM days RETURNING id
   )
-  INSERT INTO drying_inputs (bakery_id, batch_id, product_code, input_units) SELECT $1, id, 'UNY-CKT', 5 FROM batches`;
+  INSERT INTO drying_inputs (bakery_id, batch_id, product_code, input_units) SELECT $1, id, 'ROTI-CKT', 5 FROM batches`;
 
 test("processed bread keeps waiting batches on the first page and can be narrowed", () => withBakery(async ({ api, pool }) => {
   await pool.query(batchRows("output_unit, output_units, output_recorded_at",
@@ -71,7 +71,7 @@ test("processed bread keeps waiting batches on the first page and can be narrowe
 }, true));
 
 test("dried bread of a shift bakery opens page by page", () => withBakery(async ({ api, pool }) => {
-  await pool.query(batchRows("output_pieces, confirmed_at", "6, now()"), ["dapur-unyil", count]);
+  await pool.query(batchRows("output_pieces, confirmed_at", "6, now()"), ["dapur-roti", count]);
   const rows = await readAll<DryingBatch>(api, "/drying", ({ id }) => id);
   assert.equal(rows.at(-1)?.businessDate, "2025-01-02");
 }));
