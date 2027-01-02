@@ -1,11 +1,9 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { bakeryNameProblem, openingHoursProblem } from "../../../shared/field-rules";
 import { bakeryTimezones, MAX_DAILY_TRAYS, type BakeryProfile, type Workspace } from "../../../shared/workspace";
 import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
 import { SelectField, TextField } from "../../components/form-field";
-import { LogoutButton } from "../../components/logout-button";
 import { PageHeading } from "../../components/page-heading";
 import { PageState } from "../../components/page-state";
 import { QuantityField } from "../../components/quantity-field";
@@ -65,22 +63,8 @@ function ProfileForm({ profile, onSaved, planning }: { profile: BakeryProfile; o
   );
 }
 
-function WorkspaceLinks({ planning, onLogout }: { planning: boolean; onLogout: () => void }) {
-  return (
-    <section className="panel form-stack">
-      <h2>Ruang kerja</h2>
-      <Link className="button button--outline" to="/produk">Atur produk</Link>
-      <Link className="button button--outline" to="/persediaan">Cek persediaan bahan</Link>
-      <Link className="button button--outline" to={planning ? "/stok-pagi" : "/produksi"}>
-        {planning ? "Periksa stok pagi" : "Buka produksi"}
-      </Link>
-      <LogoutButton onLogout={onLogout} />
-    </section>
-  );
-}
-
-export function ProfilePage({ workspace, onChanged, onLogout }: {
-  workspace: Workspace; onChanged: () => void; onLogout: () => void;
+export function ProfilePage({ workspace, onChanged }: {
+  workspace: Workspace; onChanged: () => void;
 }) {
   const { data: profile, error, reload } = useApiData<BakeryProfile>("/api/profile");
   const log = useActivityLog();
@@ -95,10 +79,7 @@ export function ProfilePage({ workspace, onChanged, onLogout }: {
       {error || !profile ? <PageState error={error} retry={reload} /> : (
         <div className="two-column-layout">
           <ProfileForm profile={profile} onSaved={() => { reload(); refresh(); }} planning={planning} />
-          <div className="profile-side">
-            <AccountSettings workspace={workspace} onChanged={refresh} />
-            <WorkspaceLinks planning={planning} onLogout={onLogout} />
-          </div>
+          <AccountSettings workspace={workspace} onChanged={refresh} />
         </div>
       )}
       <ActivityHistory log={log} timezone={workspace.timezone} />

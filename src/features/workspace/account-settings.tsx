@@ -59,7 +59,7 @@ function PasswordSetting({ onChanged }: { onChanged: () => void }) {
     onChanged();
   });
   return (
-    <AccountSetting setting={setting} label="Kata sandi" value="••••••••">
+    <AccountSetting setting={setting} label="Kata sandi" value="••••••••" className="account-setting--password">
       <AccountForm change={change} submitLabel="Simpan kata sandi">
         <PasswordField label="Kata sandi baru" isNew />
       </AccountForm>
