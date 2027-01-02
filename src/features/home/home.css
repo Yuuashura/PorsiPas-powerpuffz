@@ -327,7 +327,7 @@
     padding-inline: 9px;
   }
 
-  .home-actions .button--outline {
+  .home-hero .home-actions a.button--outline {
     padding-inline: 0;
     border: 0;
     background: none;

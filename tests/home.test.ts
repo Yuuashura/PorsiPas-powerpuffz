@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync, statSync } from "node:fs";
-import { areas, changeView, storefront } from "../src/features/home/bakery-tour";
+import { areas, cameraLimits, changeView, storefront } from "../src/features/home/bakery-tour";
 import { readCodeRequest } from "../src/features/access/code-request";
 import { readSignInState } from "../src/features/access/sign-in-state";
 import { formatCountdown } from "../src/lib/format";
@@ -42,12 +42,21 @@ test("the bakery opens for one area at a time and returns to the storefront", ()
   assert.equal(kitchen.open, true);
 });
 
+test("the camera turns freely, and stops tilting and zooming at its limits", () => {
+  assert.equal(changeView(storefront, { turn: -45 }).angle, storefront.angle - 45);
+  assert.equal(changeView(storefront, { turn: 0, tilt: 500 }).elevation, cameraLimits.elevation.max);
+  assert.equal(changeView(storefront, { turn: 0, tilt: -500 }).elevation, cameraLimits.elevation.min);
+  assert.equal(changeView(storefront, { zoom: 5 }).zoom, cameraLimits.zoom.max);
+  assert.equal(changeView(storefront, { zoom: -5 }).zoom, cameraLimits.zoom.min);
+});
+
 test("the local bakery model has a detachable roof, six selectable areas and all its textures", () => {
   const model = new URL("../public/miniatur/toko.glb", import.meta.url);
   const bytes = readFileSync(model);
   assert.equal(bytes.toString("ascii", 0, 4), "glTF");
   const gltf = JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)));
-  const nodes = new Set(gltf.nodes.map(({ name }: { name: string }) => name));
+  // A click is traced to a direct part of the scene, so every area has to be one.
+  const nodes = new Set(gltf.scenes[gltf.scene].nodes.map((index: number) => gltf.nodes[index].name));
   assert.equal(new Set(areas.map(area => area.node)).size, 6);
   for (const name of ["Roof", "Walls", ...areas.map(area => area.node)]) assert.ok(nodes.has(name), name);
   let total = bytes.length;

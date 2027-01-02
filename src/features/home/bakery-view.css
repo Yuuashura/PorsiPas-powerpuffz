@@ -1,7 +1,3 @@
-.bakery-preview {
-  min-width: 0;
-}
-
 .bakery-open {
   display: grid;
   justify-items: center;
@@ -68,6 +64,7 @@ body:has(.bakery-dialog[open]) {
   background: var(--surface);
   color: var(--ink);
   overscroll-behavior: contain;
+  scroll-padding-top: 76px;
   text-align: start;
 }
 
@@ -181,13 +178,13 @@ body:has(.bakery-dialog[open]) {
   border-radius: var(--sketch);
 }
 
-.bakery-camera button:disabled {
+.bakery-camera button[aria-disabled="true"] {
   color: var(--muted);
   background: var(--tint);
   border-style: dashed;
 }
 
-.bakery-camera button:enabled:hover,
+.bakery-camera button:not([aria-disabled="true"]):hover,
 .bakery-areas button[aria-pressed="true"] {
   background: var(--ink);
   color: var(--surface);
@@ -210,20 +207,15 @@ body:has(.bakery-dialog[open]) {
   padding-inline: 9px;
 }
 
+.bakery-notes {
+  display: grid;
+  gap: 6px;
+}
+
 .bakery-notes h3 {
-  font-family: var(--font-heading);
   font-size: 1.5rem;
   font-weight: 750;
   letter-spacing: -0.02em;
-}
-
-.bakery-notes strong {
-  font-size: 0.9rem;
-  color: var(--crust);
-}
-
-.bakery-notes p {
-  margin-top: 8px;
 }
 
 .bakery-areas {
@@ -261,7 +253,8 @@ body:has(.bakery-dialog[open]) {
   background: var(--butter);
 }
 
-@media (width <= 800px) {
+/* A phone held sideways is wide, but too low for the picture and the text side by side. */
+@media (width <= 800px), (height <= 430px) {
   .bakery-tour {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -269,7 +262,6 @@ body:has(.bakery-dialog[open]) {
   .bakery-dialog {
     width: calc(100% - 12px);
     max-height: calc(100dvh - 12px);
-    scroll-padding-top: 74px;
   }
 
   .bakery-dialog > header {

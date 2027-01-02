@@ -90,23 +90,6 @@
   border-inline: 2px solid var(--line);
 }
 
-/* On a phone the text stands between the awning and the shelves, so there the sign hangs from a nail. */
-@media (width <= 780px) {
-  .bread-shop__sign {
-    transform-origin: 50% -26px;
-  }
-
-  .bread-shop__sign::before {
-    inset: -20px auto auto calc(50% - 20px);
-    width: 40px;
-    height: 40px;
-    border: solid var(--line);
-    border-width: 2px 0 0 2px;
-    rotate: 45deg;
-    clip-path: polygon(-10% -10%, 110% -10%, -10% 110%);
-  }
-}
-
 .bread-shop__pause {
   display: none;
 }
