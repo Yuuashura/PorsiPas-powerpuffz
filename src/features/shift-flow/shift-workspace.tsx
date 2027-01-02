@@ -46,7 +46,7 @@ export function ShiftWorkspace({ workspace, onSessionChange, onLogout }: {
         <Route path="/produk/:code" element={<ProductPage />} />
         <Route path="/laporan" element={<ReportsPage />} />
         <Route path="/panduan" element={<Suspense fallback={<PageState error="" retry={reloadDashboard} />}><Guide /></Suspense>} />
-        <Route path="/pengaturan" element={<ProfilePage workspace={workspace} onLogout={onLogout}
+        <Route path="/pengaturan" element={<ProfilePage workspace={workspace}
           onChanged={() => { reloadDashboard(); onSessionChange(); }} />} />
         <Route path="/produksi" element={dashboard
           ? <ProductionPage data={dashboard} reload={reloadDashboard} /> : dashboardPageState} />
