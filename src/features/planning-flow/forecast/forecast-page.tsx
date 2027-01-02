@@ -6,7 +6,7 @@ import { SearchSelect } from "../../../components/search-select";
 import { useApiData } from "../../../lib/api";
 import { NoProducts } from "../no-products";
 import { DemandHistory } from "./demand-history";
-import { ForecastResult } from "./forecast-result";
+import { ForecastBasis, ForecastResult } from "./forecast-result";
 import { HistoryForm } from "./history-form";
 
 function ForecastWorkspace({ day, refresh }: { day: ForecastDay; refresh: () => void }) {
@@ -22,11 +22,8 @@ function ForecastWorkspace({ day, refresh }: { day: ForecastDay; refresh: () => 
         <DemandHistory product={product} />
         <ForecastResult key={formKey} day={day} product={product} onSaved={refresh} />
       </div>
+      <ForecastBasis product={product} />
       {!closed && <HistoryForm key={formKey} date={businessDate} product={product} onSaved={refresh} />}
-      <div className="notice">
-        <h2>Dasar perhitungan</h2>
-        <p>Permintaan harian menjumlahkan penjualan dan permintaan yang masih belum terpenuhi saat tutup.</p>
-      </div>
       <div className="page-actions operation-footer">
         <Link className="button button--primary" to={`/rencana-produksi?produk=${encodeURIComponent(product.code)}`}>Buka rencana produksi</Link>
       </div>

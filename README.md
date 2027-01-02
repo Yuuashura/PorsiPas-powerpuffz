@@ -14,21 +14,34 @@ Karya tim POWERPUFFZ untuk lomba Clean Code INFORMIND FEST Vol. II, subtema EKRA
 ## Fitur
 
 - **Stok pagi.** Roti simpanan diperiksa sebelum dijual. Hitungan yang salah bisa dibetulkan per roti sampai hari ditutup, beserta stok, limbah, dan biayanya.
-- **Perkiraan permintaan.** Rata-rata tertimbang (WMA) memberi bobot lebih besar pada hari terbaru, dengan rata-rata biasa (SMA) sebagai pembanding. Selama catatan belum tujuh hari, perkiraan diisi sendiri.
-- **Rencana produksi.** Kalau kebutuhan tidak pas satu loyang, kedua pilihan ditampilkan beserta kekurangan atau surplusnya. Kapasitas oven dan bahan gabungan semua produk ikut diperiksa. Saat bahan kurang, aplikasi menawarkan rencana lain yang tetap mendahulukan permintaan.
+- **Perkiraan permintaan.** Rata-rata tertimbang (WMA) memberi bobot lebih besar pada hari terbaru, dengan rata-rata biasa (SMA) sebagai pembanding. Hitungannya ditulis lengkap, dan halaman ini menunjukkan rata-rata meleset (MAE) keduanya di toko itu sendiri. Selama catatan belum tujuh hari, perkiraan diisi sendiri.
+- **Rencana produksi.** Rekomendasi loyang dihitung dari perkiraan, stok siap jual, isi per loyang, kapasitas oven, dan bahan yang ada. Kalau kebutuhan tidak pas satu loyang, kedua pilihan ditampilkan beserta kekurangan atau surplusnya. Jumlahnya tetap bisa diubah.
+- **Material Planner.** Kebutuhan bahan dari semua resep di rencana dijumlahkan, lalu dibandingkan dengan stok. Saat bahan atau oven kurang, aplikasi menawarkan rencana lain yang tetap mendahulukan permintaan. Menyimpan rencana belum mengurangi stok bahan.
 - **Produksi bertahap.** Setiap tahap mencatat roti yang jadi dan bahan yang benar-benar terpakai. Stok bahan, roti siap jual, dan biaya berubah bersama atau batal bersama.
 - **Penjualan.** Roti terlama keluar lebih dulu. Asal roti bisa dikoreksi, dan permintaan yang tidak terlayani saat stok habis bisa dicatat.
 - **Tutup hari.** Sisa roti dibagi menjadi simpan, olah, alihkan, dan buang. Hari baru bisa ditutup setelah jumlahnya cocok untuk setiap produk.
-- **Laporan.** Rencana dibanding hasil, bahan terpakai, biaya roti yang dibuang, dan perkembangan tujuh hari terakhir. Sisa yang turun baru dihitung sebagai kemajuan kalau permintaan tetap terpenuhi.
+- **Laporan & Waste Analysis.** Rencana dibanding hasil, bahan terpakai, ke mana sisa setiap roti pergi, biaya yang terbuang, dan perkembangan tujuh hari terakhir. Surplus tidak otomatis dihitung sebagai limbah. Sisa yang turun baru dihitung sebagai kemajuan kalau permintaan tetap terpenuhi dan roti yang dibuang tidak bertambah.
 - **Akun toko.** Daftar dengan kode email, lupa kata sandi, ganti email dengan dua kode, dan riwayat perubahan yang bisa disaring per tanggal.
 - **Pengelola.** Superadmin mengatur akun, kontak di beranda, pendaftaran, dan pengumuman untuk semua toko. Halamannya tidak menampilkan data operasional toko.
 - **Panduan.** Setiap halaman dan isian dijelaskan di dalam aplikasi dan bisa dicari.
 
-| Rencana produksi | Laporan harian |
+| Rencana produksi | Laporan & Waste Analysis |
 |---|---|
-| ![Dua pilihan jumlah loyang untuk Roti Cokelat](docs/gambar/rencana.webp) | ![Rencana, hasil, penjualan, dan pembagian sisa roti](docs/gambar/laporan.webp) |
+| ![Dua pilihan jumlah loyang untuk Roti Cokelat](docs/gambar/rencana.webp) | ![Waste Analysis dengan jumlah sisa setiap roti yang disimpan, diolah, dialihkan, dan dibuang](docs/gambar/laporan.webp) |
 
 ![Dasbor, rencana produksi, dan tutup hari di layar ponsel](docs/gambar/ponsel.webp)
+
+Siklus operasional harian di proposal berjalan di halaman berikut.
+
+| Di proposal | Di aplikasi |
+|---|---|
+| 1. Setup bakery | Pengaturan & oven, Persediaan bahan, Produk & resep |
+| 2. Estimasi permintaan | Perkiraan permintaan |
+| 3. Rencana produksi | Rencana produksi |
+| 4. Kebutuhan bahan | Bagian Material Planner di Rencana produksi |
+| 5. Produksi selesai | Produksi hari ini |
+| 6. Penjualan harian | Catat penjualan |
+| 7. Evaluasi waste | Tutup hari, lalu Laporan & Waste Analysis |
 
 ## Teknologi
 
@@ -151,13 +164,13 @@ Isi angka di kolom tengah, lalu cocokkan dengan kolom kanan.
 | **Persediaan bahan** | Tepung 20.000 g seharga Rp12.000/kg, gula 5.000 g seharga Rp16.000/kg, cokelat 1.500 g seharga Rp90.000/kg | |
 | **Produk & resep** | Roti Cokelat, 12 roti per loyang, resep 400 g tepung + 120 g cokelat + 60 g gula, stok awal 5. Tambahkan juga Puding Roti berjenis **Olahan** dengan satuan bungkus | |
 | **Periksa stok pagi** | 4 roti layak jual | Stok siap jual 4 |
-| **Perkiraan permintaan** | Riwayat tujuh hari, dari yang terlama sampai kemarin: 71, 74, 77, 80, 83, 86, 89 | WMA 83, SMA 80 |
+| **Perkiraan permintaan** | Riwayat tujuh hari, dari kemarin ke belakang: 89, 86, 83, 80, 77, 74, 71. Tanggalnya terisi sendiri | WMA 83, SMA 80 |
 | **Rencana produksi** | 7 loyang, sudah terpilih lebih dulu | Perlu 79 roti. 6 loyang kurang 7, 7 loyang surplus 5 |
 | **Produksi hari ini** | 7 loyang, jadi 82 roti | Bahan berkurang, stok siap jual 86 |
 | **Catat penjualan** | 76 roti | Sisa 10 |
 | **Tutup hari** | Simpan 4, olah 3 menjadi Puding Roti, alihkan 1, buang 2 | Biaya terbuang Rp2.828 |
 | **Olahan sisa** | 3 roti menjadi 2 bungkus | Stok olahan 2 bungkus |
-| **Laporan harian** | | Rencana 84, stok pagi 4, jadi 82, terjual 76, sisa 10. Terpenuhi 100% |
+| **Laporan & Waste Analysis** | | Rencana 84, stok pagi 4, jadi 82, terjual 76, sisa 10. Terpenuhi 100%, dibuang 2 |
 
 Asal setiap angka dijelaskan di [cara menghitung](./docs/perhitungan.md). Petunjuk tiap langkah juga ada di menu **Panduan** dalam aplikasi.
 

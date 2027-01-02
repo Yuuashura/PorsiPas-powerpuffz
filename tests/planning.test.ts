@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { filledPortions, replaySales, restorePortions, type BreadLot } from "../shared/bread-stock";
 import { estimateRecipeCostIdr } from "../shared/catalog";
-import { isFreeDay, newHistoryRow, readHistory } from "../src/features/planning-flow/forecast/history-draft";
+import { isFreeDay, newHistoryRow, readHistory, recordedDays } from "../src/features/planning-flow/forecast/history-draft";
 import { assessCorrection, canCorrect, correctionProblem, morningCounts } from "../src/features/planning-flow/operations/morning-draft";
 import { assessStage, newStage } from "../src/features/planning-flow/production/stage-draft";
-import { assessPlan, currentSelection, planBasis, startPlan } from "../src/features/planning-flow/planning/plan-draft";
+import { assessPlan, currentSelection, planBasis, recommendedTrays, startPlan } from "../src/features/planning-flow/planning/plan-draft";
 import { forecastDemand } from "../shared/forecast";
 import { MAX_RECORDED_UNIT_COUNT } from "../shared/counts";
 import { compareOutcomes, type DayOutcome } from "../shared/reports";
@@ -78,7 +78,9 @@ test("shared materials maximize demand fulfilled before comparing surplus", () =
     businessDate: "2026-12-12", closed: false, trayCapacity: 2, stages: [],
     products: [product("A", 12, 13, 600), product("B", 12, 12, 400), product("C", 8, 7, 200)],
   };
-  assert.deepEqual(summarizePlan(day, { A: 1, B: 1 }).materials.map(({ shortageGrams }) => shortageGrams), [400]);
+  const [{ shortageGrams, uses }] = summarizePlan(day, { A: 1, B: 1 }).materials;
+  assert.equal(shortageGrams, 400);
+  assert.deepEqual(uses, [{ productName: "A", grams: 600 }, { productName: "B", grams: 400 }]);
   const alternative = recommendAlternative(day);
   assert.equal(alternative?.complete, true);
   assert.deepEqual(alternative.selection, { A: 0, B: 1, C: 1 });
@@ -157,6 +159,24 @@ test("a plan changed on another page or device replaces the choice that was made
   assert.deepEqual(currentSelection(later, choices), { A: 4, B: 0, C: 9 });
   assert.deepEqual(startPlan(later, null, choices).selection, { A: 4, B: 0, C: 9 });
   assert.deepEqual(currentSelection({ ...later, businessDate: "2026-12-13" }, choices), { A: 4, B: 0, C: 7 });
+});
+
+test("a choice ends when the bread needs another amount, and outlives a sale or a delivery of materials", () => {
+  const bread = { ...product("A", 12, 50, 1), availableUnits: 4 };
+  const dayOf = (change: Partial<ProductionProduct>): ProductionDay =>
+    ({ businessDate: "2026-12-12", closed: false, trayCapacity: 40, stages: [], products: [{ ...bread, ...change }] });
+  const choices = { businessDate: "2026-12-12", activeCode: "A", selection: { A: 3 }, basis: planBasis(dayOf({})) };
+  assert.deepEqual(currentSelection(dayOf({ soldUnits: 2, availableUnits: 2 }), choices), { A: 3 });
+  assert.deepEqual(currentSelection(dayOf({ materials: bread.materials.map((material) => ({ ...material, stockGrams: 9000 })) }), choices), { A: 3 });
+  assert.deepEqual(currentSelection(dayOf({ forecastUnits: 120 }), choices), { A: 10 });
+  assert.deepEqual(currentSelection(dayOf({ availableUnits: 40 }), choices), { A: 1 });
+});
+
+test("only a finished search recommends trays, and never for a bread without a recipe", () => {
+  const bread = product("A", 12, 25, 1);
+  const best = { selection: { A: 3 }, complete: true, summary: summarizePlan({ businessDate: "2026-12-12", closed: false, trayCapacity: null, stages: [], products: [bread] }, { A: 3 }) };
+  assert.equal(recommendedTrays(best, bread), 3);
+  assert.deepEqual([recommendedTrays({ ...best, complete: false }, bread), recommendedTrays(best, { ...bread, materials: [] }), recommendedTrays(null, bread)], [undefined, undefined, undefined]);
 });
 
 test("saving names every lowered plan and every needed product left at 0 trays", () => {
@@ -313,5 +333,18 @@ test("a history row that is taken out leaves the days around it alone, and a new
   for (const { id } of rows) fields.set(`sold-${id}`, String(id * 10));
   const left = rows.filter(({ id }) => id !== 2);
   assert.deepEqual(readHistory(fields, left).map(({ businessDate, soldUnits }) => [businessDate, soldUnits]), [["2026-12-01", 10], ["2026-12-03", 30]]);
-  assert.deepEqual([newHistoryRow(), newHistoryRow(left)], [{ id: 1, date: "" }, { id: 4, date: "" }]);
+  assert.deepEqual(newHistoryRow(left, []), { id: 4, date: "" }, "nothing is suggested when older days may have a record");
+});
+
+test("the dates of old sales fill themselves in from the newest free day backwards", () => {
+  const today = "2026-12-31";
+  const first = newHistoryRow([], [today]);
+  assert.deepEqual(first, { id: 1, date: "2026-12-30" });
+  assert.deepEqual(newHistoryRow([first], [today]), { id: 2, date: "2026-12-29" });
+  assert.equal(newHistoryRow([{ id: 1, date: "2026-12-20" }, { id: 2, date: "" }], [today]).date, "2026-12-19", "a shop that was closed goes on from its own date");
+  const record = (businessDate: string) => ({ businessDate, soldUnits: 1, stockout: false, unmetUnits: null });
+  const recorded = ["2026-12-28", "2026-12-30"].map(record);
+  assert.equal(newHistoryRow([], recordedDays({ history: recorded, firstDay: today })).date, "2026-12-27", "recorded days are not offered again");
+  assert.deepEqual(recordedDays({ history: Array.from({ length: 7 }, (_, index) => record(`2026-12-2${index}`)), firstDay: today }), []);
+  assert.equal(newHistoryRow([], ["2000-01-01"]).date, "");
 });

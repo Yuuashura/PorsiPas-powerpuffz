@@ -36,7 +36,7 @@ const menuSections = [
   { label: "Operasional harian", links: [
     ["/", "Dasbor hari ini"], ...dailySteps.map(({ path, label }) => [path, label]), ["/roti-kering", "Olahan sisa"],
   ] },
-  { label: "Evaluasi", links: [["/laporan", "Laporan harian"]] },
+  { label: "Evaluasi", links: [["/laporan", "Laporan & Waste Analysis"]] },
 ];
 
 function PlanningNavigation({ workspace, dashboard, sidebarOpen, onLogout }: {
@@ -80,8 +80,7 @@ export function PlanningWorkspace({ workspace, onSessionChange, onLogout }: {
         <Route path="/produk/:code" element={<ProductPage />} />
         <Route path="/stok-pagi" element={<MorningPage />} />
         <Route path="/perkiraan" element={<ForecastPage />} />
-        <Route path="/rencana-produksi" element={<PlanningPage pending={pendingPlan}
-          onInventoryVisit={setPendingPlan} clearPending={() => setPendingPlan(null)} />} />
+        <Route path="/rencana-produksi" element={<PlanningPage pending={pendingPlan} keepPending={setPendingPlan} />} />
         <Route path="/produksi" element={<ProductionPage />} />
         <Route path="/penjualan" element={<SalesPage timezone={workspace.timezone} />} />
         <Route path="/tutup-hari" element={<ClosingPage timezone={workspace.timezone} />} />

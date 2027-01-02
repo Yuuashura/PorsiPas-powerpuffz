@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { searchGuide } from "../src/features/guide/guide-search";
 import { planningGuide } from "../src/features/planning-flow/guide/planning-guide";
 import { shiftGuide } from "../src/features/shift-flow/guide/shift-guide";
+import { subpageTitle } from "../src/features/workspace/subpage-title";
 import { guideAnchor } from "../src/lib/guide-anchor";
 
 // Both modes use the pages in the shared folders, and a few of the fields there belong to one mode only.
@@ -49,6 +50,11 @@ for (const { guide, folder, missing } of modes) {
     assert.equal(new Set(anchors).size, anchors.length);
   });
 }
+
+test("the tab of the guide carries its name, because no menu lists it", () => {
+  assert.equal(subpageTitle("/panduan"), "Panduan");
+  assert.equal(subpageTitle("/panduan/lain"), "Halaman tidak ditemukan");
+});
 
 test("a search in the guide keeps what contains every word and an empty one keeps everything", () => {
   const { termGroups, sections, questions } = planningGuide;

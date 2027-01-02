@@ -72,7 +72,7 @@ export function RecipeFields({ recipe, materials, missingIngredient, change }: {
         <button className="button button--outline" type="button"
           disabled={!unused.length || missingIngredient || recipe.length >= MAX_RECIPE_LINES}
           onClick={() => change([...recipe, newRecipeLine()])}>Tambah baris bahan</button>
-        <Link className="button button--outline" to="/persediaan">Buka persediaan</Link>
+        <Link className="button button--outline" to="/persediaan" target="_blank">Buka persediaan<span className="sr-only"> (tab baru)</span></Link>
       </div>
     </>
   );

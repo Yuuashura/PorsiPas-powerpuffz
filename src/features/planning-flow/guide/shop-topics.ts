@@ -23,7 +23,7 @@ const production: GuideTopic = {
   buttons: [
     { name: "Tutup rencana", text: "Menghentikan rencana satu produk sebelum hari berakhir, misalnya karena bahannya habis. Rencananya tidak bisa dibuka lagi hari ini." },
     { name: "Tambah loyang", text: "Muncul setelah semua loyang tercatat, atau saat rencananya 0 loyang. Membuka Rencana produksi untuk menambah target." },
-    { name: "Bandingkan pilihan batch", text: "Muncul jika roti itu belum punya rencana. Membuka Rencana produksi. Batch berarti jumlah loyang yang dipilih untuk satu roti." },
+    { name: "Bandingkan pilihan batch", text: "Muncul jika roti itu belum punya rencana. Membuka Rencana produksi. Batch berarti satu loyang penuh." },
     { name: "Isi resep", text: "Muncul jika produk belum punya resep. Membuka detail produknya." },
   ],
   readings: [
@@ -91,7 +91,7 @@ const closing: GuideTopic = {
     { name: "Simpan", rule: "Opsional, kosong dihitung 0", text: "Masih layak dan akan dijual lagi. Diperiksa ulang di stok pagi hari berikutnya." },
     { name: "Olah", rule: "Opsional, kosong dihitung 0", text: "Dijadikan produk lain, misalnya roti kering." },
     { name: "Alihkan", rule: "Opsional, kosong dihitung 0", text: "Keluar untuk donasi, promo, atau dimakan sendiri. Tidak dihitung terjual dan tidak dihitung limbah." },
-    { name: "Buang", rule: "Opsional, kosong dihitung 0", text: "Menjadi limbah. Biaya bahannya masuk laporan." },
+    { name: "Buang", rule: "Opsional, kosong dihitung 0", text: "Menjadi limbah. Jumlah dan biaya bahannya tampil di Laporan & Waste Analysis." },
     { name: "Tujuan olahan", rule: "Wajib jika Olah diisi", text: "Produk berjenis Olahan yang akan dihasilkan. Jika daftarnya kosong, pilih Daftarkan produk olahan." },
   ],
   buttons: [
@@ -145,30 +145,30 @@ const processed: GuideTopic = {
 
 const report: GuideTopic = {
   id: "laporan",
-  label: "Laporan harian",
+  label: "Laporan & Waste Analysis",
   path: "/laporan",
-  purpose: "Membaca hasil satu hari dan membandingkannya dengan hari-hari sebelumnya. Judul halamannya Laporan operasional. Tidak ada data yang berubah di sini.",
+  purpose: "Membaca hasil satu hari dan membandingkannya dengan hari-hari sebelumnya. Tidak ada data yang berubah di sini.",
   steps: [
     "Pilih Tanggal operasional.",
     "Baca angka besar di atas, lalu bandingkan rencana dan hasilnya di Rencana dan realisasi.",
+    "Lihat Waste Analysis untuk tahu roti mana yang paling banyak dibuang.",
     "Lihat Perkembangan hari terakhir untuk tahu apakah sisa roti berkurang tanpa membuat pembeli kehabisan.",
   ],
   fields: [{ name: "Tanggal operasional", rule: "Pilih satu", text: "Hari yang ingin dilihat, sampai 120 hari kerja terakhir. Hari libur tidak bisa dipilih." }],
-  buttons: [{ name: "Rincian pemilahan", text: "Menampilkan angka di balik grafik Ke mana sisa roti." }],
   readings: [
     { name: "Terjual", text: "Roti yang terjual hari itu. Penjualan olahan tidak termasuk." },
-    { name: "Surplus, atau Belum terjual", text: "Roti yang tersisa sebelum dipilah. Belum tentu terbuang. Selama hari masih berjalan tulisannya Belum terjual." },
+    { name: "Surplus, atau Belum terjual", text: "Roti yang tersisa saat tutup hari. Belum tentu terbuang. Selama hari masih berjalan tulisannya Belum terjual." },
     { name: "Diolah", text: "Roti yang masuk pilihan Olah." },
     { name: "Dibuang", text: "Roti yang dibuang saat tutup hari ditambah roti simpanan yang tidak layak saat pagi, beserta biaya bahannya. Biaya belum tersedia berarti sebagian rotinya tidak punya catatan biaya." },
-    { name: "Asal limbah hari ini", text: "Muncul jika ada roti simpanan yang tidak layak saat pagi atau loyang yang gagal seluruhnya. Memisahkannya dari roti yang dibuang saat tutup hari." },
+    { name: "Asal limbah hari ini", text: "Muncul jika ada roti yang terbuang atau loyang yang gagal seluruhnya. Roti yang dibuang saat tutup hari dipisahkan dari yang tidak layak saat pagi, lengkap dengan biaya bahannya." },
     { name: "Rencana, Stok pagi, Jadi, Terjual, Sisa", text: "Roti yang ditargetkan, yang sudah ada saat pagi, yang benar-benar dibuat, yang terjual, dan yang tersisa. Sisa adalah stok pagi ditambah jadi dikurangi terjual. Contoh: stok pagi 4, jadi 84, terjual 83, maka sisa 5." },
-    { name: "Perkembangan hari terakhir", text: "Muncul setelah ada dua hari yang ditutup, paling banyak 7 hari kerja. Permintaan adalah roti terjual ditambah yang belum terpenuhi." },
-    { name: "Ke mana sisa roti?", text: "Grafik Simpan, Olah, Alihkan, dan Buang. Angka Buang di sini hanya roti yang dibuang saat tutup hari." },
+    { name: "Perkembangan hari terakhir", text: "Terisi setelah dua hari ditutup, paling banyak 7 hari kerja. Permintaan adalah roti terjual ditambah yang belum terpenuhi." },
+    { name: "Waste Analysis", text: "Ke mana sisa setiap roti pergi: disimpan, diolah, dialihkan, atau dibuang saat tutup hari. Roti yang paling banyak dibuang ada di atas. Grafiknya menjumlahkan semua roti." },
     { name: "Terpenuhi", text: "Roti terjual dibagi roti yang diminta. Contoh: 83 terjual dan 7 lagi masih dicari pembeli berarti 83 dari 90, atau 92,2%. Dibulatkan ke bawah, jadi 100% hanya muncul jika semua permintaan yang tercatat terlayani." },
     { name: "Paling tinggi, dan Belum diketahui", text: "Ada roti yang habis, tetapi berapa roti lagi yang masih dicari pembeli tidak dicatat. Angka sebenarnya bisa lebih rendah." },
     { name: "Tidak ada pembeli", text: "Hari itu tidak ada roti yang terjual dan tidak ada permintaan yang dicatat." },
-    { name: "Kalimat perbandingan", text: "Membandingkan dengan hari kerja sebelumnya. Warnanya hijau hanya jika sisa berkurang dan bagian yang terpenuhi tidak turun." },
-    { name: "Hasil dan stok keluar olahan", text: "Olahan dari roti hari itu, dan produk olahan yang terjual atau keluar pada hari kerja itu. Menunggu hasil berarti jumlahnya belum dikonfirmasi di Olahan sisa." },
+    { name: "Kalimat perbandingan", text: "Membandingkan dengan hari kerja sebelumnya. Warnanya hijau hanya jika sisa berkurang, yang dibuang tidak bertambah, dan bagian yang terpenuhi tidak turun." },
+    { name: "Hasil dan stok keluar olahan", text: "Olahan dari roti hari itu, dan produk olahan yang terjual atau keluar pada hari kerja itu. Menunggu hasil berarti jumlahnya belum dikonfirmasi di Olahan sisa. Gagal berarti hasilnya 0." },
   ],
   notes: ["Laporan hari yang masih berjalan sudah bisa dibuka. Pemilahannya muncul setelah tutup hari."],
 };

@@ -3,9 +3,8 @@ import { formatNumber, formatShortDate } from "../../../lib/format";
 import { QuantityCell } from "../quantity-cell";
 import { describeServed } from "./served";
 
-function describeSurplus(change: number) {
-  if (change === 0) return "Sisa roti sama dengan hari sebelumnya.";
-  return `Sisa roti ${change < 0 ? "berkurang" : "bertambah"} ${formatNumber(Math.abs(change))} dibanding hari sebelumnya.`;
+function describeChange(change: number) {
+  return change === 0 ? "tetap" : `${change < 0 ? "berkurang" : "bertambah"} ${formatNumber(Math.abs(change))}`;
 }
 
 const services: Record<ReturnType<typeof compareOutcomes>["service"], string> = {
@@ -16,10 +15,11 @@ const services: Record<ReturnType<typeof compareOutcomes>["service"], string> = 
 };
 
 function Verdict({ current, previous }: { current: DayOutcome; previous: DayOutcome }) {
-  const { surplusChange, service, better } = compareOutcomes(current, previous);
+  const { surplusChange, wasteChange, service, better } = compareOutcomes(current, previous);
   return (
     <p className={`notice section-note${better ? " notice--success" : ""}`}>
-      {describeSurplus(surplusChange)} {services[service]}
+      {formatShortDate(current.businessDate)} dibanding {formatShortDate(previous.businessDate)}: sisa roti {describeChange(surplusChange)}, yang
+      dibuang {describeChange(wasteChange)}. {services[service]}
     </p>
   );
 }
@@ -27,7 +27,12 @@ function Verdict({ current, previous }: { current: DayOutcome; previous: DayOutc
 /** Whether the shop wastes less bread without turning buyers away, which no single day can show. */
 export function RecentDays({ days }: { days: DayOutcome[] }) {
   const [current, previous] = days;
-  if (!previous) return null;
+  if (!previous) return (
+    <section className="panel form-stack">
+      <h2>Perkembangan hari terakhir</h2>
+      <p className="muted">Belum ada hari sebelumnya untuk dibandingkan. Sisa, limbah, dan permintaan yang terpenuhi dibandingkan mulai hari kedua.</p>
+    </section>
+  );
   return (
     <section className="panel" aria-labelledby="recent-days-title">
       <h2 id="recent-days-title">Perkembangan {formatNumber(days.length)} hari terakhir</h2>
@@ -37,7 +42,7 @@ export function RecentDays({ days }: { days: DayOutcome[] }) {
         <tbody role="rowgroup">{days.map((day) => (
           <tr role="row" key={day.businessDate}>
             <th scope="row" role="rowheader"><time dateTime={day.businessDate}>{formatShortDate(day.businessDate)}</time></th>
-            <QuantityCell label="Permintaan" value={day.demandUnits} />
+            <td role="cell"><span className="card-table__label" aria-hidden="true">Permintaan</span>{day.incomplete && "Minimal "}{formatNumber(day.demandUnits)}</td>
             <td role="cell"><span className="card-table__label" aria-hidden="true">Terpenuhi</span>{describeServed(day)}</td>
             <QuantityCell label="Sisa" value={day.surplusUnits} />
             <QuantityCell label="Dibuang" value={day.wasteUnits} />

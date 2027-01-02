@@ -34,13 +34,15 @@ export function fulfilment({ soldUnits, demandUnits, incomplete }: DayOutcome) {
   return incomplete || demandUnits === 0 ? null : soldUnits / demandUnits;
 }
 
-/** Less surplus only counts as progress while buyers are served at least as well as before. */
+/** Less surplus only counts as progress while buyers are served at least as well as before and no more bread is thrown away. */
 export function compareOutcomes(current: DayOutcome, previous: DayOutcome) {
   const [served, servedBefore] = [fulfilment(current), fulfilment(previous)];
   const surplusChange = current.surplusUnits - previous.surplusUnits;
-  if (served === null || servedBefore === null) return { surplusChange, service: "unknown" as const, better: false };
-  if (served < servedBefore) return { surplusChange, service: "less" as const, better: false };
-  return { surplusChange, service: served > servedBefore ? "more" as const : "same" as const, better: surplusChange < 0 };
+  const wasteChange = current.wasteUnits - previous.wasteUnits;
+  if (served === null || servedBefore === null) return { surplusChange, wasteChange, service: "unknown" as const, better: false };
+  if (served < servedBefore) return { surplusChange, wasteChange, service: "less" as const, better: false };
+  const service = served > servedBefore ? "more" as const : "same" as const;
+  return { surplusChange, wasteChange, service, better: surplusChange < 0 && wasteChange <= 0 };
 }
 
 export type ReportData = { dates: string[]; report: DayReport | null };

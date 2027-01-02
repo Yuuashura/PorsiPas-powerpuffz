@@ -9,14 +9,15 @@ import { DeleteButton } from "../../../components/delete-button";
 import { QuantityField } from "../../../components/quantity-field";
 import { SubmitButton } from "../../../components/submit-button";
 import { useJsonAction } from "../../../components/use-json-action";
-import { isFreeDay, newHistoryRow, readHistory, type HistoryRow } from "./history-draft";
+import { formatDayRange } from "../../../lib/format";
+import { isFreeDay, newHistoryRow, readHistory, recordedDays, type HistoryRow } from "./history-draft";
 
 /** What this form is for, whether the shop needs it, and the one box that is not clear by itself. */
 function HistoryIntro({ product: { name, history } }: { product: DemandForecast }) {
   return (
     <>
       <p>Punya catatan penjualan {name} dari sebelum memakai PorsiPas? Salin ke sini, satu catatan untuk satu hari buka.
-        Tanggalnya boleh tidak berurutan.</p>
+        {history.length < FORECAST_HISTORY_DAYS && " Tanggalnya terisi sendiri dari hari terbaru ke belakang. Ubah kalau toko sempat libur."}</p>
       <p>{history.length < FORECAST_HISTORY_DAYS
         ? `Perkiraan otomatis muncul setelah terkumpul ${FORECAST_HISTORY_DAYS} catatan, sekarang ${history.length} dari ${FORECAST_HISTORY_DAYS}. Tidak punya catatan lama? Lewati saja, karena catatannya bertambah setiap kali kamu menutup hari.`
         : `${name} sudah punya ${FORECAST_HISTORY_DAYS} catatan, jadi perkiraannya sudah otomatis. Isi ini hanya untuk menambah hari yang terlewat atau membetulkan riwayat awal.`}</p>
@@ -55,7 +56,8 @@ export function HistoryForm({ date, product, onSaved }: { date: string; product:
   const confirm = useConfirmAction();
   const { send, sending } = useJsonAction();
   const showToast = useToast();
-  const [rows, setRows] = useState([newHistoryRow()]);
+  const knownDays = recordedDays(product);
+  const [rows, setRows] = useState(() => [newHistoryRow([], knownDays)]);
 
   async function remove({ id }: HistoryRow, position: number) {
     if (!await confirm({
@@ -71,14 +73,15 @@ export function HistoryForm({ date, product, onSaved }: { date: string; product:
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     const history = readHistory(new FormData(event.currentTarget), rows);
+    const days = history.map(({ businessDate }) => businessDate).sort();
     if (!await confirm({
       title: "Simpan riwayat penjualan?",
-      description: "Entri riwayat awal pada tanggal yang sama akan diperbarui. Aplikasi akan menghitung ulang perkiraan.",
+      description: `${history.length} catatan untuk ${formatDayRange(days[0], days[days.length - 1])}. Riwayat awal pada tanggal yang sama diperbarui, lalu perkiraannya dihitung ulang.`,
       confirmLabel: "Simpan riwayat",
     })) return;
     if (!await send(`/api/operation-days/${date}/history`, { productCode: product.code, history })) return;
     showToast("success", "Riwayat tersimpan. Perkiraan sudah diperbarui.");
-    setRows((current) => [newHistoryRow(current)]);
+    setRows((current) => [newHistoryRow(current, knownDays)]);
     onSaved();
   }
 
@@ -92,7 +95,7 @@ export function HistoryForm({ date, product, onSaved }: { date: string; product:
           remove={(position) => void remove(row, position)} />)}
         <div className="page-actions">
           {rows.length < FORECAST_HISTORY_DAYS && <button className="button button--outline" type="button" disabled={sending}
-            onClick={() => setRows([...rows, newHistoryRow(rows)])}>Tambah tanggal</button>}
+            onClick={() => setRows([...rows, newHistoryRow(rows, knownDays)])}>Tambah tanggal</button>}
           <SubmitButton sending={sending}>Simpan riwayat</SubmitButton>
         </div>
       </form>

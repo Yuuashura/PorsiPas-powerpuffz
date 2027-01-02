@@ -18,6 +18,13 @@
   text-wrap: balance;
 }
 
+.home-tagline {
+  display: block;
+  margin-bottom: 14px;
+  font-family: var(--font-heading);
+  font-size: 1.25rem;
+}
+
 /* A marker stroke behind the heading shows where the menu link has landed. Inline, so it follows the words onto a second line. */
 .home h2 {
   display: inline;

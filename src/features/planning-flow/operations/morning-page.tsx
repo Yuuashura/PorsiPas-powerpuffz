@@ -63,7 +63,7 @@ function MorningStatus({ assessment, correctable }: { assessment: ReturnType<typ
     <div className={`notice${complete ? " notice--success" : ""}`} role="status">
       <h2>Total {formatNumber(fitUnits)} roti layak jual</h2>
       <p>{confirmed ? "Stok pagi sudah dikonfirmasi." : advice}</p>
-      {unfitTotal > 0 && <p>{formatNumber(unfitTotal)} roti tidak layak jual {confirmed ? "tercatat" : "akan tercatat"} di laporan limbah.</p>}
+      {unfitTotal > 0 && <p>{formatNumber(unfitTotal)} roti tidak layak jual {confirmed ? "tercatat" : "akan tercatat"} sebagai limbah di Waste Analysis.</p>}
       {correctable && <p>Ada yang salah hitung? Pilih Ubah hitungan di roti itu sebelum tutup hari.</p>}
     </div>
   );
@@ -94,7 +94,7 @@ function MorningForm({ day, correct, reload }: { day: OperationDay; correct: (co
     if (!complete || confirmed || day.closed || sending) return;
     if (unfitTotal > 0 && !await confirm({
       title: `Catat ${formatNumber(unfitTotal)} roti tidak layak jual?`,
-      description: `${unfit.map(({ name, units }) => `${name} ${formatNumber(units)} roti`).join(", ")}. Roti ini keluar dari stok dan masuk laporan limbah. Jika ternyata salah hitung, angkanya bisa diubah sebelum tutup hari.`,
+      description: `${unfit.map(({ name, units }) => `${name} ${formatNumber(units)} roti`).join(", ")}. Roti ini keluar dari stok dan masuk Waste Analysis sebagai limbah. Jika ternyata salah hitung, angkanya bisa diubah sebelum tutup hari.`,
       confirmLabel: "Konfirmasi stok pagi",
     })) return;
     if (!await save("morning", { counts: day.products.map(({ code }) => ({ productCode: code, units: Number(counts[code]) })) })) return reload();
@@ -106,7 +106,7 @@ function MorningForm({ day, correct, reload }: { day: OperationDay; correct: (co
     <form className="operation-flow" onSubmit={submit} aria-busy={sending}>
       <div className="notice">
         <h2>Jumlah awal berasal dari sisa yang disimpan</h2>
-        <p>Periksa roti secara fisik. Isi 0 jika tidak ada yang layak jual. Selisih dari sisa yang disimpan kemarin masuk laporan limbah. Untuk produk baru, selisihnya hanya mengoreksi stok awal.</p>
+        <p>Periksa roti secara fisik. Isi 0 jika tidak ada yang layak jual. Selisih dari sisa yang disimpan kemarin masuk Waste Analysis sebagai limbah. Untuk produk baru, selisihnya hanya mengoreksi stok awal.</p>
       </div>
       <MorningTable day={day} counts={counts} sending={sending} correct={correct} change={(code, count) => setTyped({ ...typed, [code]: count })} />
       <MorningStatus assessment={assessment} correctable={day.products.some((product) => canCorrect(day, product))} />

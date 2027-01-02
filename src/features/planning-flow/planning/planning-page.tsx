@@ -27,7 +27,7 @@ export function PlanningPage(props: PendingPlan) {
   return (
     <>
       <PageHeading title="Rencana produksi hari ini"
-        description="Pilih atau isi jumlah loyang berdasarkan perkiraan permintaan, stok siap jual, dan bahan yang tersedia." />
+        description="Rekomendasi loyang dihitung dari perkiraan permintaan, stok siap jual, oven, dan bahan. Kamu tetap bisa mengubahnya." />
       {data !== undefined && <OutdatedNotice error={error} retry={reload} />}
       <PlanningContent production={production} {...props} />
     </>

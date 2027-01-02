@@ -36,6 +36,7 @@ function StageMaterials({ product, assessment: { fields, usesNothing }, sending,
   if (!fields.length) return <p className="notice">Produk ini belum memiliki resep bahan. <Link to={`/produk/${product.code}`}>Isi resep</Link></p>;
   return (
     <div className="stage-materials">
+      <p className="muted">Terisi dari resep. Ubah sesuai bahan yang benar-benar terpakai.</p>
       {fields.map(({ code, name, stockGrams, value }, index) => (
         <QuantityField key={code} label={name} hint={`${formatNumber(stockGrams)} g tersedia`} unit="g"
           max={Math.min(stockGrams, MAX_RECORDED_UNIT_COUNT)} value={value} readOnly={sending}

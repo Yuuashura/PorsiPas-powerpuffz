@@ -1,6 +1,6 @@
-import { useId, useState, type SubmitEvent } from "react";
+import { useId, useMemo, useState, type SubmitEvent } from "react";
 import { Link } from "react-router-dom";
-import { draftTrays, type TraySelection } from "../../../../shared/planning";
+import { draftTrays, recommendAlternative, type TraySelection } from "../../../../shared/planning";
 import type { ProductionDay } from "../../../../shared/production";
 import { useConfirmAction } from "../../../components/action-confirmation";
 import { useToast } from "../../../components/action-toast";
@@ -12,7 +12,7 @@ import { formatNumber } from "../../../lib/format";
 import { useOperationWrite } from "../operations/use-operation-day";
 import { BatchChoices } from "./batch-choices";
 import { PlanAlternative } from "./plan-alternative";
-import { assessPlan, currentSelection, planBasis, startPlan, type PlanChoices } from "./plan-draft";
+import { assessPlan, currentSelection, planBasis, recommendedTrays, startPlan, type PlanChoices } from "./plan-draft";
 import { PlanMaterials } from "./plan-materials";
 
 function PlanProducts({ day, selection, activeCode, choose }: {
@@ -79,8 +79,8 @@ function PlanActions({ sending, disabled, onInventoryVisit }: { sending: boolean
   );
 }
 
-/** Choices that outlive this page. Someone who tops up materials comes back to the same plan. */
-export type PendingPlan = { pending: PlanChoices | null; onInventoryVisit: (plan: PlanChoices) => void; clearPending: () => void };
+/** Choices that outlive this page until they are saved. Someone who tops up materials comes back to the same plan. */
+export type PendingPlan = { pending: PlanChoices | null; keepPending: (plan: PlanChoices | null) => void };
 
 /** Stays busy until the reloaded day arrives, because choices made between a save and that reload would belong to neither plan. */
 function usePlanSave(day: ProductionDay, refresh: () => void, onSaved: () => void) {
@@ -99,7 +99,7 @@ function usePlanSave(day: ProductionDay, refresh: () => void, onSaved: () => voi
     if (!await save("production-draft", payload)) return refresh();
     setSavedDay(day);
     if (summary.hasShortage) showToast("warning", "Draf tersimpan. Periksa stok dan resep sebelum produksi.");
-    else showToast("success", "Draf produksi tersimpan.");
+    else showToast("success", "Draf produksi tersimpan. Stok bahan belum berkurang.");
     onSaved();
     refresh();
   }
@@ -107,19 +107,25 @@ function usePlanSave(day: ProductionDay, refresh: () => void, onSaved: () => voi
   return { savePlan, busy };
 }
 
-export function PlanEditor({ day, productCode, pending, onInventoryVisit, clearPending, refresh }: PendingPlan & {
+export function PlanEditor({ day, productCode, pending, keepPending, refresh }: PendingPlan & {
   day: ProductionDay; productCode: string | null; refresh: () => void;
 }) {
   const [draft, setDraft] = useState(() => startPlan(day, productCode, pending));
   const { activeCode, acknowledgedWarning } = draft;
   const selection = currentSelection(day, draft);
-  const { savePlan, busy } = usePlanSave(day, refresh, clearPending);
+  const { savePlan, busy } = usePlanSave(day, refresh, () => keepPending(null));
   const product = day.products.find(({ code }) => code === activeCode) ?? day.products[0];
   const plan = assessPlan(day, selection, acknowledgedWarning);
+  const recommendation = useMemo(() => recommendAlternative(day), [day]);
   const { summary, warning } = plan;
 
+  function change(next: typeof draft) {
+    setDraft(next);
+    keepPending(next);
+  }
+
   function update(trays: TraySelection) {
-    setDraft({ ...draft, selection: trays, basis: planBasis(day), acknowledgedWarning: null, emptied: false });
+    change({ ...draft, selection: trays, basis: planBasis(day), acknowledgedWarning: null, emptied: false });
   }
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
@@ -131,19 +137,19 @@ export function PlanEditor({ day, productCode, pending, onInventoryVisit, clearP
     <form className="operation-flow" onSubmit={submit} aria-busy={busy}>
       <div className="two-column-layout">
         <PlanProducts day={day} selection={selection} activeCode={product.code}
-          choose={(code) => setDraft({ ...draft, activeCode: code, emptied: false })} />
-        <BatchChoices key={product.code} product={product} trays={selection[product.code] ?? draftTrays(product)} emptied={draft.emptied} busy={busy}
+          choose={(code) => change({ ...draft, activeCode: code, emptied: false })} />
+        <BatchChoices key={product.code} product={product} recommended={recommendedTrays(recommendation, product)}
+          trays={selection[product.code] ?? draftTrays(product)} emptied={draft.emptied} busy={busy}
           choose={(trays) => update({ ...selection, [product.code]: trays })} clear={() => setDraft({ ...draft, emptied: true })} />
       </div>
       <PlanStatus summary={summary} trayCapacity={day.trayCapacity} />
       <div className="two-column-layout">
         <PlanMaterials summary={summary} />
-        {plan.needsAlternative && <PlanAlternative day={day} selected={selection} apply={update} />}
+        {plan.needsAlternative && <PlanAlternative day={day} alternative={recommendation} selected={selection} apply={update} />}
       </div>
-      {warning && <ShortageAcknowledgement checked={plan.payload.acknowledgeShortage} disabled={busy}
+      {warning && !summary.capacityExceeded && <ShortageAcknowledgement checked={plan.payload.acknowledgeShortage} disabled={busy}
         change={(acknowledged) => setDraft({ ...draft, acknowledgedWarning: acknowledged ? warning : null })} />}
-      <PlanActions sending={busy} disabled={!plan.canSave}
-        onInventoryVisit={() => onInventoryVisit({ ...draft, activeCode: product.code, selection, basis: planBasis(day) })} />
+      <PlanActions sending={busy} disabled={!plan.canSave} onInventoryVisit={() => keepPending(draft)} />
     </form>
   );
 }

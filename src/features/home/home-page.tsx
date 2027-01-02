@@ -46,9 +46,10 @@ function HeroBanner() {
     <section className="home-hero" id="beranda">
       <HomeDoodles breads={["croissant", "wheat", "bagel", "bun", "slice", "baguette"]} />
       <div className="home-hero__text">
+        <strong className="home-tagline" lang="en">Bake smarter. Waste less.</strong>
         <h1>Berapa roti yang perlu dibuat hari ini?</h1>
         <p>PorsiPas membantu pemilik bakery menghitungnya dari catatan penjualan, stok pagi, kapasitas oven, dan bahan yang ada.
-          Tujuannya mengurangi roti sisa tanpa membuat pembeli kehabisan.</p>
+          Tujuannya menekan food waste tanpa membuat pembeli kehabisan.</p>
         <div className="home-actions">
           <Link className="button button--primary" to="/daftar">Daftarkan bakery</Link>
           <a className="button button--outline" href="#contoh">Lihat contoh hitungan</a>
@@ -95,7 +96,7 @@ function DailyFlow() {
         {dailySteps.map(({ path, label, detail }) => <li key={path}><strong>{label}</strong><span>{detail}</span></li>)}
       </ol>
       <p>Stok bahan berkurang saat hasil produksi dikonfirmasi. Roti yang tersisa bisa disimpan, diolah, dialihkan, atau dibuang,
-        lalu semuanya tercatat di laporan harian.</p>
+        lalu semuanya tercatat di Laporan &amp; Waste Analysis.</p>
     </section>
   );
 }

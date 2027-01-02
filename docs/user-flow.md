@@ -23,7 +23,7 @@ flowchart TD
   H --> I[Catat penjualan dan stok habis]
   I -->|Perlu tambah roti| D
   I --> J[Tutup hari: simpan, olah, alihkan, buang]
-  J --> K[Laporan harian]
+  J --> K[Laporan dan Waste Analysis]
   J --> L[Catat hasil olahan saat selesai]
   K --> M[Mulai hari berikutnya]
   M --> B
@@ -37,12 +37,12 @@ Dasbor menunjukkan langkah yang belum selesai: kapasitas oven, bahan beserta har
 
 1. **Periksa stok pagi.** Hitung roti simpanan yang masih layak jual. Yang tidak layak keluar dari stok dan tercatat sebagai limbah hari itu. Penjualan baru bisa dicatat sesudah langkah ini. Hitungan yang salah bisa dibetulkan per roti sampai hari ditutup.
 2. **Perkiraan permintaan.** Muncul sendiri setelah ada tujuh hari operasional. Supaya tidak perlu menunggu, salin penjualan dari sebelum memakai PorsiPas di **Masukkan riwayat penjualan awal**. Tanpa catatan lama, tulis perkiraan sendiri.
-3. **Rencana produksi.** Pilih salah satu dari dua pembulatan loyang atau isi sendiri. Angka 0 berarti produk sengaja tidak dibuat. Draf belum mengubah stok bahan.
+3. **Rencana produksi.** Pakai rekomendasi loyangnya, pilih pembulatan yang lebih kecil, atau isi sendiri. Angka 0 berarti produk sengaja tidak dibuat. **Material Planner** menjumlahkan bahan dari semua resep dan menandai yang kurang. Draf belum mengubah stok bahan.
 4. **Produksi hari ini.** Koki melihat sisa loyang. Setiap tahap yang selesai dicatat dengan jumlah roti jadi dan gram bahan yang terpakai.
 5. **Catat penjualan.** Roti tertua keluar lebih dulu. Saat stok habis, catat permintaan yang tidak terlayani kalau diketahui.
 6. **Tutup hari.** Bagi seluruh sisa tiap produk. Roti yang masuk Olah butuh produk tujuan berjenis Olahan.
 
-Setelah itu, hasil olahan dicatat kapan pun selesai, dan laporan bisa dibuka per tanggal.
+Setelah itu, hasil olahan dicatat kapan pun selesai. **Laporan & Waste Analysis** bisa dibuka per tanggal dan menunjukkan ke mana sisa setiap roti pergi.
 
 ### Hari berikutnya
 
