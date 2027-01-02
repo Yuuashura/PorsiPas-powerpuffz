@@ -95,9 +95,9 @@ type EditorProps = IdentityProps & {
   | { planning: false; configure?: never }
 );
 
-function productRequest(product: Product | undefined, code: string, planning: boolean) {
-  if (product) return { path: `/api/catalog/${product.code}`, method: "PUT", destination: "/produk", action: "diperbarui" };
-  return { path: "/api/catalog", method: "POST", destination: planning ? `/produk/${code}` : "/produk", action: "ditambahkan" };
+function productRequest(product: Product | undefined) {
+  if (product) return { path: `/api/catalog/${product.code}`, method: "PUT", action: "diperbarui" };
+  return { path: "/api/catalog", method: "POST", action: "ditambahkan" };
 }
 
 export function ProductEditor({ description, configure, children, ...identity }: EditorProps) {
@@ -120,10 +120,10 @@ export function ProductEditor({ description, configure, children, ...identity }:
     if (product && !await confirm({
       title: `Simpan perubahan ${product.name}?`, description, confirmLabel: "Simpan perubahan",
     })) return;
-    const { path, method, destination, action } = productRequest(product, code, planning);
+    const { path, method, action } = productRequest(product);
     if (!await send<{ code: string }>(path, input, method)) return;
     showToast("success", `${input.name} ${action}.`);
-    leadTo(destination);
+    leadTo("/produk");
   }
 
   return (
