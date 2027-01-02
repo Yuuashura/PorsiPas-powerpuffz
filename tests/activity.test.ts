@@ -69,16 +69,16 @@ test("every route that changes shop data has a description", async () => {
 });
 
 test("editing a product notes what it was and what it became", () => withBakery(async ({ api }) => {
-  const edit = { name: "Unyil Cokelat Lumer", kind: "Manis", variety: "Isi cokelat", unitsPerTray: 10, openingUnits: 0, recipe: [{ materialCode: "ADONAN", gramsPerTray: 650 }] };
+  const edit = { name: "Roti Cokelat Lumer", kind: "Manis", variety: "Isi cokelat", unitsPerTray: 10, openingUnits: 0, recipe: [{ materialCode: "ADONAN", gramsPerTray: 650 }] };
   await expectStatus(api, `/catalog/${bread}`, 400, { ...edit, name: " " }, "PUT");
   await expectStatus(api, `/catalog/${bread}`, 200, edit, "PUT");
   await expectStatus(api, `/catalog/${bread}`, 200, edit, "PUT");
   await expectStatus(api, `/inventory/materials/KEJU/price`, 200, { costPerKgIdr: 120_000 }, "PUT");
   const [price, product, ...rest] = await changesOf(api);
   assert.deepEqual(rest, []);
-  assert.equal(product.summary, "Mengubah produk Unyil Cokelat");
+  assert.equal(product.summary, "Mengubah produk Roti Cokelat");
   assert.deepEqual(product.changes, [
-    { label: "Nama", before: "Unyil Cokelat", after: "Unyil Cokelat Lumer" },
+    { label: "Nama", before: "Roti Cokelat", after: "Roti Cokelat Lumer" },
     { label: "Roti per loyang", before: "12", after: "10" },
     { label: "Resep per loyang", before: "Adonan dasar 600 g, Isian cokelat 120 g", after: "Adonan dasar 650 g" },
   ]);
@@ -88,13 +88,13 @@ test("editing a product notes what it was and what it became", () => withBakery(
 test("a working day leaves a readable trail and a repeated request leaves one entry", () => withBakery(async ({ api, base, pool }) => {
   const { businessDate } = await api.get<OperationDay>("/operation-days/current");
   const day = `/operation-days/${businessDate}`;
-  await expectStatus(api, `${day}/morning`, 200, { counts: [{ productCode: bread, units: 4 }, { productCode: "UNY-KJU", units: 8 }] });
+  await expectStatus(api, `${day}/morning`, 200, { counts: [{ productCode: bread, units: 4 }, { productCode: "ROTI-KJU", units: 8 }] });
   const sale = { id: randomUUID(), productCode: bread, units: 3 };
   await expectStatus(api, `${day}/sales`, 200, sale);
   await expectStatus(api, `${day}/sales`, 200, sale);
   await Promise.all([1, 2].map(() => expectStatus(api, `${day}/sales/${sale.id}`, 200, {}, "DELETE")));
   const entries = await changesOf(api);
-  assert.deepEqual(entries.map(({ summary }) => summary).sort(), ["Memeriksa stok pagi", "Mencatat penjualan Unyil Cokelat", "Menghapus penjualan Unyil Cokelat"]);
+  assert.deepEqual(entries.map(({ summary }) => summary).sort(), ["Memeriksa stok pagi", "Mencatat penjualan Roti Cokelat", "Menghapus penjualan Roti Cokelat"]);
   assert.deepEqual(entries.find(({ summary }) => summary.startsWith("Menghapus"))?.changes[0], { label: "Terjual", before: "3 roti", after: "Dihapus" });
 
   const other = { name: "Toko Lain", email: "lain@example.test", password: "kata-sandi-lain" };
@@ -109,7 +109,7 @@ test("a corrected morning count notes both numbers, and a repeated one notes not
   await correct(3);
   await correct(3);
   const [entry, morning, ...rest] = await changesOf(api);
-  assert.deepEqual([entry.summary, entry.changes[0]], ["Mengubah hitungan stok pagi Unyil Cokelat", { label: "Layak jual", before: "4 roti", after: "3 roti" }]);
+  assert.deepEqual([entry.summary, entry.changes[0]], ["Mengubah hitungan stok pagi Roti Cokelat", { label: "Layak jual", before: "4 roti", after: "3 roti" }]);
   assert.deepEqual([morning.summary, rest], ["Memeriksa stok pagi", []]);
 }, true));
 
@@ -126,7 +126,7 @@ test("closing a plan is noted once, and again for a new plan of the same day", (
   await plan([bread]);
   await close(bread);
   const closed = (await changesOf(api)).map(({ summary }) => summary).filter((summary) => summary.startsWith("Menutup rencana"));
-  assert.deepEqual(closed, ["Menutup rencana Unyil Cokelat", "Menutup rencana Unyil Keju", "Menutup rencana Unyil Cokelat"]);
+  assert.deepEqual(closed, ["Menutup rencana Roti Cokelat", "Menutup rencana Roti Keju", "Menutup rencana Roti Cokelat"]);
 }, true));
 
 test("no other spelling of an address changes stock behind the back of the history", () => withBakery(async ({ api }) => {
@@ -150,7 +150,7 @@ test("every write has its own entry, and a day is closed and followed once", () 
     await Promise.all([expectStatus(api, path, 200, body), expectStatus(api, path, 200, body)]);
   }
   assert.deepEqual((await changesOf(api)).map(({ summary }) => summary).sort(), [
-    "Memeriksa stok pagi", "Memulai hari berikutnya", "Mencatat bahan masuk Adonan dasar", "Mencatat penjualan Unyil Cokelat", "Menutup hari",
+    "Memeriksa stok pagi", "Memulai hari berikutnya", "Mencatat bahan masuk Adonan dasar", "Mencatat penjualan Roti Cokelat", "Menutup hari",
   ]);
 }, true));
 

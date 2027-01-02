@@ -30,7 +30,7 @@ function MissingDemand({ items }: { items: ClosingData["items"] }) {
   if (!names.length) return null;
   return (
     <div className="notice forecast-notice">
-      <h2>{names.join(", ")} habis, tetapi permintaan tambahannya belum diisi</h2>
+      <h2>{names.join(", ")} habis, tetapi permintaan yang belum terpenuhi masih kosong</h2>
       <p>Tanpa angka itu, laporan tidak tahu berapa pembeli yang terlayani. Isi dulu di <Link to="/penjualan">Catat penjualan</Link> jika kamu tahu.</p>
     </div>
   );

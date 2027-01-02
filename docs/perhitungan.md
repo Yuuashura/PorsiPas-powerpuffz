@@ -10,6 +10,8 @@ Contoh angkanya mengikuti [panduan 10 menit di README](../README.md#coba-alurnya
 permintaan = roti terjual + permintaan yang belum terpenuhi
 ```
 
+Roti yang habis sebelum toko tutup bisa membuat angka terjual lebih kecil dari permintaannya. Contohnya, 60 roti terjual lalu 5 lagi masih dicari pembeli. Permintaan hari itu 65 roti.
+
 Kalau stok habis dan tidak ada yang tahu berapa pembeli yang pulang, jumlah tambahannya dicatat sebagai **belum diketahui**, bukan 0. Perkiraan tetap memakai jumlah terjual, tetapi harinya diberi tanda belum lengkap. Kalau roti habis lagi setelah produksi tambahan, jumlahnya kembali belum diketahui sampai staf mengisi ulang.
 
 Kode: [`shared/forecast.ts`](../shared/forecast.ts)
@@ -44,7 +46,9 @@ WMA dipakai untuk rencana. SMA hanya pembanding.
 - Saat permintaan stabil, SMA sedikit lebih tenang karena tidak mengejar naik turun harian.
 - Keduanya tidak mengenal pola mingguan. Untuk hari yang biasanya ramai, staf bisa mengubah jumlah loyang di rencana.
 
-Pada pola naik, tes yang sama membandingkan rencana dari WMA dengan membuat jumlah yang sama setiap hari. Jumlah tetap terkecil yang melayani sedikitnya sebanyak rencana WMA adalah 120 roti.
+Halaman **Perkiraan permintaan** menghitung angka yang sama dari catatan toko itu sendiri. Setiap produk diuji pada paling banyak tujuh hari terakhir yang punya tujuh catatan sebelumnya. Hari yang permintaannya tidak diketahui dilewati. Tes dan halaman itu memakai fungsi yang sama, `meanErrors`.
+
+Pada pola naik, tes yang sama membandingkan rencana dari WMA dengan membuat jumlah yang sama setiap hari. Keduanya memakai loyang penuh berisi 12 roti. Jumlah tetap terkecil yang melayani sedikitnya sebanyak rencana WMA adalah 10 loyang, yaitu 120 roti.
 
 | Selama 28 hari | Permintaan terpenuhi | Sisa roti |
 |---|---:|---:|
@@ -116,6 +120,6 @@ Kode: [`shared/closing.ts`](../shared/closing.ts)
 pemenuhan = roti terjual / permintaan
 ```
 
-Sisa roti mudah dikecilkan dengan memproduksi sedikit, tetapi pembeli jadi kehabisan. Karena itu laporan hanya menandai kemajuan kalau sisa turun **dan** pemenuhan tidak turun dibanding hari sebelumnya. Hari yang permintaannya tidak diketahui, atau tanpa pembeli sama sekali, tidak dibandingkan.
+Sisa roti mudah dikecilkan dengan memproduksi sedikit, tetapi pembeli jadi kehabisan. Karena itu laporan hanya menandai kemajuan kalau sisa turun, roti yang dibuang tidak bertambah, **dan** pemenuhan tidak turun dibanding hari sebelumnya. Hari yang permintaannya tidak diketahui, atau tanpa pembeli sama sekali, tidak dibandingkan.
 
 Kode: [`shared/reports.ts`](../shared/reports.ts)

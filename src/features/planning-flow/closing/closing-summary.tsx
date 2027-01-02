@@ -44,6 +44,7 @@ export function ClosingStatus({ draft, day }: { draft: ClosingDraft; day: Closin
       <div className="notice" role="status">
         <h3>Periksa kembali {formatNumber(incompleteCount)} produk</h3>
         <p>Jumlah pilihan {formatNumber(allocatedUnits(units))} roti. Sisa tercatat {formatNumber(remainingUnits)} roti.</p>
+        <p>Roti di toko berbeda dari sisa tercatat? Betulkan dulu di <Link to="/penjualan">Catat penjualan</Link> atau <Link to="/stok-pagi">Periksa stok pagi</Link>.</p>
         {units.processed > 0 && !day.targets.length && <Link to="/produk/tambah">Daftarkan produk olahan</Link>}
       </div>
     );

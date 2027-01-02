@@ -54,10 +54,10 @@ test("removal works in the shift flow and never reaches another bakery", () => w
   const superadmin = await signInSuperadmin(pool, base);
   await expectStatus(superadmin, "/accounts", 201, other);
   const neighbour = await signIn(base, other);
-  await expectStatus(neighbour, "/catalog", 201, { ...pie, code: "UNY-KJU", recipe: [] });
-  for (const [client, status] of [[apiClient(base, ""), 401], [superadmin, 403]] as const) await remove(client, "UNY-KJU", status);
+  await expectStatus(neighbour, "/catalog", 201, { ...pie, code: "ROTI-KJU", recipe: [] });
+  for (const [client, status] of [[apiClient(base, ""), 401], [superadmin, 403]] as const) await remove(client, "ROTI-KJU", status);
 
-  await remove(api, "UNY-KJU", 200);
-  assert.ok(!(await codes(api)).includes("UNY-KJU"));
-  assert.deepEqual(await codes(neighbour), ["UNY-KJU"]);
+  await remove(api, "ROTI-KJU", 200);
+  assert.ok(!(await codes(api)).includes("ROTI-KJU"));
+  assert.deepEqual(await codes(neighbour), ["ROTI-KJU"]);
 }));

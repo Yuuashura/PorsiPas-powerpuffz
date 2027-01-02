@@ -231,9 +231,16 @@
   }
 
   .history-row {
+    position: relative;
     margin-block: 8px;
     padding: 10px;
     border: 1px solid var(--line);
+  }
+
+  /* In the corner of the card, beside a label that leaves this end of its line free. */
+  .history-row > .delete-button {
+    position: absolute;
+    inset: -2px 2px auto auto;
   }
 
   .sale-corrections {
@@ -500,7 +507,11 @@
   }
 
   @media (width <= 480px) {
-    .recipe-line > :is(.stacked-field, small) {
+    .recipe-line {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .recipe-line > :first-child {
       grid-column: 1 / -1;
     }
   }

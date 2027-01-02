@@ -1,13 +1,11 @@
-import { useMemo } from "react";
-import { draftTrays, recommendAlternative, type TraySelection } from "../../../../shared/planning";
+import { draftTrays, type recommendAlternative, type TraySelection } from "../../../../shared/planning";
 import type { ProductionDay } from "../../../../shared/production";
 import { formatNumber } from "../../../lib/format";
 
 /** The best plan that fits the oven and the materials, for a plan that does not. */
-export function PlanAlternative({ day, selected, apply }: {
-  day: ProductionDay; selected: TraySelection; apply: (selection: TraySelection) => void;
+export function PlanAlternative({ day, alternative, selected, apply }: {
+  day: ProductionDay; alternative: ReturnType<typeof recommendAlternative>; selected: TraySelection; apply: (selection: TraySelection) => void;
 }) {
-  const alternative = useMemo(() => recommendAlternative(day), [day]);
   return (
     <section className="panel form-stack" aria-labelledby="plan-alternative-title">
       <h2 id="plan-alternative-title">Alternatif produksi</h2>

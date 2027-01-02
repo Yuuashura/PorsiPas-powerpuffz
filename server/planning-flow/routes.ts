@@ -185,7 +185,7 @@ function mountSalesRoutes(api: Router, pool: Pool) {
     const productCode: unknown = request.body?.productCode;
     const unmetUnits: unknown = request.body?.unmetUnits;
     if (typeof productCode !== "string" || (unmetUnits !== null && !isRecordedUnitCount(unmetUnits))) {
-      return refuse(response, "Isi permintaan tambahan dalam bilangan bulat mulai dari 0 atau biarkan kosong.");
+      return refuse(response, "Isi permintaan yang belum terpenuhi dengan bilangan bulat mulai dari 0, atau kosongkan.");
     }
     return sendOperationResult(response, await recordStockout(pool, productDay(response, request.params.date, productCode), unmetUnits));
   });

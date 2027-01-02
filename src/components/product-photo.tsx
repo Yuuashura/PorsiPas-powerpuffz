@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Product } from "../../shared/contracts";
-import breadAtlas from "../assets/roti-unyil-atlas.webp";
+import breadAtlas from "../assets/roti-atlas.webp";
 
 /** One of the six breads on the shared photo sheet, which has three columns and two rows. */
 export function AtlasPhoto({ index, alt, priority }: { index: number; alt: string; priority?: boolean }) {

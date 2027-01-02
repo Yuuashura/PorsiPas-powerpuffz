@@ -3,7 +3,7 @@ import { Steam } from "./bread-doodles";
 import { AtlasPhoto } from "./product-photo";
 import "./bread-shop.css";
 
-const breads = ["Unyil Cokelat", "Unyil Keju", "Unyil Sosis", "Unyil Abon", "Unyil Susu", "Roti Kering"];
+const breads = ["Roti Cokelat", "Roti Keju", "Roti Sosis", "Roti Abon", "Roti Susu", "Roti Kering"];
 
 /** The shelves of a bakery with the six sample breads. They are decorative, so the text beside them has to carry the message. */
 export function BreadShop() {

@@ -1,6 +1,8 @@
 import type { Pool, PoolClient } from "pg";
 import type { Product } from "../../shared/contracts";
-import { EARLIEST_HISTORY_DATE, FORECAST_HISTORY_DAYS, forecastDemand, type DemandRecord, type ForecastDay } from "../../shared/forecast";
+import {
+  EARLIEST_HISTORY_DATE, FORECAST_HISTORY_DAYS, forecastDemand, meanErrors, TESTED_FORECAST_DAYS, type DemandRecord, type ForecastDay,
+} from "../../shared/forecast";
 import { isRecordedUnitCount } from "../../shared/counts";
 import { isBusinessDate } from "../../shared/operations";
 import { productFields } from "../catalog";
@@ -12,6 +14,7 @@ type ForecastRow = Product & {
   businessDate: string;
   closed: boolean;
   manualUnits: number | null;
+  firstDay: string;
   history: DemandRecord[];
 };
 
@@ -22,6 +25,8 @@ export async function readForecasts(
     `SELECT d.business_date::text AS "businessDate", d.closed_at IS NOT NULL AS closed,
             ${productFields},
             r.manual_forecast_units AS "manualUnits",
+            (SELECT min(earlier.business_date)::text FROM daily_product_results earlier
+             WHERE (earlier.bakery_id, earlier.product_code) = (r.bakery_id, r.product_code)) AS "firstDay",
             COALESCE(history.records, '[]'::jsonb) AS history
      FROM daily_product_results r
      JOIN production_days d USING (bakery_id, business_date)
@@ -50,12 +55,12 @@ export async function readForecasts(
      ) history ON true
      WHERE r.bakery_id = $1 AND r.business_date = ${requestedDay} AND ($3::text IS NULL OR r.product_code = $3)
      ORDER BY p.photo_index, p.code`,
-    [bakeryId, date ?? null, productCode ?? null, FORECAST_HISTORY_DAYS],
+    [bakeryId, date ?? null, productCode ?? null, FORECAST_HISTORY_DAYS + TESTED_FORECAST_DAYS],
   );
   if (!rows.length) return null;
   const { businessDate, closed } = rows[0];
-  const products = rows.map(({ code, name, kind, variety, photoIndex, photoUrl, manualUnits, history }) => ({
-    code, name, kind, variety, photoIndex, photoUrl, manualUnits, ...forecastDemand(history, manualUnits),
+  const products = rows.map(({ code, name, kind, variety, photoIndex, photoUrl, manualUnits, firstDay, history }) => ({
+    code, name, kind, variety, photoIndex, photoUrl, manualUnits, firstDay, ...forecastDemand(history, manualUnits), meanErrors: meanErrors(history),
   }));
   return { businessDate, closed, products };
 }

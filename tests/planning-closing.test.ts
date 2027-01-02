@@ -24,9 +24,9 @@ test("closing reloads a product added in another tab without losing the current 
   const original = deriveClosingDraft(await api.get<ClosingData>("/closing"), edits);
   assert.ok(original.ready);
 
-  const banana = "UNY-PSG";
+  const banana = "ROTI-PSG";
   await expectStatus(api, "/catalog", 201, {
-    code: banana, name: "Unyil Pisang", kind: "Manis", unitsPerTray: 10, openingUnits: 2,
+    code: banana, name: "Roti Pisang", kind: "Manis", unitsPerTray: 10, openingUnits: 2,
     recipe: [{ materialCode: "ADONAN", gramsPerTray: 500 }],
   });
   await expectStatus(api, `/operation-days/${businessDate}/morning`, 200, {
@@ -57,7 +57,7 @@ test("closing checks the latest stock per product after another tab records a sa
     id: randomUUID(), productCode: bread, units: 1,
   });
   const rejection = await expectStatus(api, closingPath, 400, { selections });
-  assert.match((await rejection.json()).message, /Unyil Cokelat.*3 roti/);
+  assert.match((await rejection.json()).message, /Roti Cokelat.*3 roti/);
   const day = await api.get<ClosingData>("/closing");
   assert.equal(day.closed, false);
   assert.equal((await readBatches(api)).length, 0);
@@ -86,7 +86,7 @@ test("planning closing commits identical simultaneous requests once and rejects 
   assert.equal(report.processedBatches.length, 1);
   assert.equal(report.processedBatches[0].productCode, "OLH-KRG");
   assert.deepEqual(report.processedBatches[0].inputs, [
-    { productCode: "UNY-CKT", name: "Unyil Cokelat", units: 2 }, { productCode: "UNY-KJU", name: "Unyil Keju", units: 3 },
+    { productCode: "ROTI-CKT", name: "Roti Cokelat", units: 2 }, { productCode: "ROTI-KJU", name: "Roti Keju", units: 3 },
   ]);
 }, true));
 
@@ -133,19 +133,19 @@ test("planning closing rolls back all writes when the final day update fails", (
 test("planning closing isolates targets and matching product codes across bakeries", () => withBakery(async ({ api, pool }) => {
   const { businessDate, closingPath, selections } = await prepareClosing(api);
   await pool.query(`INSERT INTO products (bakery_id, code, name, kind, variety, stock_unit)
-    VALUES ('dapur-unyil', 'OLH-LAIN', 'Olahan toko lain', 'Olahan', '', 'bungkus')`);
-  await pool.query("INSERT INTO production_days (bakery_id, business_date) VALUES ('dapur-unyil', $1)", [businessDate]);
+    VALUES ('dapur-roti', 'OLH-LAIN', 'Olahan toko lain', 'Olahan', '', 'bungkus')`);
+  await pool.query("INSERT INTO production_days (bakery_id, business_date) VALUES ('dapur-roti', $1)", [businessDate]);
   await pool.query(`INSERT INTO daily_product_results
     (bakery_id, business_date, product_code, morning_units, produced_units, sold_units)
-    VALUES ('dapur-unyil', $1, $2, 4, 0, 0)`, [businessDate, bread]);
+    VALUES ('dapur-roti', $1, $2, 4, 0, 0)`, [businessDate, bread]);
 
   await expectStatus(api, closingPath, 400, { selections: [{ ...selections[0], targetCode: "OLH-LAIN" }, selections[1]] });
   assert.equal((await api.get<ClosingData>("/closing")).closed, false);
   await expectStatus(api, closingPath, 200, { selections });
   const other = await pool.query(`SELECT closed_at, stored_units FROM production_days JOIN daily_product_results
-    USING (bakery_id, business_date) WHERE bakery_id = 'dapur-unyil'`);
+    USING (bakery_id, business_date) WHERE bakery_id = 'dapur-roti'`);
   assert.deepEqual(other.rows, [{ closed_at: null, stored_units: null }]);
-  assert.equal((await pool.query("SELECT 1 FROM drying_batches WHERE bakery_id = 'dapur-unyil'")).rowCount, 0);
+  assert.equal((await pool.query("SELECT 1 FROM drying_batches WHERE bakery_id = 'dapur-roti'")).rowCount, 0);
 }, true));
 
 for (const wasteCostIdr of [1792, null]) {

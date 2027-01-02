@@ -39,6 +39,7 @@ function OpeningStockFields({ stock, change, costPerBreadIdr }: {
     <section className="panel form-stack">
       <h2>Stok awal</h2>
       <QuantityField label="Jumlah roti yang sudah ada" name="openingUnits" max={MAX_RECORDED_UNIT_COUNT}
+        hint="Hanya bisa diisi saat produk dibuat. Isi 0 jika belum ada rotinya."
         value={stock.units} onChange={(event) => change({ ...stock, units: event.target.value })} />
       {Number(stock.units) > 0 && <QuantityField label="Biaya bahan per roti stok awal (Rp, opsional)" name="openingCost"
         max={MAX_COST_IDR} required={false} value={stock.costIdr ?? costPerBreadIdr ?? ""}

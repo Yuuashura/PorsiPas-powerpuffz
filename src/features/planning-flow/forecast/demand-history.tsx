@@ -9,7 +9,7 @@ const shortDate = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "sho
 /** What a stock-out adds to the sales of that day. A day that did not sell out adds nothing. */
 function describeStockout(stockout: DemandRecord["stockout"], unmetUnits: DemandRecord["unmetUnits"]) {
   if (!stockout) return [];
-  return [unmetUnits === null ? "Permintaan tambahan belum diketahui" : `${formatNumber(unmetUnits)} belum terpenuhi`];
+  return [unmetUnits === null ? "Yang belum terpenuhi tidak diketahui" : `${formatNumber(unmetUnits)} belum terpenuhi`];
 }
 
 export function DemandHistory({ product }: { product: DemandForecast }) {
@@ -35,7 +35,7 @@ export function DemandHistory({ product }: { product: DemandForecast }) {
         <>
           <OperationalChart label={`Grafik riwayat permintaan ${product.name} dalam jumlah roti`} points={points} />
           {history.some(({ incomplete }) => incomplete) && <p className="muted chart-note">
-            Tanda * berarti permintaan tambahan belum diketahui. Angka yang terlihat adalah jumlah terjual.
+            Tanda * berarti roti habis sebelum toko tutup, dan jumlah yang masih dicari pembeli tidak diketahui. Angkanya baru yang terjual.
           </p>}
           <details className="chart-breakdown animated-details">
             <summary>Rincian penjualan dan permintaan</summary>

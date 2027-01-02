@@ -2,12 +2,12 @@ import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { BrandMark } from "../../components/brand-mark";
 import { BreadDoodle, type BreadName } from "../../components/bread-doodles";
-import { BreadShop } from "../../components/bread-shop";
 import { DoughText } from "../../components/dough-text";
 import type { SiteSettings } from "../../../shared/site";
 import { useApiData, type ApiData } from "../../lib/api";
 import { dailySteps } from "../../lib/daily-steps";
 import { AdminContactList } from "../site/admin-contact-list";
+import { BakeryViewfinder } from "./bakery-view";
 import { productionExample } from "./production-example";
 import { useSeen } from "./use-seen";
 import "./home.css";
@@ -46,15 +46,15 @@ function HeroBanner() {
     <section className="home-hero" id="beranda">
       <HomeDoodles breads={["croissant", "wheat", "bagel", "bun", "slice", "baguette"]} />
       <div className="home-hero__text">
-        <h1>Berapa roti yang perlu dibuat hari ini?</h1>
-        <p>PorsiPas membantu pemilik bakery menghitungnya dari catatan penjualan, stok pagi, kapasitas oven, dan bahan yang ada.
-          Tujuannya mengurangi roti sisa tanpa membuat pembeli kehabisan.</p>
+        <strong className="home-tagline" lang="en">Bake smarter. Waste less.</strong>
+        <h1>Panggang berapa loyang <em>hari ini?</em></h1>
+        <p>Hitung kebutuhan roti dari riwayat penjualan dan stok pagi. Sesuaikan jumlah loyang dengan kapasitas oven dan bahan yang tersedia.</p>
         <div className="home-actions">
           <Link className="button button--primary" to="/daftar">Daftarkan bakery</Link>
           <a className="button button--outline" href="#contoh">Lihat contoh hitungan</a>
         </div>
       </div>
-      <BreadShop />
+      <BakeryViewfinder />
     </section>
   );
 }
@@ -66,7 +66,7 @@ function ProductionExample() {
     <section className="home-example home-reveal" id="contoh" ref={section}>
       <HomeDoodles breads={["baguette", "wheat"]} />
       <div>
-        <h2>Contoh hitungan Unyil Cokelat</h2>
+        <h2>Contoh hitungan Roti Cokelat</h2>
         <p>Angka penjualan dan stok ini contoh. Hasilnya dihitung dengan rumus yang sama seperti di aplikasi.</p>
       </div>
       <dl>
@@ -95,7 +95,7 @@ function DailyFlow() {
         {dailySteps.map(({ path, label, detail }) => <li key={path}><strong>{label}</strong><span>{detail}</span></li>)}
       </ol>
       <p>Stok bahan berkurang saat hasil produksi dikonfirmasi. Roti yang tersisa bisa disimpan, diolah, dialihkan, atau dibuang,
-        lalu semuanya tercatat di laporan harian.</p>
+        lalu semuanya tercatat di Laporan &amp; Waste Analysis.</p>
     </section>
   );
 }

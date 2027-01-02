@@ -47,14 +47,18 @@ export function isPlanDecision(product: ProductionProduct, trays: number) {
   return product.plan !== null || trays > 0 || (productionNeed(product) ?? 0) > 0;
 }
 
-type MaterialNeed = { code: string; name: string; neededGrams: number; stockGrams: number; shortageGrams: number };
+type MaterialNeed = {
+  code: string; name: string; neededGrams: number; stockGrams: number; shortageGrams: number;
+  uses: { productName: string; grams: number }[];
+};
 
 function addMaterialDemand(materials: Map<string, MaterialNeed>, product: ProductionProduct, trays: number) {
   for (const material of product.materials) {
-    const neededGrams = (materials.get(material.code)?.neededGrams ?? 0) + trays * material.gramsPerTray;
+    const uses = [...materials.get(material.code)?.uses ?? [], { productName: product.name, grams: trays * material.gramsPerTray }];
+    const neededGrams = uses.reduce((sum, { grams }) => sum + grams, 0);
     materials.set(material.code, {
       code: material.code, name: material.name, neededGrams, stockGrams: material.stockGrams,
-      shortageGrams: Math.max(0, neededGrams - material.stockGrams),
+      shortageGrams: Math.max(0, neededGrams - material.stockGrams), uses,
     });
   }
 }

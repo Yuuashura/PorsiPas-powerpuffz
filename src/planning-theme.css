@@ -99,6 +99,36 @@
     color: var(--done-on-dark);
   }
 
+  /* A laptop screen is low. The menu moves closer together there, so its last item, the report, stays in sight. */
+  @media (width > 780px) and (height <= 920px) {
+    .sidebar {
+      padding-block: 14px 10px;
+    }
+
+    .workspace {
+      margin-block: 10px 8px;
+      padding-bottom: 8px;
+    }
+
+    .navigation,
+    .menu-section {
+      gap: 0;
+    }
+
+    .menu-section {
+      margin-bottom: 4px;
+    }
+
+    .navigation a {
+      min-height: 30px;
+      padding-block: 4px;
+    }
+
+    .workspace-account {
+      grid-template-columns: 1fr auto;
+    }
+  }
+
   .page-heading h1 {
     font-size: clamp(1.6rem, 3.7vw, 2.5rem);
   }

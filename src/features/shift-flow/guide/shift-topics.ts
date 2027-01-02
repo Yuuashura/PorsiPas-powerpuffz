@@ -52,7 +52,7 @@ const inventory: GuideTopic = {
   fields: [materialSearch, stockChangeKind, receivedGrams, receiptNote, ...correctionFields, movementKind],
   buttons: [
     ...stockButtons,
-    { name: "Hapus", text: "Menghapus bahan beserta riwayat masuk dan koreksinya. Ditolak jika bahan pernah dipakai produksi." },
+    { name: "Tong sampah", text: "Menghapus bahan di baris itu beserta riwayat masuk dan koreksinya. Ditolak jika bahan pernah dipakai produksi." },
   ],
   readings: [...stockReadings, { name: "Pemakaian produksi", text: "Bahan yang dipakai seharian. Tercatat sekali, saat Tutup hari." }],
   notes: [correctionNote],

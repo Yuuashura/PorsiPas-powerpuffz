@@ -5,7 +5,9 @@ import type { Pool } from "pg";
 import type { PlanningCatalogData } from "../shared/catalog";
 import type { DashboardData } from "../shared/dashboard";
 import type { DemandRecord, ForecastDay } from "../shared/forecast";
-import type { OperationDay } from "../shared/operations";
+import { emptyAllocation } from "../shared/closing";
+import { dayAfter, type OperationDay } from "../shared/operations";
+import { newHistoryRow, recordedDays } from "../src/features/planning-flow/forecast/history-draft";
 import { nextDailyAction } from "../src/features/planning-flow/next-action";
 import {
   apiClient, bread, expectStatus, planningBakery, signIn, signInSuperadmin, withBakery, type Api,
@@ -83,10 +85,36 @@ test("a new shop forecasts by hand until it has seven days of sales", () => with
   assert.equal((await account.get<ForecastDay>("/forecast")).products[0].estimateUnits, 100);
   await expectStatus(account, historyPath, 200, { productCode: bread, history: history.slice(6) });
   const [forecast] = (await account.get<ForecastDay>("/forecast")).products;
-  assert.deepEqual([forecast.wma, forecast.sma], [83, 80]);
+  assert.deepEqual([forecast.wma, forecast.sma, forecast.meanErrors], [83, 80, null]);
   assert.equal(await nextPath(account), "/rencana-produksi");
   assert.deepEqual(forecast.history.slice(0, 3).map(({ incomplete, unmetUnits }) => [incomplete, unmetUnits]),
     [[true, null], [false, 4], [false, 0]]);
+
+  // With older records the averages can be tested on the latest days. Demand rose by 3 a day, so WMA was 9 off and SMA 12.
+  const older = Array.from({ length: 14 }, (_, index) => ({
+    businessDate: `2024-10-${String(index + 1).padStart(2, "0")}`, soldUnits: 29 + index * 3, stockout: false, unmetUnits: null,
+  }));
+  for (const batch of [older.slice(0, 7), older.slice(7)]) await expectStatus(account, historyPath, 200, { productCode: bread, history: batch });
+  const [tested] = (await account.get<ForecastDay>("/forecast")).products;
+  assert.deepEqual([tested.wma, tested.history.length], [83, 7]);
+  assert.deepEqual(tested.meanErrors, { days: 6, wma: 9, sma: 12 }, "one of the latest seven days sold out without a count");
+}));
+
+test("old sales are suggested from before the first day of a bread, also when that day left nothing to forecast from", () => withBakery(async ({ base, pool }) => {
+  const account = await emptyBakery(pool, base);
+  const { businessDate, dayPath } = await setUpShop(account);
+  await expectStatus(account, `${dayPath}/morning`, 200, { counts: [{ productCode: bread, units: 0 }] });
+  await expectStatus(account, `/closing/${businessDate}`, 200, { selections: [{ productCode: bread, targetCode: null, allocation: emptyAllocation() }] });
+  const nextDate = dayAfter(businessDate);
+  await expectStatus(account, `${dayPath}/next`, 200, { nextDate });
+
+  const [product] = (await account.get<ForecastDay>("/forecast")).products;
+  assert.deepEqual([product.history.length, product.firstDay], [0, businessDate]);
+  const saveDay = (day: string, status: number) => expectStatus(account, `/operation-days/${nextDate}/history`, status, {
+    productCode: bread, history: [{ businessDate: day, soldUnits: 10, stockout: false, unmetUnits: null }],
+  });
+  await saveDay(businessDate, 409);
+  await saveDay(newHistoryRow([], recordedDays(product)).date, 200);
 }));
 
 test("catalog distinguishes an empty recipe from incomplete lines and prevents changing the product family", () =>

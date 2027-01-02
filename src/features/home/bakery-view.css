@@ -1,0 +1,297 @@
+.bakery-open {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  max-width: 39rem;
+  margin-inline: auto;
+  gap: 18px;
+}
+
+.bakery-open img,
+.bakery-model :is(canvas, img) {
+  filter: drop-shadow(0 13px 9px color-mix(in srgb, var(--crust) 32%, transparent));
+}
+
+.bakery-open span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  gap: 10px;
+  padding: 7px 18px;
+  border: 2px solid var(--ink);
+  border-radius: var(--sketch);
+  box-shadow: 3px 3px 0 var(--ink);
+  background: var(--surface);
+  font-weight: 700;
+}
+
+.bakery-open svg {
+  width: 29px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.bakery-open:hover span,
+.bakery-open:focus-visible span {
+  color: var(--surface);
+  background: var(--ink);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bakery-open img {
+    transition: translate 200ms ease-out;
+  }
+
+  .bakery-open:hover img {
+    translate: 0 -5px;
+  }
+}
+
+body:has(.bakery-dialog[open]) {
+  overflow: hidden;
+}
+
+.bakery-dialog {
+  width: min(72rem, 100% - 32px);
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  border: 2px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  overscroll-behavior: contain;
+  scroll-padding-top: 76px;
+  text-align: start;
+}
+
+.bakery-dialog::backdrop {
+  background: rgb(35 24 12 / 64%);
+}
+
+.bakery-dialog > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 22px;
+  border-bottom: 2px solid var(--line);
+  background: var(--surface);
+}
+
+.bakery-dialog > header h2 {
+  font-size: 1.6rem;
+}
+
+.bakery-tour {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(21rem, 36%);
+}
+
+.bakery-stage {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  background: linear-gradient(150deg, var(--bakery-paper), var(--butter));
+  padding: 10px 14px 20px;
+  gap: 8px;
+}
+
+.bakery-model {
+  position: relative;
+  width: 100%;
+  min-height: clamp(22rem, 57dvh, 34rem);
+  overflow: clip;
+}
+
+.bakery-model :is(img, canvas) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.bakery-stage[data-ready="false"] :is(canvas, .bakery-pin) {
+  visibility: hidden;
+}
+
+.bakery-stage > p {
+  display: grid;
+  align-items: center;
+  min-height: 44px;
+  text-align: center;
+}
+
+.bakery-model canvas {
+  cursor: grab;
+  touch-action: pan-y pinch-zoom;
+}
+
+.bakery-model canvas:active {
+  cursor: grabbing;
+}
+
+.bakery-pin {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 44px;
+  height: 44px;
+  font-weight: 800;
+  border: 7px solid transparent;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--ink);
+  background: var(--surface) padding-box;
+}
+
+.bakery-pin:hover {
+  background-color: var(--butter);
+}
+
+.bakery-camera,
+.bakery-switch {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.bakery-camera button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  background: var(--surface);
+  font-weight: 650;
+  font-size: 1.4rem;
+}
+
+.bakery-camera button:last-child {
+  padding-inline: 12px;
+  font-size: 0.95rem;
+  border-radius: var(--sketch);
+}
+
+.bakery-camera button[aria-disabled="true"] {
+  color: var(--muted);
+  background: var(--tint);
+  border-style: dashed;
+}
+
+.bakery-camera button:not([aria-disabled="true"]):hover,
+.bakery-areas button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.bakery-guide {
+  display: grid;
+  align-content: start;
+  gap: 22px;
+  padding: 24px;
+  border-inline-start: 2px solid var(--line);
+}
+
+.bakery-switch {
+  gap: 12px;
+}
+
+.bakery-switch button {
+  flex: 1;
+  padding-inline: 9px;
+}
+
+.bakery-notes {
+  display: grid;
+  gap: 6px;
+}
+
+.bakery-notes h3 {
+  font-size: 1.5rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+.bakery-areas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.bakery-areas button {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  gap: 9px;
+  padding: 7px;
+  border-block-start: 1px solid var(--line);
+  font-size: 0.96rem;
+  font-weight: 620;
+  line-height: 1.25;
+  text-align: start;
+}
+
+.bakery-areas button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bakery-areas span {
+  flex: none;
+  width: 26px;
+  line-height: 24px;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  text-align: center;
+  color: var(--ink);
+  background: var(--butter);
+}
+
+/* A phone held sideways is wide, but too low for the picture and the text side by side. */
+@media (width <= 800px), (height <= 430px) {
+  .bakery-tour {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bakery-dialog {
+    width: calc(100% - 12px);
+    max-height: calc(100dvh - 12px);
+  }
+
+  .bakery-dialog > header {
+    padding: 9px 14px;
+  }
+
+  .bakery-dialog > header h2 {
+    font-size: 1.25rem;
+  }
+
+  .bakery-stage {
+    padding: 4px 6px 12px;
+  }
+
+  .bakery-model {
+    min-height: clamp(13rem, 41dvh, 25rem);
+  }
+
+  .bakery-guide {
+    padding: 15px;
+    gap: 15px;
+    border: 0;
+    border-block-start: 2px solid var(--line);
+  }
+
+  .bakery-camera {
+    gap: 4px;
+  }
+
+  .bakery-camera button:last-child {
+    padding-inline: 6px;
+  }
+}

@@ -15,11 +15,14 @@ test("100% only stands where every known buyer was served", () => {
   assert.deepEqual(cases.map(describeServed), ["99,5%", "100%", "91,3%", "Paling tinggi 91,3%", "Belum diketahui", "Tidak ada pembeli"]);
 });
 
-test("less surplus only counts as progress when the demand is met at least as well", () => {
-  const previous = outcome(95, 5, 20);
-  assert.deepEqual(compareOutcomes(outcome(96, 4, 12), previous), { surplusChange: -8, service: "more", better: true });
-  assert.deepEqual(compareOutcomes(outcome(90, 10, 2), previous), { surplusChange: -18, service: "less", better: false });
-  assert.deepEqual(compareOutcomes(outcome(95, 5, 20), previous), { surplusChange: 0, service: "same", better: false });
+test("less surplus only counts as progress when the demand is met at least as well and no more is thrown away", () => {
+  const previous = { ...outcome(95, 5, 20), wasteUnits: 3 };
+  const compare = (day: DayOutcome, wasteUnits = 3) => compareOutcomes({ ...day, wasteUnits }, previous);
+  assert.deepEqual(compare(outcome(96, 4, 12)), { surplusChange: -8, wasteChange: 0, service: "more", better: true });
+  assert.deepEqual(compare(outcome(96, 4, 12), 1), { surplusChange: -8, wasteChange: -2, service: "more", better: true });
+  assert.deepEqual(compare(outcome(96, 4, 12), 4), { surplusChange: -8, wasteChange: 1, service: "more", better: false });
+  assert.deepEqual(compare(outcome(90, 10, 2)), { surplusChange: -18, wasteChange: 0, service: "less", better: false });
+  assert.deepEqual(compare(outcome(95, 5, 20)), { surplusChange: 0, wasteChange: 0, service: "same", better: false });
   assert.equal(compareOutcomes(outcome(95, 0, 2, true), previous).service, "unknown", "a shortage of unknown size proves nothing");
   assert.equal(fulfilment(outcome(0, 0, 5)), null, "a day without demand has no share to compare");
 });

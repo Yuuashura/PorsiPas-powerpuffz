@@ -34,7 +34,7 @@ export const planningGuide: GuideContent = {
     screenSection,
   ],
   example: {
-    title: "Unyil Cokelat dari stok pagi sampai roti kering",
+    title: "Roti Cokelat dari stok pagi sampai roti kering",
     steps: [
       "Pagi hari ada 4 roti yang masih layak dijual. Isi 4 di Layak jual, lalu konfirmasi.",
       "Tujuh catatan permintaannya 71, 74, 77, 80, 83, 86, dan 89 roti. WMA menghasilkan perkiraan 83 roti. Setelah dikurangi stok pagi, perlu 79 roti lagi.",

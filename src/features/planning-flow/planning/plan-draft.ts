@@ -1,22 +1,24 @@
 import {
-  batchChoices, canEditPlan, draftTrays, isPlanDecision, maxDraftTrays, productionNeed, summarizePlan, type DraftSelection, type TraySelection,
+  batchChoices, canEditPlan, draftTrays, isPlanDecision, maxDraftTrays, productionNeed, summarizePlan,
+  type DraftSelection, type recommendAlternative, type TraySelection,
 } from "../../../../shared/planning";
 import type { ProductionDay, ProductionProduct } from "../../../../shared/production";
 import { formatNumber } from "../../../lib/format";
 
-/** Chosen trays, with the saved plan of each product at the moment of choosing. */
+/** Chosen trays, with what each product needed and had planned at the moment of choosing. */
 export type PlanChoices = {
   businessDate: string; activeCode: string; selection: TraySelection; basis: Record<string, string>;
 };
 /** `emptied` means that the number field of the open product was cleared and waits for another number. */
 type PlanDraft = PlanChoices & { acknowledgedWarning: string | null; emptied: boolean };
 
-function savedState({ plan }: ProductionProduct) {
-  return plan ? `${plan.plannedTrays}/${plan.usedTrays}` : "";
+function choiceBasis(product: ProductionProduct) {
+  const { plan } = product;
+  return `${productionNeed(product)} roti, ${plan ? `${plan.plannedTrays}/${plan.usedTrays}` : "tanpa rencana"}`;
 }
 
 export function planBasis(day: ProductionDay) {
-  return Object.fromEntries(day.products.map(product => [product.code, savedState(product)]));
+  return Object.fromEntries(day.products.map(product => [product.code, choiceBasis(product)]));
 }
 
 /** Meeting the demand comes first, as it does in the alternative. Whoever wants less surplus picks the smaller batch. */
@@ -27,15 +29,20 @@ function initialTrays(product: ProductionProduct) {
 }
 
 /**
- * Drops a choice once its plan changed on another page or device. Otherwise trays that were recorded
- * in the meantime would be planned a second time, and a newer decision would be overwritten.
+ * Drops a choice once the plan or the need of its product changed on another page or device. Otherwise trays that were recorded in
+ * the meantime would be planned a second time, a newer decision would be overwritten, and a new forecast would get the old trays.
  */
 export function currentSelection(day: ProductionDay, choices: PlanChoices | null): TraySelection {
   const { selection = {}, basis = {} } = choices?.businessDate === day.businessDate ? choices : {};
   return Object.fromEntries(day.products.filter(canEditPlan).map((product) => {
-    const chosen = basis[product.code] === savedState(product) ? selection[product.code] : undefined;
+    const chosen = basis[product.code] === choiceBasis(product) ? selection[product.code] : undefined;
     return [product.code, chosen ?? initialTrays(product)];
   }));
+}
+
+/** The trays of the best plan for all products together. Left out when the search stopped early, and for a product without a recipe to check. */
+export function recommendedTrays(best: ReturnType<typeof recommendAlternative>, { code, materials }: ProductionProduct) {
+  return best?.complete && materials.length ? best.selection[code] : undefined;
 }
 
 export function startPlan(day: ProductionDay, productCode: string | null, pending: PlanChoices | null): PlanDraft {

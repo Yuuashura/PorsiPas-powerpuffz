@@ -32,7 +32,7 @@
 }
 
 .home-hero [data-bread="wheat"] {
-  bottom: -3%;
+  bottom: -6%;
   left: 1.5%;
   width: clamp(38px, 4.4vw, 88px);
   rotate: 10deg;

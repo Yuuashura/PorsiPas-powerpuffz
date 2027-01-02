@@ -5,6 +5,7 @@ import { announcementDaysProblem, announcementStatus, MAX_ANNOUNCEMENT_LENGTH, t
 import { useConfirmAction } from "../../components/action-confirmation";
 import { useToast } from "../../components/action-toast";
 import { DateField } from "../../components/date-field";
+import { DeleteButton } from "../../components/delete-button";
 import { TextField } from "../../components/form-field";
 import { PagedList } from "../../components/paged-list";
 import { SubmitButton } from "../../components/submit-button";
@@ -64,7 +65,7 @@ function AnnouncementRow({ announcement, onDeleted }: { announcement: Announceme
         <span className="muted">{formatDayRange(firstDay, lastDay)}</span>
       </div>
       <span className={status === "Tampil" ? "stock-badge stock-badge--ready" : "stock-badge"}>{status}</span>
-      <button className="button button--outline" type="button" disabled={sending} aria-label={`Hapus pengumuman ${message}`} onClick={remove}>Hapus</button>
+      <DeleteButton label={`Hapus pengumuman ${message}`} disabled={sending} onClick={remove} />
     </li>
   );
 }
