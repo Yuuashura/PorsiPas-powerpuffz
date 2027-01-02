@@ -31,7 +31,7 @@ function ProfileForm({ profile, onSaved, planning }: { profile: BakeryProfile; o
   const { send, sending } = useJsonAction();
   const showToast = useToast();
   return (
-    <form className="panel form-stack profile-form" onSubmit={async (event) => {
+    <form className="panel form-stack" onSubmit={async (event) => {
       event.preventDefault();
       const fields = new FormData(event.currentTarget);
       if (!await confirm({
@@ -77,11 +77,9 @@ export function ProfilePage({ workspace, onChanged }: {
     <>
       <PageHeading title="Profil bakery" description="Atur identitas toko, akun, dan lihat riwayatnya." />
       {error || !profile ? <PageState error={error} retry={reload} /> : (
-        <div className="two-column-layout profile-layout">
+        <div className="two-column-layout">
           <ProfileForm profile={profile} onSaved={() => { reload(); refresh(); }} planning={planning} />
-          <div className="profile-side">
-            <AccountSettings workspace={workspace} onChanged={refresh} />
-          </div>
+          <AccountSettings workspace={workspace} onChanged={refresh} />
         </div>
       )}
       <ActivityHistory log={log} timezone={workspace.timezone} />
