@@ -1,6 +1,7 @@
 .home {
   --home-gutter: max(var(--gutter), (100% - 1180px) / 2);
   --header-height: 72px;
+  --bakery-paper: #ffedb4;
 
   min-height: 100vh;
   overflow-wrap: anywhere;
@@ -13,16 +14,25 @@
 .home h1 {
   font-size: clamp(2.4rem, 5.6vw, 4.6rem);
   font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.045em;
+  line-height: 1.03;
+  letter-spacing: -0.035em;
   text-wrap: balance;
+}
+
+.home h1 em {
+  display: table;
+  border-bottom: 4px double var(--crust);
+  border-radius: 0 0 48% 16%;
+  font-family: Georgia, serif;
+  font-weight: 400;
 }
 
 .home-tagline {
   display: block;
   margin-bottom: 14px;
-  font-family: var(--font-heading);
-  font-size: 1.25rem;
+  color: var(--amber);
+  font-family: "Segoe Print", var(--font-heading);
+  font-size: 1.15rem;
 }
 
 /* A marker stroke behind the heading shows where the menu link has landed. Inline, so it follows the words onto a second line. */
@@ -95,13 +105,13 @@
 
 .home-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
-  gap: clamp(28px, 5vw, 76px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: clamp(24px, 3.5vw, 52px);
   align-items: center;
-  min-height: min(43rem, calc(92svh - var(--header-height)));
-  padding: calc(var(--awning-height) + clamp(28px, 4vw, 56px)) var(--home-gutter) clamp(36px, 5vw, 64px);
+  min-height: min(41rem, calc(92svh - var(--header-height)));
+  padding: calc(var(--awning-height) + 24px) var(--home-gutter) 35px;
   border-bottom: 2px solid var(--line);
-  background: var(--butter);
+  background: linear-gradient(115deg, var(--bakery-paper), var(--butter));
 }
 
 .home-hero__text > p {
@@ -294,11 +304,40 @@
 }
 
 @media (width <= 780px) {
-  /* The sign above the shelves and the button below them need some room of their own. */
   .home-hero {
-    row-gap: 54px;
     min-height: 0;
-    padding-bottom: 60px;
+    text-align: center;
+  }
+
+  .home-hero__text > p {
+    margin: 15px auto 0;
+    font-size: 1rem;
+  }
+
+  .home h1 em {
+    display: inline-block;
+  }
+
+  .home-actions {
+    justify-content: center;
+    margin-top: 18px;
+  }
+
+  .home-actions .button {
+    padding-inline: 9px;
+  }
+
+  .home-actions .button--outline {
+    padding-inline: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .home-hero .bakery-open {
+    max-width: 24rem;
   }
 
   .home-hero,

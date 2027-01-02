@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync, statSync } from "node:fs";
+import { areas, changeView, storefront } from "../src/features/home/bakery-tour";
 import { readCodeRequest } from "../src/features/access/code-request";
 import { readSignInState } from "../src/features/access/sign-in-state";
 import { formatCountdown } from "../src/lib/format";
@@ -22,6 +24,39 @@ test("the home page example matches the planning rules", () => {
   assert.deepEqual([forecastUnits, neededUnits], [83, 79]);
   assert.deepEqual(choices.map(({ trays, produced, shortage, surplus }) => [trays, produced, shortage, surplus]),
     [[6, 72, 7, 0], [7, 84, 0, 5]]);
+});
+
+test("the bakery opens for one area at a time and returns to the storefront", () => {
+  const open = changeView(storefront, "roof");
+  assert.equal(open.open, true);
+  const plan = changeView(storefront, areas[2]);
+  assert.equal(plan.open, true);
+  assert.equal(plan.area, areas[2]);
+  assert.match(plan.area.detail, /83 roti.*4 roti.*79 roti/);
+  assert.equal(changeView(plan, areas[5]).area, areas[5]);
+  assert.deepEqual(changeView(plan, "roof"), storefront);
+  assert.deepEqual(changeView(plan, "reset"), storefront);
+  const kitchen = changeView(plan, "kitchen");
+  assert.deepEqual(kitchen, changeView(storefront, "kitchen"));
+  assert.equal(kitchen.area, null);
+  assert.equal(kitchen.open, true);
+});
+
+test("the local bakery model has a detachable roof, six selectable areas and all its textures", () => {
+  const model = new URL("../public/miniatur/toko.glb", import.meta.url);
+  const bytes = readFileSync(model);
+  assert.equal(bytes.toString("ascii", 0, 4), "glTF");
+  const gltf = JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)));
+  const nodes = new Set(gltf.nodes.map(({ name }: { name: string }) => name));
+  assert.equal(new Set(areas.map(area => area.node)).size, 6);
+  for (const name of ["Roof", "Walls", ...areas.map(area => area.node)]) assert.ok(nodes.has(name), name);
+  let total = bytes.length;
+  assert.ok(gltf.images.length >= 3);
+  for (const { uri } of gltf.images) {
+    assert.match(uri, /^[\w-]+\.jpg$/);
+    total += statSync(new URL(uri, model)).size;
+  }
+  assert.ok(total < 5_000_000, `${total} bytes`);
 });
 
 test("the code page only opens from a complete request", () => {

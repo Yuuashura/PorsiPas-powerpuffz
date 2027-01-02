@@ -2,12 +2,12 @@ import { useEffect, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { BrandMark } from "../../components/brand-mark";
 import { BreadDoodle, type BreadName } from "../../components/bread-doodles";
-import { BreadShop } from "../../components/bread-shop";
 import { DoughText } from "../../components/dough-text";
 import type { SiteSettings } from "../../../shared/site";
 import { useApiData, type ApiData } from "../../lib/api";
 import { dailySteps } from "../../lib/daily-steps";
 import { AdminContactList } from "../site/admin-contact-list";
+import { BakeryViewfinder } from "./bakery-view";
 import { productionExample } from "./production-example";
 import { useSeen } from "./use-seen";
 import "./home.css";
@@ -47,15 +47,14 @@ function HeroBanner() {
       <HomeDoodles breads={["croissant", "wheat", "bagel", "bun", "slice", "baguette"]} />
       <div className="home-hero__text">
         <strong className="home-tagline" lang="en">Bake smarter. Waste less.</strong>
-        <h1>Berapa roti yang perlu dibuat hari ini?</h1>
-        <p>PorsiPas membantu pemilik bakery menghitungnya dari catatan penjualan, stok pagi, kapasitas oven, dan bahan yang ada.
-          Tujuannya menekan food waste tanpa membuat pembeli kehabisan.</p>
+        <h1>Panggang berapa loyang <em>hari ini?</em></h1>
+        <p>Hitung kebutuhan roti dari riwayat penjualan dan stok pagi. Sesuaikan jumlah loyang dengan kapasitas oven dan bahan yang tersedia.</p>
         <div className="home-actions">
           <Link className="button button--primary" to="/daftar">Daftarkan bakery</Link>
           <a className="button button--outline" href="#contoh">Lihat contoh hitungan</a>
         </div>
       </div>
-      <BreadShop />
+      <BakeryViewfinder />
     </section>
   );
 }
