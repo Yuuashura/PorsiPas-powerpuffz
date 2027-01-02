@@ -24,6 +24,7 @@ Karya tim POWERPUFFZ untuk lomba Clean Code INFORMIND FEST Vol. II, subtema EKRA
 - **Akun toko.** Daftar dengan kode email, lupa kata sandi, ganti email dengan dua kode, dan riwayat perubahan yang bisa disaring per tanggal.
 - **Pengelola.** Superadmin mengatur akun, kontak di beranda, pendaftaran, dan pengumuman untuk semua toko. Halamannya tidak menampilkan data operasional toko.
 - **Panduan.** Setiap halaman dan isian dijelaskan di dalam aplikasi dan bisa dicari.
+- **Beranda.** Toko 3D bisa diputar dan dibuka atapnya untuk mengenal enam area kerja. Angka contohnya dihitung dengan aturan yang sama seperti di aplikasi. Modelnya baru dimuat setelah **Jelajahi toko 3D** ditekan.
 
 | Rencana produksi | Laporan & Waste Analysis |
 |---|---|
@@ -47,7 +48,7 @@ Siklus operasional harian di proposal berjalan di halaman berikut.
 
 | Bagian | Yang dipakai |
 |---|---|
-| Tampilan | React 19, TypeScript, React Router 7, Tailwind CSS 4, Chart.js 4, Vite 8 |
+| Tampilan | React 19, TypeScript, React Router 7, Tailwind CSS 4, Chart.js 4, Three.js 0.188, Vite 8 |
 | Server | Node.js 24, Express 5, Nodemailer |
 | Data | PostgreSQL 18 lewat `pg` |
 | Pemeriksaan | ESLint 10, TypeScript, `node:test`, GitHub Actions |
@@ -193,6 +194,7 @@ flowchart LR
 | `server/shift-flow/`, `src/features/shift-flow/` | Mode shift untuk toko lama |
 | `src/features/` lainnya | Beranda, halaman masuk, katalog produk, persediaan, panduan, profil, kontak admin, dan superadmin |
 | `src/components/`, `src/lib/` | Komponen dan fungsi yang dipakai banyak halaman |
+| `public/miniatur/` | Model toko 3D dan teksturnya |
 | `db/schema.sql` | Satu-satunya penjelasan bentuk database. Aman dijalankan berulang |
 | `tests/` | Tes aturan bisnis dan tes API terhadap PostgreSQL sungguhan |
 
@@ -234,6 +236,7 @@ Kode PorsiPas memakai [lisensi MIT](./LICENSE). Bahan dari luar:
 
 - Huruf [Atkinson Hyperlegible Next](https://fontsource.org/fonts/atkinson-hyperlegible-next) dan [Bricolage Grotesque](https://fontsource.org/fonts/bricolage-grotesque) memakai lisensi SIL OFL 1.1.
 - Foto roti di `src/assets/` dibuat dengan AI dari OpenAI. Nama toko dan angka pada gambar di halaman ini hanya contoh.
+- Toko 3D di `public/miniatur/` dan gambarnya, `toko.webp` serta `dapur.webp`, dibuat di Blender lewat skrip yang disusun dengan bantuan AI. Teksturnya dihitung oleh skrip, tanpa model atau gambar dari luar.
 - Notifikasi ditulis sendiri dengan melihat [Alert Toast oleh LaviKatiyar](https://21st.dev/@lavikatiyar/components/alert-toast) sebagai referensi tampilan.
 - Kalender ditulis sendiri dengan melihat [Glass Date Picker oleh deepraj21](https://21st.dev/@deepraj21/components/glass-date-picker) sebagai referensi perilaku.
 - Gerak buka tutup menu pilihan ditulis sendiri dengan melihat [Morphing Language Selector oleh abushaidislam7](https://21st.dev/@abushaidislam7/components/gemini-code-1790431091111) sebagai referensi.
